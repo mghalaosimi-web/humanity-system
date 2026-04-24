@@ -1,0 +1,373 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  Int      @id @default(autoincrement())
+  employeeNumber      String   @unique
+  name                String
+  username            String   @unique
+  password            String
+  phone               String   @default("")
+  email               String?
+  role                String
+  jobTitle            String   @default("")
+  branch              String   @default("")
+  department          String   @default("")
+  employmentStatus    String   @default("ط¹ظ„ظ‰ ط±ط£ط³ ط§ظ„ط¹ظ…ظ„")
+  accountStatus       String   @default("ظ†ط´ط·")
+  phoneVerified       Boolean  @default(true)
+  firstLoginCompleted Boolean  @default(true)
+  mustChangePassword  Boolean  @default(false)
+  approvalNotes       String?
+  notes               String?
+  verificationCode    String?
+  lastLoginAt         DateTime?
+  profileImageUrl     String?
+  createdAt           DateTime @default(now())
+  caseApprovals       CaseApproval[]          @relation("CaseApprovalApprovedBy")
+  caseExpenses        CaseExpense[]           @relation("CaseExpenseSpentBy")
+  caseReports         DailyCaseReport[]       @relation("DailyReportAuthor")
+  employeeAllowances  EmployeeAllowance[]     @relation("EmployeeAllowanceEmployee")
+  approvedAllowances  EmployeeAllowance[]     @relation("EmployeeAllowanceApprovedBy")
+  foodBaskets         FoodBasket[]            @relation("FoodBasketPreparedBy")
+  foodDistributions   FoodBasketDistribution[] @relation("FoodBasketResponsibleEmployee")
+  permissions         EmployeePermission[]
+  settlements         CaseDeathSettlement[]   @relation("DeathSettlementCreatedBy")
+  auditLogs           AuditLog[]              @relation("AuditLogActor")
+  emergencySettings   SystemSettings[]        @relation("SystemSettingsEmergencyActivatedBy")
+}
+
+model Case {
+  id                  Int      @id @default(autoincrement())
+  caseNumber          String   @unique
+  name                String
+  caseType            String
+  hospital            String
+  branch              String
+  diagnosis           String
+  approvedType        String
+  approvedAmount      Float    @default(0)
+  usedAmount          Float    @default(0)
+  notes               String   @default("")
+  profileImageUrl     String?
+  beneficiaryStatus   String   @default("ظ†ط´ط·")
+  deathDate           DateTime?
+  deathNotes          String?
+  isPrisoner          Boolean  @default(false)
+  prisonName          String?
+  prisonCity          String?
+  authority           String?
+  createdAt           DateTime @default(now())
+  approvals           CaseApproval[]
+  expenses            CaseExpense[]
+  deathExpenses       DeathExpense[]
+  dailyReports        DailyCaseReport[]
+  settlements         CaseDeathSettlement[] @relation("DeathSettlementSourceCase")
+  receivedSettlements CaseDeathSettlement[] @relation("DeathSettlementTargetCase")
+}
+
+model Prisoner {
+  id              Int      @id @default(autoincrement())
+  name            String
+  profileImageUrl String?
+  prisonerNumber  String   @default("")
+  prisonName      String
+  prisonCity      String
+  authority       String
+  treatmentReason String   @default("")
+  hospital        String
+  diagnosis       String
+  referredToSanaa Boolean  @default(false)
+  approvedType    String
+  approvedAmount  Float    @default(0)
+  usedAmount      Float    @default(0)
+  notes           String   @default("")
+  createdAt       DateTime @default(now())
+}
+
+model PharmacyRecord {
+  id                  Int      @id @default(autoincrement())
+  caseId              Int?
+  patient             String
+  disease             String
+  medicine            String
+  quantity            Float    @default(1)
+  sourceType          String   @default("outside")
+  providerName        String   @default("")
+  prescriptionImageUrl String?
+  price               Float    @default(0)
+  notes               String   @default("")
+  createdAt           DateTime @default(now())
+}
+
+model Supply {
+  id            Int      @id @default(autoincrement())
+  patientName   String
+  patientSource String
+  supplyType    String
+  supplyName    String
+  price         Float    @default(0)
+  notes         String   @default("")
+  createdAt     DateTime @default(now())
+}
+
+model Attachment {
+  id         Int      @id @default(autoincrement())
+  entityType String
+  entityId   Int
+  title      String
+  fileName   String
+  mimeType   String
+  fileKind   String
+  sizeBytes  Int
+  content    String
+  createdAt  DateTime @default(now())
+}
+
+model LoginAttempt {
+  id        Int      @id @default(autoincrement())
+  username  String
+  userId    Int?
+  success   Boolean
+  reason    String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+}
+
+model CaseApproval {
+  id              Int      @id @default(autoincrement())
+  approvalNumber  String   @unique
+  caseId          Int
+  approvalType    String
+  amount          Float?
+  daysCount       Int?
+  coveredItems    String   @default("")
+  hasFinancialCap Boolean  @default(false)
+  reason          String   @default("")
+  notes           String   @default("")
+  status          String   @default("ظ†ط´ط·")
+  approvedById    Int?
+  approvedAt      DateTime @default(now())
+  createdAt       DateTime @default(now())
+  case            Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  approvedBy      User?    @relation("CaseApprovalApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+}
+
+model CaseExpense {
+  id                Int      @id @default(autoincrement())
+  caseId            Int
+  expenseType       String
+  amount            Float    @default(0)
+  expenseDate       DateTime @default(now())
+  recipient         String   @default("")
+  notes             String   @default("")
+  spentById         Int?
+  sourceType        String   @default("manual")
+  hospitalServiceId Int?
+  serviceName       String?
+  isInternalService Boolean  @default(false)
+  beforeDiscount    Float?
+  discountPercent   Float?
+  afterDiscount     Float?
+  createdAt         DateTime @default(now())
+  case              Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  spentBy           User?    @relation("CaseExpenseSpentBy", fields: [spentById], references: [id], onDelete: SetNull)
+  hospitalService   HospitalService? @relation(fields: [hospitalServiceId], references: [id], onDelete: SetNull)
+}
+
+model DeathExpense {
+  id          Int      @id @default(autoincrement())
+  caseId      Int
+  expenseType String
+  amount      Float    @default(0)
+  expenseDate DateTime @default(now())
+  notes       String   @default("")
+  createdAt   DateTime @default(now())
+  case        Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+}
+
+model CaseDeathSettlement {
+  id                   Int      @id @default(autoincrement())
+  caseId               Int
+  targetCaseId         Int?
+  actionType           String   @default("return_to_fund")
+  remainingBeforeDeath Float    @default(0)
+  deathExpensesTotal   Float    @default(0)
+  surplusAmount        Float    @default(0)
+  deficitAmount        Float    @default(0)
+  notes                String   @default("")
+  createdById          Int?
+  createdAt            DateTime @default(now())
+  case                 Case     @relation("DeathSettlementSourceCase", fields: [caseId], references: [id], onDelete: Cascade)
+  targetCase           Case?    @relation("DeathSettlementTargetCase", fields: [targetCaseId], references: [id], onDelete: SetNull)
+  createdBy            User?    @relation("DeathSettlementCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+}
+
+model HospitalService {
+  id              Int      @id @default(autoincrement())
+  name            String
+  department      String   @default("")
+  basePrice       Float    @default(0)
+  allowDiscount   Boolean  @default(true)
+  discountPercent Float    @default(30)
+  discountedPrice Float    @default(0)
+  isActive        Boolean  @default(true)
+  updatedAt       DateTime @updatedAt
+  createdAt       DateTime @default(now())
+  caseExpenses    CaseExpense[]
+}
+
+model DailyCaseReport {
+  id               Int      @id @default(autoincrement())
+  caseId           Int
+  visitDate        DateTime
+  patientStatus    String   @default("")
+  completedActions String   @default("")
+  newTreatments    String   @default("")
+  newCosts         Float    @default(0)
+  notes            String   @default("")
+  authorId         Int?
+  createdAt        DateTime @default(now())
+  case             Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  author           User?    @relation("DailyReportAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+}
+
+model EmployeeAllowance {
+  id             Int      @id @default(autoincrement())
+  employeeId     Int
+  amount         Float    @default(0)
+  allowanceDate  DateTime @default(now())
+  reason         String   @default("")
+  allowanceType  String   @default("")
+  approvedById   Int?
+  notes          String   @default("")
+  createdAt      DateTime @default(now())
+  employee       User     @relation("EmployeeAllowanceEmployee", fields: [employeeId], references: [id], onDelete: Cascade)
+  approvedBy     User?    @relation("EmployeeAllowanceApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+}
+
+model AccountingCategory {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String   @default("")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  baskets     FoodBasket[]
+}
+
+model FoodBasketBeneficiary {
+  id              Int      @id @default(autoincrement())
+  name            String
+  phone           String   @default("")
+  governorate     String   @default("")
+  area            String   @default("")
+  socialStatus    String   @default("")
+  familySize      Int      @default(1)
+  notes           String   @default("")
+  profileImageUrl String?
+  createdAt       DateTime @default(now())
+  distributions   FoodBasketDistribution[]
+}
+
+model FoodBasket {
+  id                   Int      @id @default(autoincrement())
+  name                 String
+  contents             String   @default("")
+  quantity             Int      @default(1)
+  unitPrice            Float    @default(0)
+  totalPrice           Float    @default(0)
+  transportCost        Float    @default(0)
+  storageCost          Float    @default(0)
+  purchaseCost         Float    @default(0)
+  supportCost          Float    @default(0)
+  distributionCost     Float    @default(0)
+  notes                String   @default("")
+  status               String   @default("ظ…طھط§ط­ط©")
+  accountingCategoryId Int?
+  preparedById         Int?
+  createdAt            DateTime @default(now())
+  accountingCategory   AccountingCategory? @relation(fields: [accountingCategoryId], references: [id], onDelete: SetNull)
+  preparedBy           User?    @relation("FoodBasketPreparedBy", fields: [preparedById], references: [id], onDelete: SetNull)
+  distributions        FoodBasketDistribution[]
+}
+
+model FoodBasketDistribution {
+  id                    Int      @id @default(autoincrement())
+  beneficiaryId         Int
+  basketId              Int
+  responsibleEmployeeId Int?
+  quantity              Int      @default(1)
+  totalCost             Float    @default(0)
+  transportCost         Float    @default(0)
+  storageCost           Float    @default(0)
+  purchaseCost          Float    @default(0)
+  supportCost           Float    @default(0)
+  distributionDate      DateTime @default(now())
+  distributionStatus    String   @default("ظ…ظˆط²ط¹ط©")
+  notes                 String   @default("")
+  createdAt             DateTime @default(now())
+  beneficiary           FoodBasketBeneficiary @relation(fields: [beneficiaryId], references: [id], onDelete: Cascade)
+  basket                FoodBasket @relation(fields: [basketId], references: [id], onDelete: Cascade)
+  responsibleEmployee   User?    @relation("FoodBasketResponsibleEmployee", fields: [responsibleEmployeeId], references: [id], onDelete: SetNull)
+}
+
+model EmployeePermission {
+  id        Int      @id @default(autoincrement())
+  userId     Int
+  module     String
+  canRead    Boolean @default(true)
+  canCreate  Boolean @default(false)
+  canUpdate  Boolean @default(false)
+  canDelete  Boolean @default(false)
+  canApprove Boolean @default(false)
+  canExport  Boolean @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, module])
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  action     String
+  module     String
+  entityType String?
+  entityId   String?
+  entityName String?
+  actorId    Int?
+  actorName  String
+  actorRole  String?
+  details    String
+  isEmergency Boolean @default(false)
+  createdAt  DateTime @default(now())
+  actor      User?    @relation("AuditLogActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([actorId])
+}
+
+model SystemSettings {
+  id                     Int      @id @default(1)
+  systemName             String   @default("نظام المؤسسة الإنسانية")
+  managerName            String   @default("محمد غالب العصيمي")
+  mainHospital           String   @default("هيئة المستشفى الجمهوري بحجة")
+  defaultDiscountPercent Float    @default(30)
+  organizationName       String   @default("المؤسسة الإنسانية")
+  defaultGovernorate     String   @default("حجة")
+  enabledModules         String   @default("{}")
+  generalSettings        String   @default("{}")
+  emergencyCodeHash      String?
+  emergencyModeEnabled   Boolean  @default(false)
+  emergencyModeExpiresAt DateTime?
+  emergencyActivatedById Int?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+  emergencyActivatedBy   User?    @relation("SystemSettingsEmergencyActivatedBy", fields: [emergencyActivatedById], references: [id], onDelete: SetNull)
+}

@@ -1,0 +1,461 @@
+"use client";
+
+import type { AttachmentRecord } from "@/types/attachment";
+import type { AuditLogEntry } from "@/types/audit";
+import type { AuthSession, AppUser } from "@/types/auth";
+import type {
+  CaseApprovalRecord,
+  CaseDeathSettlementRecord,
+  CaseExpenseRecord,
+  CaseRecord,
+  DailyCaseReportRecord,
+  DeathExpenseRecord,
+} from "@/types/case";
+import type { EmployeeAllowanceRecord } from "@/types/employee-allowance";
+import type {
+  AccountingCategoryRecord,
+  FoodBasketBeneficiaryRecord,
+  FoodBasketDistributionRecord,
+  FoodBasketRecord,
+} from "@/types/food-basket";
+import type { HospitalServiceRecord } from "@/types/hospital-service";
+import type { TreatmentRecord } from "@/types/pharmacy";
+import type { PrisonerRecord } from "@/types/prisoner";
+import type { MedicalSupplyRecord } from "@/types/supply";
+import type { SystemSettings } from "@/hooks/use-system-settings";
+
+async function parseJsonResponse<T>(response: Response): Promise<T> {
+  const payload = await response.json();
+
+  if (!response.ok) {
+    throw new Error(payload?.message ?? "حدث خطأ غير متوقع.");
+  }
+
+  return payload as T;
+}
+
+async function requestJson<T>(input: string, init?: RequestInit) {
+  const response = await fetch(input, {
+    ...init,
+    credentials: "same-origin",
+    headers: {
+      "Content-Type": "application/json",
+      ...(init?.headers ?? {}),
+    },
+    cache: "no-store",
+  });
+
+  return parseJsonResponse<T>(response);
+}
+
+export async function loginWithCredentials(username: string, password: string) {
+  return requestJson<AuthSession>("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ username, password }),
+  });
+}
+
+export async function logoutSession() {
+  return requestJson<{ ok: boolean }>("/api/logout", {
+    method: "POST",
+  });
+}
+
+export async function fetchCurrentSession() {
+  return requestJson<AuthSession>("/api/me", {
+    method: "GET",
+  });
+}
+
+export async function sendVerificationCode(userId: number) {
+  return requestJson<{ ok: boolean; devCode?: string }>("/api/auth/send-code", {
+    method: "POST",
+    body: JSON.stringify({ userId }),
+  });
+}
+
+export async function verifyVerificationCode(userId: number, code: string) {
+  return requestJson<AuthSession>("/api/auth/verify-code", {
+    method: "POST",
+    body: JSON.stringify({ userId, code }),
+  });
+}
+
+export async function fetchUsers() {
+  return requestJson<AppUser[]>("/api/users", { method: "GET" });
+}
+
+export async function createUser(user: Record<string, unknown>) {
+  return requestJson<AppUser>("/api/users", {
+    method: "POST",
+    body: JSON.stringify(user),
+  });
+}
+
+export async function updateUser(id: number, user: Record<string, unknown>) {
+  return requestJson<AppUser>(`/api/users/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(user),
+  });
+}
+
+export async function deleteUser(id: number) {
+  return requestJson<{ ok: boolean }>(`/api/users/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function fetchCases() {
+  return requestJson<CaseRecord[]>("/api/cases", { method: "GET" });
+}
+
+export async function fetchCaseById(id: number) {
+  return requestJson<CaseRecord>(`/api/cases/${id}`, { method: "GET" });
+}
+
+export async function createCase(caseItem: Omit<CaseRecord, "id">) {
+  return requestJson<CaseRecord>("/api/cases", {
+    method: "POST",
+    body: JSON.stringify(caseItem),
+  });
+}
+
+export async function updateCase(id: number, caseItem: Record<string, unknown>) {
+  return requestJson<CaseRecord>(`/api/cases/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(caseItem),
+  });
+}
+
+export async function deleteCase(id: number) {
+  return requestJson<{ ok: boolean }>(`/api/cases/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function fetchCaseApprovals(caseId: number) {
+  return requestJson<CaseApprovalRecord[]>(`/api/cases/${caseId}/approvals`, { method: "GET" });
+}
+
+export async function createCaseApproval(caseId: number, payload: Record<string, unknown>) {
+  return requestJson<CaseApprovalRecord>(`/api/cases/${caseId}/approvals`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchCaseExpenses(caseId: number) {
+  return requestJson<CaseExpenseRecord[]>(`/api/cases/${caseId}/expenses`, { method: "GET" });
+}
+
+export async function createCaseExpense(caseId: number, payload: Record<string, unknown>) {
+  return requestJson<CaseExpenseRecord>(`/api/cases/${caseId}/expenses`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchDeathExpenses(caseId: number) {
+  return requestJson<DeathExpenseRecord[]>(`/api/cases/${caseId}/death-expenses`, { method: "GET" });
+}
+
+export async function createDeathExpense(caseId: number, payload: Record<string, unknown>) {
+  return requestJson<DeathExpenseRecord>(`/api/cases/${caseId}/death-expenses`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchDailyCaseReports(caseId: number) {
+  return requestJson<DailyCaseReportRecord[]>(`/api/cases/${caseId}/daily-reports`, { method: "GET" });
+}
+
+export async function createDailyCaseReport(caseId: number, payload: Record<string, unknown>) {
+  return requestJson<DailyCaseReportRecord>(`/api/cases/${caseId}/daily-reports`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchCaseSettlement(caseId: number) {
+  return requestJson<CaseDeathSettlementRecord | null>(`/api/cases/${caseId}/settlement`, { method: "GET" });
+}
+
+export async function upsertCaseSettlement(caseId: number, payload: Record<string, unknown>) {
+  return requestJson<CaseDeathSettlementRecord>(`/api/cases/${caseId}/settlement`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchPrisoners() {
+  return requestJson<PrisonerRecord[]>("/api/prisoners", { method: "GET" });
+}
+
+export async function createPrisoner(prisoner: Omit<PrisonerRecord, "id">) {
+  return requestJson<PrisonerRecord>("/api/prisoners", {
+    method: "POST",
+    body: JSON.stringify(prisoner),
+  });
+}
+
+export async function updatePrisoner(id: number, prisoner: Record<string, unknown>) {
+  return requestJson<PrisonerRecord>(`/api/prisoners/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(prisoner),
+  });
+}
+
+export async function deletePrisoner(id: number) {
+  return requestJson<{ ok: boolean }>(`/api/prisoners/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function fetchTreatments() {
+  return requestJson<TreatmentRecord[]>("/api/pharmacy", { method: "GET" });
+}
+
+export async function createTreatment(treatment: Omit<TreatmentRecord, "id">) {
+  return requestJson<TreatmentRecord>("/api/pharmacy", {
+    method: "POST",
+    body: JSON.stringify(treatment),
+  });
+}
+
+export async function updateTreatment(id: number, treatment: Record<string, unknown>) {
+  return requestJson<TreatmentRecord>(`/api/pharmacy/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(treatment),
+  });
+}
+
+export async function deleteTreatment(id: number) {
+  return requestJson<{ ok: boolean }>(`/api/pharmacy/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function fetchSupplies() {
+  return requestJson<MedicalSupplyRecord[]>("/api/supplies", { method: "GET" });
+}
+
+export async function createSupply(supply: Omit<MedicalSupplyRecord, "id">) {
+  return requestJson<MedicalSupplyRecord>("/api/supplies", {
+    method: "POST",
+    body: JSON.stringify(supply),
+  });
+}
+
+export async function updateSupply(id: number, supply: Record<string, unknown>) {
+  return requestJson<MedicalSupplyRecord>(`/api/supplies/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(supply),
+  });
+}
+
+export async function deleteSupply(id: number) {
+  return requestJson<{ ok: boolean }>(`/api/supplies/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function fetchHospitalServices() {
+  return requestJson<HospitalServiceRecord[]>("/api/hospital-services", { method: "GET" });
+}
+
+export async function createHospitalService(payload: Record<string, unknown>) {
+  return requestJson<HospitalServiceRecord>("/api/hospital-services", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateHospitalService(id: number, payload: Record<string, unknown>) {
+  return requestJson<HospitalServiceRecord>(`/api/hospital-services/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteHospitalService(id: number) {
+  return requestJson<{ ok: boolean }>(`/api/hospital-services/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function fetchEmployeeAllowances() {
+  return requestJson<EmployeeAllowanceRecord[]>("/api/employee-allowances", { method: "GET" });
+}
+
+export async function createEmployeeAllowance(payload: Record<string, unknown>) {
+  return requestJson<EmployeeAllowanceRecord>("/api/employee-allowances", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateEmployeeAllowance(id: number, payload: Record<string, unknown>) {
+  return requestJson<EmployeeAllowanceRecord>(`/api/employee-allowances/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteEmployeeAllowance(id: number) {
+  return requestJson<{ ok: boolean }>(`/api/employee-allowances/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function fetchAccountingCategories() {
+  return requestJson<AccountingCategoryRecord[]>("/api/accounting-categories", { method: "GET" });
+}
+
+export async function createAccountingCategory(payload: Record<string, unknown>) {
+  return requestJson<AccountingCategoryRecord>("/api/accounting-categories", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchFoodBasketBeneficiaries() {
+  return requestJson<FoodBasketBeneficiaryRecord[]>("/api/food-basket-beneficiaries", { method: "GET" });
+}
+
+export async function createFoodBasketBeneficiary(payload: Record<string, unknown>) {
+  return requestJson<FoodBasketBeneficiaryRecord>("/api/food-basket-beneficiaries", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateFoodBasketBeneficiary(id: number, payload: Record<string, unknown>) {
+  return requestJson<FoodBasketBeneficiaryRecord>(`/api/food-basket-beneficiaries/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteFoodBasketBeneficiary(id: number) {
+  return requestJson<{ ok: boolean }>(`/api/food-basket-beneficiaries/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function fetchFoodBaskets() {
+  return requestJson<FoodBasketRecord[]>("/api/food-baskets", { method: "GET" });
+}
+
+export async function createFoodBasket(payload: Record<string, unknown>) {
+  return requestJson<FoodBasketRecord>("/api/food-baskets", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateFoodBasket(id: number, payload: Record<string, unknown>) {
+  return requestJson<FoodBasketRecord>(`/api/food-baskets/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteFoodBasket(id: number) {
+  return requestJson<{ ok: boolean }>(`/api/food-baskets/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function fetchFoodBasketDistributions() {
+  return requestJson<FoodBasketDistributionRecord[]>("/api/food-basket-distributions", { method: "GET" });
+}
+
+export async function createFoodBasketDistribution(payload: Record<string, unknown>) {
+  return requestJson<FoodBasketDistributionRecord>("/api/food-basket-distributions", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateFoodBasketDistribution(id: number, payload: Record<string, unknown>) {
+  return requestJson<FoodBasketDistributionRecord>(`/api/food-basket-distributions/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteFoodBasketDistribution(id: number) {
+  return requestJson<{ ok: boolean }>(`/api/food-basket-distributions/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function fetchAuditLogs() {
+  return requestJson<AuditLogEntry[]>("/api/audit-logs", { method: "GET" });
+}
+
+export async function createAuditLogEntry(payload: Record<string, unknown>) {
+  return requestJson<AuditLogEntry>("/api/audit-logs", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchSystemSettings() {
+  return requestJson<SystemSettings>("/api/system-settings", { method: "GET" });
+}
+
+export async function saveSystemSettings(payload: Record<string, unknown>) {
+  return requestJson<SystemSettings>("/api/system-settings", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function enableEmergencyMode(code: string) {
+  return requestJson<{ emergencyModeEnabled: boolean; emergencyModeExpiresAt: string | null }>(
+    "/api/system-settings/emergency-mode",
+    {
+      method: "POST",
+      body: JSON.stringify({ code }),
+    },
+  );
+}
+
+export async function disableEmergencyMode() {
+  return requestJson<{ emergencyModeEnabled: boolean; emergencyModeExpiresAt: string | null }>(
+    "/api/system-settings/emergency-mode",
+    {
+      method: "DELETE",
+    },
+  );
+}
+
+export async function fetchAttachments(entityType?: string, entityId?: number) {
+  const search = new URLSearchParams();
+  if (entityType) {
+    search.set("entityType", entityType);
+  }
+  if (entityId !== undefined) {
+    search.set("entityId", String(entityId));
+  }
+
+  return requestJson<AttachmentRecord[]>(
+    `/api/attachments${search.toString() ? `?${search.toString()}` : ""}`,
+    { method: "GET" },
+  );
+}
+
+export async function createAttachment(attachment: Omit<AttachmentRecord, "id" | "createdAt">) {
+  return requestJson<AttachmentRecord>("/api/attachments", {
+    method: "POST",
+    body: JSON.stringify(attachment),
+  });
+}
+
+export async function deleteAttachment(id: number) {
+  return requestJson<{ ok: boolean }>(`/api/attachments/${id}`, {
+    method: "DELETE",
+  });
+}

@@ -1,0 +1,415 @@
+⚠ Warning: Next.js inferred your workspace root, but it may not be correct.
+ We detected multiple lockfiles and selected the directory of E:\porject\package-lock.json as the root directory.
+ To silence this warning, set `turbopack.root` in your Next.js config, or consider removing one of the lockfiles if it's not needed.
+   See https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopack#root-directory for more information.
+ Detected additional lockfiles: 
+   * E:\porject\humanity-system\package-lock.json
+
+⚠ Found a change in next.config.ts. Restarting the server to apply the changes...
+[browser] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior
+[browser] The result of getSnapshot should be cached to avoid an infinite loop 
+    at useStoredUser (lib/auth.ts:77:30)
+    at TopNav (components/layout/top-nav.tsx:15:29)
+  75 |
+  76 | export function useStoredUser() {
+> 77 |   return useSyncExternalStore(subscribeToAuth, getStoredUser, () => null);
+     |                              ^
+  78 | }
+  79 | (lib/auth.ts:77:30)
+[browser] Maximum update depth exceeded. This can happen when a component calls setState inside useEffect, but useEffect either doesn't have a dependency array, or one of the dependencies changes on every render. 
+[browser] Uncaught Error: Maximum update depth exceeded. This can happen when a component repeatedly calls setState inside componentWillUpdate or componentDidUpdate. React limits the number of nested updates to prevent infinite loops.
+    at RootLayout (app\layout.tsx:35:11)
+  33 |       <body className="min-h-screen bg-[var(--app-bg)] text-[var(--text-primary)] antialia...
+  34 |         <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(26,78,59,0.25...
+> 35 |           <TopNav />
+     |           ^
+  36 |           <main className="pb-10">{children}</main>
+  37 |         </div>
+  38 |       </body>
+C:\Users\pc\AppData\Local\Programs\Microsoft VS Code\Code.exe: bad option: -g
+⚠ Fast Refresh had to perform a full reload due to a runtime error.
+[browser] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior
+[browser] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior
+[browser] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\pharmacy\route.ts:6:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\pharmacy\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/pharmacy'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\pharmacy\route.ts:6:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\pharmacy\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/cases'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/cases'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/cases'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/cases'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/cases'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/cases'
+}
+[browser] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/cases'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/cases'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/cases'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/pharmacy'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/cases'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/pharmacy'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/cases'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/cases'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/cases'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/cases'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/auth/login'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/auth/login'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/auth/login'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/auth/login'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/auth/login'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/auth/login'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/auth/login'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/auth/login'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\cases\route.ts:3:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\cases\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/auth/login'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\auth\login\route.ts:2:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\auth\login\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/auth/login'
+}
+⨯ Error: @prisma/client did not initialize yet. Please run "prisma generate" and try to import it again.
+    at module evaluation (lib\prisma.ts:7:49)
+    at module evaluation (app\api\auth\login\route.ts:2:1)
+    at Object.<anonymous> (E:\porject\humanity-system\.next\dev\server\app\api\auth\login\route.js:6:3)
+   5 | };
+   6 |
+>  7 | export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+     |                                                 ^
+   8 |
+   9 | if (process.env.NODE_ENV !== "production") {
+  10 |   globalForPrisma.prisma = prisma; {
+  page: '/api/auth/login'
+}
+⚠ Fast Refresh had to perform a full reload when ./components/theme/theme-provider.tsx changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+[browser] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior
+[browser] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior
+[browser] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior
+[browser] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior
+[browser] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior
+[browser] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior
+[browser] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior
+[browser] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior
+[browser] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior
+[browser] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior
+[browser] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior
+[browser] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior
+[browser] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior
+[browser] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior
+[browser] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior
+[browser] Detected `scroll-behavior: smooth` on the `<html>` element. To disable smooth scrolling during route transitions, add `data-scroll-behavior="smooth"` to your <html> element. Learn more: https://nextjs.org/docs/messages/missing-data-scroll-behavior

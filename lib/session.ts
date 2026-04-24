@@ -1,0 +1,189 @@
+import type { NextResponse } from "next/server";
+import type { AccountStatus, AppUser, AuthSession, UserRole } from "@/types/auth";
+import { createSessionToken } from "@/lib/security";
+
+export const SESSION_COOKIE_NAME = "humanity-system.session";
+export const SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
+
+export interface SessionClaims {
+  sub: number;
+  role: string;
+  username: string;
+  token: string;
+  iat: number;
+  exp: number;
+}
+
+function getSessionSecret() {
+  return process.env.SESSION_SECRET || "humanity-system-dev-session-secret";
+}
+
+function encodeBase64Url(value: string) {
+  if (typeof Buffer !== "undefined") {
+    return Buffer.from(value, "utf8").toString("base64url");
+  }
+
+  const bytes = new TextEncoder().encode(value);
+  const encoded = btoa(String.fromCharCode(...bytes));
+  return encoded.replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
+
+function decodeBase64Url(value: string) {
+  if (typeof Buffer !== "undefined") {
+    return Buffer.from(value, "base64url").toString("utf8");
+  }
+
+  const normalized = value
+    .replaceAll("-", "+")
+    .replaceAll("_", "/")
+    .padEnd(Math.ceil(value.length / 4) * 4, "=");
+  const binary = atob(normalized);
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+async function signValue(value: string) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(getSessionSecret()),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(value),
+  );
+
+  if (typeof Buffer !== "undefined") {
+    return Buffer.from(signature).toString("base64url");
+  }
+
+  const bytes = Array.from(new Uint8Array(signature));
+  return btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replaceAll("=", "");
+}
+
+export async function createSessionClaims(user: Pick<AppUser, "id" | "role" | "username">) {
+  const now = Date.now();
+  return {
+    sub: user.id,
+    role: user.role,
+    username: user.username,
+    token: createSessionToken(),
+    iat: now,
+    exp: now + SESSION_DURATION_MS,
+  } satisfies SessionClaims;
+}
+
+export async function encodeSessionCookie(claims: SessionClaims) {
+  const payload = encodeBase64Url(JSON.stringify(claims));
+  const signature = await signValue(payload);
+  return `${payload}.${signature}`;
+}
+
+export async function decodeSessionCookie(cookieValue?: string | null) {
+  if (!cookieValue) {
+    return null;
+  }
+
+  const [payload, signature] = cookieValue.split(".");
+  if (!payload || !signature) {
+    return null;
+  }
+
+  const expected = await signValue(payload);
+  if (signature !== expected) {
+    return null;
+  }
+
+  try {
+    const claims = JSON.parse(decodeBase64Url(payload)) as SessionClaims;
+    if (!claims.exp || claims.exp <= Date.now()) {
+      return null;
+    }
+    return claims;
+  } catch {
+    return null;
+  }
+}
+
+type SessionUserInput = {
+  id: number;
+  employeeNumber: string;
+  name: string;
+  username: string;
+  phone: string;
+  role: UserRole | string;
+  jobTitle?: string | null;
+  branch: string;
+  department: string;
+  accountStatus: AccountStatus | string;
+  phoneVerified: boolean;
+  firstLoginCompleted: boolean;
+  mustChangePassword: boolean;
+  lastLoginAt?: string | null;
+  permissions?: AuthSession["permissions"];
+};
+
+export function toAuthSession(user: SessionUserInput, claims: SessionClaims): AuthSession {
+  return {
+    id: user.id,
+    employeeNumber: user.employeeNumber,
+    name: user.name,
+    username: user.username,
+    phone: user.phone,
+    role: user.role as UserRole,
+    jobTitle: user.jobTitle ?? "",
+    branch: user.branch,
+    department: user.department,
+    accountStatus: user.accountStatus as AccountStatus,
+    phoneVerified: user.phoneVerified,
+    firstLoginCompleted: user.firstLoginCompleted,
+    mustChangePassword: user.mustChangePassword,
+    lastLoginAt: user.lastLoginAt ?? null,
+    permissions: user.permissions ?? [],
+    token: claims.token,
+    issuedAt: new Date(claims.iat).toISOString(),
+    expiresAt: new Date(claims.exp).toISOString(),
+  };
+}
+
+export async function buildSessionForUser(user: SessionUserInput) {
+  const claims = await createSessionClaims({
+    id: user.id,
+    role: user.role as UserRole,
+    username: user.username,
+  });
+  const cookieValue = await encodeSessionCookie(claims);
+  const session = toAuthSession(user, claims);
+
+  return { claims, cookieValue, session };
+}
+
+type CookieTarget = NextResponse | { set: (name: string, value: string, options: Record<string, unknown>) => void };
+
+export function applySessionCookie(target: CookieTarget, cookieValue: string, expiresAt: Date) {
+  const cookies = "cookies" in target ? target.cookies : target;
+  cookies.set(SESSION_COOKIE_NAME, cookieValue, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    expires: expiresAt,
+  });
+}
+
+export function clearSessionCookie(target: CookieTarget) {
+  const cookies = "cookies" in target ? target.cookies : target;
+  cookies.set(SESSION_COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    expires: new Date(0),
+  });
+}

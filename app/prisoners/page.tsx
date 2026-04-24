@@ -1,0 +1,414 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import AttachmentsManager from "@/components/attachments/attachments-manager";
+import EmptyState from "@/components/feedback/empty-state";
+import LoadingBlock from "@/components/feedback/loading-block";
+import { useToast } from "@/components/feedback/toast-provider";
+import ProtectedPage from "@/components/layout/protected-page";
+import PrisonerForm from "@/components/prisoners/prisoner-form";
+import PrisonersStats from "@/components/prisoners/prisoners-stats";
+import PrisonersTable from "@/components/prisoners/prisoners-table";
+import ExportActions from "@/components/shared/export-actions";
+import { useAttachmentsData } from "@/hooks/use-attachments-data";
+import { usePrisonersData } from "@/hooks/use-system-data";
+import { addAuditEntry } from "@/lib/audit";
+import { formatCurrency } from "@/lib/cases";
+import { downloadExcelWorkbook, openPdfReport } from "@/lib/export";
+import { getPrisonerFinancialStatus } from "@/lib/prisoners";
+import { useCurrentUser } from "@/providers/current-user-provider";
+import { PrisonerFormValues, PrisonerRecord } from "@/types/prisoner";
+
+const emptyForm: PrisonerFormValues = {
+  name: "",
+  profileImageUrl: "",
+  prisonerNumber: "",
+  prisonName: "",
+  prisonCity: "",
+  authority: "",
+  treatmentReason: "",
+  hospital: "",
+  diagnosis: "",
+  referredToSanaa: false,
+  approvedType: "",
+  approvedAmount: "",
+  usedAmount: "",
+  notes: "",
+};
+
+export default function PrisonersPage() {
+  const toast = useToast();
+  const { user } = useCurrentUser();
+  const { records: prisonerAttachments } = useAttachmentsData("prisoner");
+  const {
+    records: prisoners,
+    createRecord,
+    updateRecord,
+    deleteRecord,
+    isReady,
+  } = usePrisonersData();
+  const [form, setForm] = useState<PrisonerFormValues>(emptyForm);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [activeDeleteId, setActiveDeleteId] = useState<number | null>(null);
+
+  const attachmentCounts = useMemo(() => {
+    return prisonerAttachments.reduce<Record<number, number>>((accumulator, attachment) => {
+      accumulator[attachment.entityId] = (accumulator[attachment.entityId] ?? 0) + 1;
+      return accumulator;
+    }, {});
+  }, [prisonerAttachments]);
+
+  const filteredPrisoners = prisoners.filter((item) => {
+    const query = search.trim().toLowerCase();
+    const matchesSearch =
+      !query ||
+      [
+        item.name,
+        item.prisonerNumber,
+        item.prisonName,
+        item.prisonCity,
+        item.authority,
+        item.hospital,
+      ].some((value) => value.toLowerCase().includes(query));
+
+    const status = getPrisonerFinancialStatus(item);
+    const matchesFilter =
+      filter === "all" ||
+      (filter === "sanaa" && item.referredToSanaa) ||
+      (filter === "soon" && status === "قارب على الانتهاء") ||
+      (filter === "ended" && status === "منتهي");
+
+    return matchesSearch && matchesFilter;
+  });
+
+  const exportRows = filteredPrisoners.map((item) => ({
+    name: item.name,
+    prisonName: item.prisonName,
+    prisonCity: item.prisonCity,
+    authority: item.authority,
+    hospital: item.hospital,
+    approvedAmount:
+      item.approvedType === "اعتماد مفتوح" ? "مفتوح" : formatCurrency(item.approvedAmount),
+    status: getPrisonerFinancialStatus(item),
+  }));
+
+  const filterLabels = [
+    search.trim() ? `بحث: ${search.trim()}` : null,
+    filter !== "all" ? `فلتر: ${filter}` : null,
+  ]
+    .filter(Boolean)
+    .join(" - ");
+
+  const handleExportExcel = async () => {
+    await downloadExcelWorkbook("prisoners-report.xlsx", [
+      {
+        name: "السجناء",
+        rows: exportRows.map((item) => ({
+          الاسم: item.name,
+          السجن: item.prisonName,
+          المحافظة: item.prisonCity,
+          الجهة: item.authority,
+          المستشفى: item.hospital,
+          الاعتماد: item.approvedAmount,
+          الحالة: item.status,
+        })),
+      },
+    ]);
+
+    toast.success("تم تصدير السجناء", "تم إنشاء ملف Excel بالسجلات المعروضة حاليًا.");
+  };
+
+  const handleExportPdf = () => {
+    openPdfReport({
+      title: "تقرير السجناء الخارجين للعلاج",
+      fileName: "prisoners-report",
+      filtersLabel: filterLabels || "كل السجناء",
+      stats: [
+        { label: "عدد السجناء", value: filteredPrisoners.length.toString() },
+        {
+          label: "المحولون إلى صنعاء",
+          value: filteredPrisoners.filter((item) => item.referredToSanaa).length.toString(),
+        },
+        {
+          label: "إجمالي المصروف",
+          value: formatCurrency(
+            filteredPrisoners.reduce((sum, item) => sum + item.usedAmount, 0),
+          ),
+        },
+      ],
+      columns: [
+        { key: "name", label: "الاسم" },
+        { key: "prisonName", label: "السجن" },
+        { key: "prisonCity", label: "المحافظة" },
+        { key: "authority", label: "الجهة" },
+        { key: "hospital", label: "المستشفى" },
+        { key: "approvedAmount", label: "الاعتماد" },
+        { key: "status", label: "الحالة" },
+      ],
+      rows: exportRows,
+      note: "تقرير السجناء يستخدم للمتابعة الطبية والإدارية والأرشفة الرسمية.",
+    });
+
+    toast.success("تم تجهيز PDF", "فتح النظام نسخة جاهزة للطباعة والحفظ كملف PDF.");
+  };
+
+  const handleChange = (
+    field: keyof PrisonerFormValues,
+    value: string | boolean,
+  ) => {
+    setForm((previous) => {
+      const next = { ...previous, [field]: value };
+      if (field === "approvedType" && value === "اعتماد مفتوح") {
+        next.approvedAmount = "";
+      }
+      return next;
+    });
+  };
+
+  const resetForm = () => {
+    setForm(emptyForm);
+    setEditingId(null);
+  };
+
+  const savePrisoner = async () => {
+    if (!form.name || !form.prisonName || !form.authority || !form.approvedType) {
+      toast.error("الحقول الأساسية ناقصة", "أدخل اسم السجين والسجن والجهة المسؤولة ونوع الاعتماد.");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    const record: PrisonerRecord = {
+      id: editingId ?? Date.now(),
+      name: form.name.trim(),
+      prisonerNumber: form.prisonerNumber.trim(),
+      prisonName: form.prisonName.trim(),
+      prisonCity: form.prisonCity.trim(),
+      authority: form.authority.trim(),
+      treatmentReason: form.treatmentReason.trim(),
+      hospital: form.hospital.trim(),
+      diagnosis: form.diagnosis.trim(),
+      referredToSanaa: form.referredToSanaa,
+      approvedType: form.approvedType,
+      approvedAmount:
+        form.approvedType === "اعتماد مفتوح" ? 0 : Number(form.approvedAmount || 0),
+      usedAmount: Number(form.usedAmount || 0),
+      notes: form.notes.trim(),
+      profileImageUrl: form.profileImageUrl || null,
+      createdAt:
+        editingId !== null
+          ? prisoners.find((item) => item.id === editingId)?.createdAt ??
+            new Date().toISOString()
+          : new Date().toISOString(),
+    };
+
+    if (editingId !== null) {
+      try {
+        const updatedRecord = await updateRecord(editingId, record as unknown as Record<string, unknown>);
+        addAuditEntry({
+          action: "تعديل",
+          module: "السجناء",
+          entityId: updatedRecord.id,
+          entityName: updatedRecord.name,
+          actor: user,
+          details: "تعديل بيانات سجين خارج للعلاج.",
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "تعذر تعديل السجين.";
+        setErrorMessage(message);
+        toast.error("فشل تعديل السجين", message);
+        setIsSubmitting(false);
+        return;
+      }
+      toast.success("تم تعديل السجين", `تم تحديث ملف ${record.name} بنجاح.`);
+    } else {
+      try {
+        const createPayload = Object.fromEntries(
+          Object.entries(record).filter(([key]) => key !== "id"),
+        ) as Omit<PrisonerRecord, "id">;
+        const createdRecord = await createRecord(createPayload);
+        addAuditEntry({
+          action: "إضافة",
+          module: "السجناء",
+          entityId: createdRecord.id,
+          entityName: createdRecord.name,
+          actor: user,
+          details: "إضافة سجين خارج للعلاج.",
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "تعذر إضافة السجين.";
+        setErrorMessage(message);
+        toast.error("فشل إضافة السجين", message);
+        setIsSubmitting(false);
+        return;
+      }
+      toast.success("تمت إضافة السجين", `تم حفظ ${record.name} في قاعدة البيانات.`);
+    }
+
+    setErrorMessage("");
+    setIsSubmitting(false);
+    resetForm();
+  };
+
+  const editPrisoner = (item: PrisonerRecord) => {
+    setEditingId(item.id);
+    setForm({
+      name: item.name,
+      profileImageUrl: item.profileImageUrl ?? "",
+      prisonerNumber: item.prisonerNumber,
+      prisonName: item.prisonName,
+      prisonCity: item.prisonCity,
+      authority: item.authority,
+      treatmentReason: item.treatmentReason,
+      hospital: item.hospital,
+      diagnosis: item.diagnosis,
+      referredToSanaa: item.referredToSanaa,
+      approvedType: item.approvedType,
+      approvedAmount: item.approvedAmount ? String(item.approvedAmount) : "",
+      usedAmount: String(item.usedAmount),
+      notes: item.notes,
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const removePrisoner = async (id: number) => {
+    const deletedPrisoner = prisoners.find((item) => item.id === id);
+    const accepted = window.confirm("هل تريد حذف هذا السجين من السجل المحلي؟");
+    if (!accepted) {
+      toast.info("تم إلغاء الحذف", "لم يتم حذف أي سجل.");
+      return;
+    }
+
+    setActiveDeleteId(id);
+    try {
+      await deleteRecord(id);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "تعذر حذف السجين.";
+      setErrorMessage(message);
+      toast.error("فشل حذف السجين", message);
+      setActiveDeleteId(null);
+      return;
+    }
+    addAuditEntry({
+      action: "حذف",
+      module: "السجناء",
+      entityId: id,
+      entityName: deletedPrisoner?.name,
+      actor: user,
+      details: "حذف سجين من السجل المحلي بعد التأكيد.",
+    });
+    if (editingId === id) {
+      resetForm();
+    }
+    setActiveDeleteId(null);
+    toast.success("تم حذف السجين", `تم حذف ${deletedPrisoner?.name ?? "السجين"} بنجاح.`);
+  };
+
+  return (
+    <ProtectedPage section="prisoners">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="space-y-8">
+          <section className="glass-panel rounded-[2rem] p-6">
+            <p className="text-sm font-bold text-[var(--accent)]">وحدة السجناء</p>
+            <h1 className="mt-2 text-3xl font-black">
+              إدارة السجناء الخارجين للعلاج
+            </h1>
+            <p className="mt-3 max-w-4xl leading-8 text-[var(--text-muted)]">
+              وحدة مستقلة عن الحالات العامة لإدارة بيانات السجين، السجن، الجهة
+              المسؤولة، سبب الخروج للعلاج، التحويل إلى صنعاء، والاعتماد المالي.
+            </p>
+          </section>
+
+          <PrisonersStats prisoners={prisoners} />
+
+          {errorMessage ? (
+            <div className="glass-panel rounded-[2rem] border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-200">
+              {errorMessage}
+            </div>
+          ) : null}
+
+          {!isReady ? <LoadingBlock label="جاري تحميل سجلات السجناء..." /> : null}
+
+          <PrisonerForm
+            form={form}
+            editingId={editingId}
+            isSubmitting={isSubmitting}
+            onChange={handleChange}
+            onSave={savePrisoner}
+            onReset={resetForm}
+          />
+
+          <AttachmentsManager
+            entityType="prisoner"
+            title="رفع صور السجناء والتقارير العلاجية"
+            description="اربط صور السجين والتقارير الطبية وملفات PDF مباشرة بملفه العلاجي."
+            targets={prisoners.map((item) => ({
+              id: item.id,
+              name: item.name,
+              subtitle: `${item.prisonName} - ${item.hospital}`,
+            }))}
+          />
+
+          <section className="glass-panel rounded-[2rem] p-6">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+              <div>
+                <p className="text-sm font-bold text-[var(--accent)]">
+                  سجل السجناء
+                </p>
+                <h2 className="text-2xl font-black">بحث وفلترة ومتابعة</h2>
+              </div>
+              <div className="flex w-full flex-col gap-3 lg:max-w-4xl lg:flex-row lg:items-end lg:justify-end">
+                <ExportActions
+                  onExportPdf={handleExportPdf}
+                  onExportExcel={handleExportExcel}
+                />
+                <input
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="بحث بالاسم أو السجن أو المحافظة أو الجهة أو المستشفى"
+                  className={fieldClass}
+                />
+                <select
+                  value={filter}
+                  onChange={(event) => setFilter(event.target.value)}
+                  className={fieldClass}
+                >
+                  <option value="all">كل السجناء</option>
+                  <option value="sanaa">المحولون إلى صنعاء</option>
+                  <option value="soon">قارب على الانتهاء</option>
+                  <option value="ended">منتهي الاعتماد</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="mt-6">
+              {isReady && filteredPrisoners.length === 0 ? (
+                <EmptyState
+                  title="لا توجد سجلات سجناء"
+                  description="جرّب تغيير الفلترة أو أضف سجينًا جديدًا ليظهر هنا."
+                />
+              ) : (
+                <PrisonersTable
+                  prisoners={filteredPrisoners}
+                  attachmentCounts={attachmentCounts}
+                  onEdit={editPrisoner}
+                  onDelete={removePrisoner}
+                />
+              )}
+              {activeDeleteId ? (
+                <p className="mt-3 text-sm font-bold text-amber-300">جاري حذف السجل المحدد...</p>
+              ) : null}
+            </div>
+          </section>
+        </div>
+      </div>
+    </ProtectedPage>
+  );
+}
+
+const fieldClass =
+  "w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]/60";
