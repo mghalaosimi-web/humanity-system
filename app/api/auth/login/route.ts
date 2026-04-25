@@ -11,8 +11,21 @@ import type { AppSection } from "@/types/auth";
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
+  const rawBody = await request.text();
+
+  if (!rawBody.trim()) {
+    return Response.json({ error: "empty request body" }, { status: 400 });
+  }
+
+  let body: unknown;
+
   try {
-    const body = await request.json();
+    body = JSON.parse(rawBody);
+  } catch {
+    return Response.json({ error: "invalid json body" }, { status: 400 });
+  }
+
+  try {
     const parsed = loginSchema.safeParse(body);
 
     if (!parsed.success) {
@@ -174,10 +187,14 @@ export async function POST(request: NextRequest) {
     applySessionCookie(response, cookieValue, new Date(claims.exp));
     return response;
   } catch (error) {
-    console.error("Login route error:", error);
+    const errorMessage = error instanceof Error ? error.message : String(error);
+
+    if (process.env.NODE_ENV !== "production") {
+      console.error("[auth/login] route error:", error);
+    }
 
     return NextResponse.json(
-      { error: "server error" },
+      { error: errorMessage },
       { status: 500 },
     );
   }
