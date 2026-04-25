@@ -1,0 +1,42 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="160" y1="120" x2="860" y2="920" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#071726"/>
+      <stop offset="1" stop-color="#03111E"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="272" y1="184" x2="760" y2="832" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F5B942"/>
+      <stop offset="1" stop-color="#FFD700"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(512 360) rotate(90) scale(420)">
+      <stop stop-color="#F6D66C" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#F6D66C" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shadow" x="128" y="96" width="768" height="832" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+      <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+      <feOffset dy="24"/>
+      <feGaussianBlur stdDeviation="24"/>
+      <feComposite in2="hardAlpha" operator="out"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.97 0 0 0 0 0.74 0 0 0 0 0.26 0 0 0 0.18 0"/>
+      <feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_1"/>
+      <feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_1" result="shape"/>
+    </filter>
+  </defs>
+
+  <rect width="1024" height="1024" rx="240" fill="url(#bg)"/>
+  <rect width="1024" height="1024" rx="240" fill="url(#glow)"/>
+
+  <g filter="url(#shadow)">
+    <path d="M512 154L756 294V574L512 714L268 574V294L512 154Z" fill="#071726" stroke="url(#gold)" stroke-width="28"/>
+    <path d="M388 594V332L452 432L512 332L572 432L636 332V594" stroke="url(#gold)" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="702" cy="330" r="18" fill="#F5B942"/>
+    <path d="M670 362L610 422" stroke="#F5B942" stroke-width="10" stroke-linecap="round" opacity="0.6"/>
+    <path d="M322 640C380 690 442 716 512 716C584 716 646 690 704 640" stroke="url(#gold)" stroke-width="10" stroke-linecap="round" opacity="0.55"/>
+  </g>
+
+  <g opacity="0.95">
+    <text x="512" y="842" text-anchor="middle" fill="#F8E3A0" font-size="88" font-family="Cairo, Arial, sans-serif" font-weight="800" letter-spacing="16">M.GH.AL</text>
+    <text x="512" y="906" text-anchor="middle" fill="#A8B3C5" font-size="34" font-family="Cairo, Arial, sans-serif" font-weight="600">Humanitarian ERP</text>
+  </g>
+</svg>

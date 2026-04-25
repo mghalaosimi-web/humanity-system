@@ -169,3 +169,72 @@ npx prisma migrate deploy
 - النظام يحتوي على جلسات آمنة عبر cookie.
 - الصلاحيات والحماية لا تعتمد على الواجهة فقط، بل على الـ API أيضًا.
 - قبل النشر الفعلي، يوصى بمراجعة `DATABASE_URL` و`SESSION_SECRET` والتأكد من عدم وجود أي مفاتيح فعلية داخل المستودع.
+
+## Android / Capacitor
+تم تجهيز المشروع ليعمل كتطبيق Android عبر Capacitor بدون تغيير الـ API أو قاعدة البيانات.
+
+### الفكرة التشغيلية
+هذا المشروع مبني على `Next.js + Prisma + API routes` بشكل ديناميكي، لذلك تطبيق Android يعمل كـ WebView كامل يفتح نسخة الويب الحقيقية للنظام عبر:
+
+```env
+CAPACITOR_SERVER_URL=
+```
+
+### الإعداد الحالي
+- `appId`: `com.mghal.erp`
+- `appName`: `M.GH.AL ERP`
+- ملف الإعداد: `capacitor.config.ts`
+- منصة Android موجودة داخل مجلد: `android/`
+- تم توليد أيقونة وSplash من شعار `M.GH.AL`
+
+### أوامر Capacitor
+```bash
+npm run android:assets
+npm run android:sync
+npm run android:open
+npm run android:build
+```
+
+### تشغيل للتجربة على Emulator محليًا
+إذا كنت تشغل السيرفر محليًا:
+```bash
+npm run dev
+```
+
+فسيستخدم التطبيق افتراضيًا:
+```text
+http://10.0.2.2:3000
+```
+
+وهذا مناسب لمحاكي Android.
+
+### تشغيل للإنتاج
+1. انشر الموقع أولًا على Vercel أو أي استضافة HTTPS.
+2. ضع رابط الموقع في:
+```env
+CAPACITOR_SERVER_URL=https://your-domain.example
+```
+3. ثم شغّل:
+```bash
+npm run android:sync
+npm run android:build
+```
+
+### ملاحظة مهمة لبناء APK
+في هذه البيئة تم تجهيز مشروع Android وتوليد الأصول بنجاح، لكن بناء الـ APK يحتاج JDK متوافقًا مع Android Gradle Plugin مثل:
+- JDK 17
+- أو JDK 21
+
+أما `Java 25` الحالية فهي غير مدعومة هنا للبناء النهائي، لذلك إذا أردت إخراج APK محليًا:
+1. ثبّت JDK 17 أو 21
+2. اضبط `JAVA_HOME`
+3. نفّذ:
+```bash
+cd android
+.\gradlew.bat assembleDebug
+```
+
+ملف الـ APK الناتج سيكون عادة في:
+```text
+android\app\build\outputs\apk\debug\app-debug.apk
+```

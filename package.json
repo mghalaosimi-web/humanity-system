@@ -8,6 +8,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "cap:sync": "npx cap sync",
+    "cap:copy": "npx cap copy",
+    "cap:add:android": "npx cap add android",
+    "android:open": "npx cap open android",
+    "android:sync": "npx cap sync android",
+    "android:build": "npx cap sync android && cd android && gradlew.bat assembleDebug",
+    "android:assets": "npx @capacitor/assets generate --android --pwa --iconBackgroundColor #04111f --iconBackgroundColorDark #04111f --splashBackgroundColor #04111f --splashBackgroundColorDark #04111f --logoSplashScale 0.24",
     "postinstall": "prisma generate",
     "prisma:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
@@ -16,6 +23,11 @@
     "db:studio": "prisma studio"
   },
   "dependencies": {
+    "@capacitor/android": "^8.3.1",
+    "@capacitor/app": "^8.1.0",
+    "@capacitor/cli": "^8.3.1",
+    "@capacitor/core": "^8.3.1",
+    "@capacitor/splash-screen": "^8.0.1",
     "@prisma/client": "^6.19.0",
     "bcryptjs": "^3.0.3",
     "next": "16.2.4",
@@ -25,6 +37,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

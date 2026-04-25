@@ -1,175 +1,186 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAuditLog } from "@/lib/audit-server";
+import { hashPassword, verifyPasswordWithFallback } from "@/lib/password";
 import { buildPermissionOverrides } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { buildSessionForUser, applySessionCookie } from "@/lib/session";
 import { isEmergencyModeActiveForOwner } from "@/lib/system-settings-server";
-import { hashPassword, verifyPasswordWithFallback } from "@/lib/password";
 import { loginSchema } from "@/lib/validators/auth";
 import type { AppSection } from "@/types/auth";
 
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
-  const body = await request.json();
-  const parsed = loginSchema.safeParse(body);
+  try {
+    const body = await request.json();
+    const parsed = loginSchema.safeParse(body);
 
-  if (!parsed.success) {
-    return NextResponse.json(
-      { message: parsed.error.issues[0]?.message ?? "بيانات الدخول غير صالحة." },
-      { status: 400 },
-    );
-  }
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "بيانات الدخول غير صالحة." },
+        { status: 400 },
+      );
+    }
 
-  const username = parsed.data.username.trim().toLowerCase();
-  const password = parsed.data.password;
-  const ipAddress = extractIpAddress(request);
-  const blockWindowStart = new Date(Date.now() - 15 * 60 * 1000);
+    const username = parsed.data.username.trim().toLowerCase();
+    const password = parsed.data.password;
+    const ipAddress = extractIpAddress(request);
+    const blockWindowStart = new Date(Date.now() - 15 * 60 * 1000);
 
-  const failedAttempts = await prisma.loginAttempt.count({
-    where: {
+    const failedAttempts = await prisma.loginAttempt.count({
+      where: {
+        username,
+        success: false,
+        createdAt: {
+          gte: blockWindowStart,
+        },
+      },
+    });
+
+    if (failedAttempts >= 5) {
+      return NextResponse.json(
+        { error: "تم تعليق محاولات الدخول مؤقتًا. حاول مرة أخرى بعد قليل." },
+        { status: 429 },
+      );
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { username },
+      include: { permissions: true },
+    });
+
+    const verification = await verifyPasswordWithFallback(
       username,
-      success: false,
-      createdAt: {
-        gte: blockWindowStart,
-      },
-    },
-  });
-
-  if (failedAttempts >= 5) {
-    return NextResponse.json(
-      { message: "تم تعليق محاولات الدخول مؤقتًا. حاول مرة أخرى بعد قليل." },
-      { status: 429 },
+      password,
+      user?.password ?? "",
     );
-  }
 
-  const user = await prisma.user.findUnique({
-    where: { username },
-    include: { permissions: true },
-  });
+    if (!user || !verification.valid) {
+      await prisma.loginAttempt.create({
+        data: {
+          username,
+          success: false,
+          reason: "بيانات الدخول غير صحيحة",
+          ipAddress,
+        },
+      });
 
-  const verification = await verifyPasswordWithFallback(
-    username,
-    password,
-    user?.password ?? "",
-  );
+      return NextResponse.json(
+        { error: "بيانات الدخول غير صحيحة." },
+        { status: 401 },
+      );
+    }
 
-  if (!user || !verification.valid) {
+    if (user.accountStatus === "مرفوض") {
+      await prisma.loginAttempt.create({
+        data: {
+          username,
+          userId: user.id,
+          success: false,
+          reason: user.approvalNotes || "الحساب مرفوض",
+          ipAddress,
+        },
+      });
+
+      return NextResponse.json(
+        { error: user.approvalNotes || "الحساب مرفوض. راجع مدير النظام." },
+        { status: 403 },
+      );
+    }
+
+    if (user.accountStatus === "موقوف") {
+      await prisma.loginAttempt.create({
+        data: {
+          username,
+          userId: user.id,
+          success: false,
+          reason: "الحساب موقوف",
+          ipAddress,
+        },
+      });
+
+      return NextResponse.json(
+        { error: "الحساب موقوف حاليًا. تواصل مع الإدارة." },
+        { status: 403 },
+      );
+    }
+
+    const updatedUser = await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        lastLoginAt: new Date(),
+        ...(verification.needsRehash ? { password: await hashPassword(password) } : {}),
+      },
+      include: { permissions: true },
+    });
+
     await prisma.loginAttempt.create({
       data: {
         username,
-        success: false,
-        reason: "بيانات الدخول غير صحيحة",
+        userId: updatedUser.id,
+        success: true,
+        reason: "تسجيل دخول ناجح",
         ipAddress,
       },
     });
 
-    return NextResponse.json(
-      { message: "بيانات الدخول غير صحيحة." },
-      { status: 401 },
-    );
-  }
-
-  if (user.accountStatus === "مرفوض") {
-    await prisma.loginAttempt.create({
-      data: {
-        username,
-        userId: user.id,
-        success: false,
-        reason: user.approvalNotes || "الحساب مرفوض",
-        ipAddress,
+    await createAuditLog({
+      action: "دخول",
+      module: "الجلسة",
+      actor: {
+        id: updatedUser.id,
+        name: updatedUser.name,
+        role: updatedUser.role,
       },
+      details: "تسجيل دخول ناجح إلى النظام.",
     });
-    return NextResponse.json(
-      { message: user.approvalNotes || "الحساب مرفوض. راجع مدير النظام." },
-      { status: 403 },
-    );
-  }
 
-  if (user.accountStatus === "موقوف") {
-    await prisma.loginAttempt.create({
-      data: {
-        username,
-        userId: user.id,
-        success: false,
-        reason: "الحساب موقوف",
-        ipAddress,
-      },
-    });
-    return NextResponse.json(
-      { message: "الحساب موقوف حاليًا. تواصل مع الإدارة." },
-      { status: 403 },
-    );
-  }
+    const effectivePermissions =
+      updatedUser.role === "مالك النظام" && (await isEmergencyModeActiveForOwner(updatedUser.id))
+        ? buildPermissionOverrides("مدير النظام", updatedUser.id)
+        : updatedUser.permissions.map((permission) => ({
+            id: permission.id,
+            userId: permission.userId,
+            module: permission.module as AppSection,
+            canRead: permission.canRead,
+            canCreate: permission.canCreate,
+            canUpdate: permission.canUpdate,
+            canDelete: permission.canDelete,
+            canApprove: permission.canApprove,
+            canExport: permission.canExport,
+            createdAt: permission.createdAt.toISOString(),
+            updatedAt: permission.updatedAt.toISOString(),
+          }));
 
-  const updatedUser = await prisma.user.update({
-    where: { id: user.id },
-    data: {
-      lastLoginAt: new Date(),
-      ...(verification.needsRehash ? { password: await hashPassword(password) } : {}),
-    },
-    include: { permissions: true },
-  });
-
-  await prisma.loginAttempt.create({
-    data: {
-      username,
-      userId: updatedUser.id,
-      success: true,
-      reason: "تسجيل دخول ناجح",
-      ipAddress,
-    },
-  });
-
-  await createAuditLog({
-    action: "دخول",
-    module: "الجلسة",
-    actor: {
+    const { cookieValue, claims, session } = await buildSessionForUser({
       id: updatedUser.id,
+      employeeNumber: updatedUser.employeeNumber,
       name: updatedUser.name,
+      username: updatedUser.username,
+      phone: updatedUser.phone,
       role: updatedUser.role,
-    },
-    details: "تسجيل دخول ناجح إلى النظام.",
-  });
+      jobTitle: updatedUser.jobTitle,
+      branch: updatedUser.branch,
+      department: updatedUser.department,
+      accountStatus: updatedUser.accountStatus,
+      phoneVerified: updatedUser.phoneVerified,
+      firstLoginCompleted: updatedUser.firstLoginCompleted,
+      mustChangePassword: updatedUser.mustChangePassword,
+      lastLoginAt: updatedUser.lastLoginAt?.toISOString() ?? null,
+      permissions: effectivePermissions,
+    });
 
-  const effectivePermissions =
-    updatedUser.role === "مالك النظام" && (await isEmergencyModeActiveForOwner(updatedUser.id))
-      ? buildPermissionOverrides("مدير النظام", updatedUser.id)
-      : updatedUser.permissions.map((permission) => ({
-          id: permission.id,
-          userId: permission.userId,
-          module: permission.module as AppSection,
-          canRead: permission.canRead,
-          canCreate: permission.canCreate,
-          canUpdate: permission.canUpdate,
-          canDelete: permission.canDelete,
-          canApprove: permission.canApprove,
-          canExport: permission.canExport,
-          createdAt: permission.createdAt.toISOString(),
-          updatedAt: permission.updatedAt.toISOString(),
-        }));
+    const response = NextResponse.json(session);
+    applySessionCookie(response, cookieValue, new Date(claims.exp));
+    return response;
+  } catch (error) {
+    console.error("Login route error:", error);
 
-  const { cookieValue, claims, session } = await buildSessionForUser({
-    id: updatedUser.id,
-    employeeNumber: updatedUser.employeeNumber,
-    name: updatedUser.name,
-    username: updatedUser.username,
-    phone: updatedUser.phone,
-    role: updatedUser.role,
-    jobTitle: updatedUser.jobTitle,
-    branch: updatedUser.branch,
-    department: updatedUser.department,
-    accountStatus: updatedUser.accountStatus,
-    phoneVerified: updatedUser.phoneVerified,
-    firstLoginCompleted: updatedUser.firstLoginCompleted,
-    mustChangePassword: updatedUser.mustChangePassword,
-    lastLoginAt: updatedUser.lastLoginAt?.toISOString() ?? null,
-    permissions: effectivePermissions,
-  });
-
-  const response = NextResponse.json(session);
-  applySessionCookie(response, cookieValue, new Date(claims.exp));
-  return response;
+    return NextResponse.json(
+      { error: "server error" },
+      { status: 500 },
+    );
+  }
 }
 
 function extractIpAddress(request: NextRequest) {

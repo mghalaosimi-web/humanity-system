@@ -24,11 +24,33 @@ import type { PrisonerRecord } from "@/types/prisoner";
 import type { MedicalSupplyRecord } from "@/types/supply";
 import type { SystemSettings } from "@/hooks/use-system-settings";
 
+async function safeJson<T>(response: Response): Promise<T | null> {
+  const text = await response.text();
+
+  if (!text.trim()) {
+    return null;
+  }
+
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
+}
+
 async function parseJsonResponse<T>(response: Response): Promise<T> {
-  const payload = await response.json();
+  const payload = await safeJson<T & { error?: string; message?: string }>(response);
+
+  if (payload && typeof payload.error === "string" && typeof payload.message !== "string") {
+    payload.message = payload.error;
+  }
 
   if (!response.ok) {
     throw new Error(payload?.message ?? "حدث خطأ غير متوقع.");
+  }
+
+  if (payload === null) {
+    throw new Error("استجابة الخادم فارغة.");
   }
 
   return payload as T;
