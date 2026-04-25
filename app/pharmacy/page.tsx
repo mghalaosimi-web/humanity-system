@@ -7,6 +7,9 @@ import { useToast } from "@/components/feedback/toast-provider";
 import ProtectedPage from "@/components/layout/protected-page";
 import ImageUploadField from "@/components/shared/image-upload-field";
 import ExportActions from "@/components/shared/export-actions";
+import PaginationControls from "@/components/shared/pagination-controls";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePagination } from "@/hooks/use-pagination";
 import { useCasesData, useHospitalServicesData, usePharmacyData, usePrisonersData } from "@/hooks/use-system-data";
 import { addAuditEntry } from "@/lib/audit";
 import { formatCurrency } from "@/lib/cases";
@@ -56,10 +59,13 @@ export default function PharmacyPage() {
 
   const [selectedPatientKey, setSelectedPatientKey] = useState(patientOptions[0]?.key ?? "");
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [selectedTreatmentId, setSelectedTreatmentId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [dateFilter, setDateFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "inside" | "outside">("all");
   const [form, setForm] = useState<TreatmentFormValues>(emptyTreatmentForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const debouncedSearch = useDebouncedValue(search);
 
   const selectedPatient = patientOptions.find((item) => item.key === selectedPatientKey) ?? null;
   const canUseInternalPricing =
@@ -67,8 +73,8 @@ export default function PharmacyPage() {
     !!selectedPatient &&
     selectedPatient.hospital.includes("الجمهورية");
 
-  const filteredTreatments = treatments.filter((item) => {
-    const query = search.trim().toLowerCase();
+  const filteredTreatments = useMemo(() => treatments.filter((item) => {
+    const query = debouncedSearch.trim().toLowerCase();
     const matchesSearch =
       !query ||
       [item.patientName, item.diagnosis, item.medicineName, item.providerName ?? "", item.notes]
@@ -78,9 +84,13 @@ export default function PharmacyPage() {
 
     const matchesDate =
       !dateFilter || item.createdAt.slice(0, 10) === dateFilter;
+    const matchesStatus = statusFilter === "all" || item.sourceType === statusFilter;
 
-    return matchesSearch && matchesDate;
-  });
+    return matchesSearch && matchesDate && matchesStatus;
+  }), [dateFilter, debouncedSearch, statusFilter, treatments]);
+  const treatmentsPagination = usePagination(filteredTreatments, 10);
+  const selectedTreatment =
+    treatments.find((item) => item.id === selectedTreatmentId) ?? treatmentsPagination.paginatedItems[0] ?? null;
 
   const todayKey = new Date().toISOString().slice(0, 10);
   const todayTotal = treatments
@@ -204,6 +214,9 @@ export default function PharmacyPage() {
       if (editingId === record.id) {
         resetForm();
       }
+      if (selectedTreatmentId === record.id) {
+        setSelectedTreatmentId(null);
+      }
     } catch (error) {
       toast.error(
         "تعذر حذف العلاج",
@@ -214,6 +227,7 @@ export default function PharmacyPage() {
 
   const handleEdit = (record: TreatmentRecord) => {
     setEditingId(record.id);
+    setSelectedTreatmentId(record.id);
     const matchingPatient =
       patientOptions.find((item) => item.name === record.patientName && item.diagnosis === record.diagnosis) ??
       patientOptions[0];
@@ -452,6 +466,16 @@ export default function PharmacyPage() {
                 </p>
               </div>
               <div className="flex w-full flex-col gap-3 lg:max-w-4xl lg:flex-row lg:items-end lg:justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetForm();
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="accent-button rounded-2xl px-4 py-3 text-sm font-black"
+                >
+                  إضافة علاج
+                </button>
                 <ExportActions onExportPdf={handleExportPdf} onExportExcel={handleExportExcel} />
                 <input
                   value={search}
@@ -465,6 +489,15 @@ export default function PharmacyPage() {
                   onChange={(event) => setDateFilter(event.target.value)}
                   className={`${fieldClass} lg:max-w-xs`}
                 />
+                <select
+                  value={statusFilter}
+                  onChange={(event) => setStatusFilter(event.target.value as "all" | "inside" | "outside")}
+                  className={`${fieldClass} lg:max-w-xs`}
+                >
+                  <option value="all">كل الحالات</option>
+                  <option value="inside">داخلي</option>
+                  <option value="outside">خارجي</option>
+                </select>
               </div>
             </div>
 
@@ -476,54 +509,174 @@ export default function PharmacyPage() {
                 />
               </div>
             ) : (
-              <div className="table-shell mt-6">
-                <table className="w-full min-w-[1280px] text-right">
-                  <thead>
-                    <tr>
-                      {["المستفيد", "التشخيص", "الدواء", "الكمية", "المصدر", "الجهة", "السعر", "التاريخ", "إجراء"].map((head) => (
-                        <th key={head} className="border-b border-[var(--border-color)] px-4 py-4 text-sm font-bold text-[var(--muted)]">
-                          {head}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredTreatments.map((item) => (
-                      <tr key={item.id}>
-                        <td className="border-b border-[var(--border-color)] px-4 py-4 font-bold">{item.patientName}</td>
-                        <td className="border-b border-[var(--border-color)] px-4 py-4 text-sm text-[var(--muted)]">{item.diagnosis}</td>
-                        <td className="border-b border-[var(--border-color)] px-4 py-4">{item.medicineName}</td>
-                        <td className="border-b border-[var(--border-color)] px-4 py-4">{item.quantity}</td>
-                        <td className="border-b border-[var(--border-color)] px-4 py-4">
-                          <span className="rounded-full border border-[var(--border-color)] bg-[var(--surface-2)] px-3 py-1 text-xs font-bold">
-                            {item.sourceType === "inside" ? "داخلي" : "خارجي"}
-                          </span>
-                        </td>
-                        <td className="border-b border-[var(--border-color)] px-4 py-4 text-sm text-[var(--muted)]">{item.providerName || "غير محدد"}</td>
-                        <td className="border-b border-[var(--border-color)] px-4 py-4">{formatCurrency(item.price)}</td>
-                        <td className="border-b border-[var(--border-color)] px-4 py-4 text-sm text-[var(--muted)]">
-                          {new Date(item.createdAt).toLocaleDateString("ar-YE")}
-                        </td>
-                        <td className="border-b border-[var(--border-color)] px-4 py-4">
-                          <div className="flex flex-wrap gap-2">
-                            <button type="button" onClick={() => handleEdit(item)} className="rounded-xl bg-sky-500/15 px-3 py-2 text-sm font-bold text-sky-300">
-                              تعديل
-                            </button>
-                            <button type="button" onClick={() => void handleDelete(item)} className="rounded-xl bg-rose-500/15 px-3 py-2 text-sm font-bold text-rose-300">
-                              حذف
-                            </button>
+              <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_20rem]">
+                <div>
+                  <div className="grid gap-3 md:hidden">
+                    {treatmentsPagination.paginatedItems.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setSelectedTreatmentId(item.id)}
+                        className={`rounded-[1.5rem] border p-4 text-right transition ${
+                          selectedTreatmentId === item.id
+                            ? "border-[var(--accent)]/45 bg-[var(--surface-1)] shadow-[0_16px_36px_var(--accent-ring)]"
+                            : "border-[var(--border-color)] bg-[var(--surface-2)]"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="font-black">{item.patientName}</p>
+                            <p className="mt-1 text-sm text-[var(--muted)]">{item.diagnosis}</p>
                           </div>
-                        </td>
-                      </tr>
+                          <StatusBadge sourceType={item.sourceType} />
+                        </div>
+                        <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                          <CardMeta label="الدواء" value={item.medicineName} />
+                          <CardMeta label="الكمية" value={String(item.quantity)} />
+                          <CardMeta label="التاريخ" value={new Date(item.createdAt).toLocaleDateString("ar-YE")} />
+                          <CardMeta label="السعر" value={formatCurrency(item.price)} />
+                        </div>
+                      </button>
                     ))}
-                  </tbody>
-                </table>
+                  </div>
+
+                  <div className="table-shell hidden md:block">
+                    <table className="w-full min-w-[1280px] text-right">
+                      <thead className="sticky top-0 z-10 bg-[color-mix(in_srgb,var(--surface-1)_97%,transparent)] backdrop-blur-xl">
+                        <tr>
+                          {["المستفيد", "التشخيص", "الدواء", "الكمية", "الحالة", "الجهة", "السعر", "التاريخ", "إجراء"].map((head) => (
+                            <th key={head} className="border-b border-[var(--border-color)] px-4 py-4 text-sm font-bold text-[var(--muted)]">
+                              {head}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {treatmentsPagination.paginatedItems.map((item) => (
+                          <tr
+                            key={item.id}
+                            onClick={() => setSelectedTreatmentId(item.id)}
+                            className={`cursor-pointer transition hover:bg-[var(--surface-2)] ${
+                              selectedTreatmentId === item.id ? "bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]" : ""
+                            }`}
+                          >
+                            <td className="border-b border-[var(--border-color)] px-4 py-4 font-bold">{item.patientName}</td>
+                            <td className="border-b border-[var(--border-color)] px-4 py-4 text-sm text-[var(--muted)]">{item.diagnosis}</td>
+                            <td className="border-b border-[var(--border-color)] px-4 py-4">{item.medicineName}</td>
+                            <td className="border-b border-[var(--border-color)] px-4 py-4">{item.quantity}</td>
+                            <td className="border-b border-[var(--border-color)] px-4 py-4">
+                              <StatusBadge sourceType={item.sourceType} />
+                            </td>
+                            <td className="border-b border-[var(--border-color)] px-4 py-4 text-sm text-[var(--muted)]">{item.providerName || "غير محدد"}</td>
+                            <td className="border-b border-[var(--border-color)] px-4 py-4">{formatCurrency(item.price)}</td>
+                            <td className="border-b border-[var(--border-color)] px-4 py-4 text-sm text-[var(--muted)]">
+                              {new Date(item.createdAt).toLocaleDateString("ar-YE")}
+                            </td>
+                            <td className="border-b border-[var(--border-color)] px-4 py-4">
+                              <div className="flex flex-wrap gap-2">
+                                <button type="button" onClick={(event) => { event.stopPropagation(); handleEdit(item); }} className="rounded-xl bg-sky-500/15 px-3 py-2 text-sm font-bold text-sky-300">
+                                  تعديل
+                                </button>
+                                <button type="button" onClick={(event) => { event.stopPropagation(); void handleDelete(item); }} className="rounded-xl bg-rose-500/15 px-3 py-2 text-sm font-bold text-rose-300">
+                                  حذف
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <aside className="glass-panel h-fit rounded-[1.75rem] p-5">
+                  <p className="text-sm font-bold text-[var(--accent)]">تفاصيل العلاج</p>
+                  {selectedTreatment ? (
+                    <div className="mt-4 space-y-4">
+                      <div>
+                        <h3 className="text-xl font-black">{selectedTreatment.patientName}</h3>
+                        <p className="mt-1 text-sm text-[var(--muted)]">{selectedTreatment.diagnosis}</p>
+                      </div>
+                      <StatusBadge sourceType={selectedTreatment.sourceType} />
+                      <DetailRow label="الدواء" value={selectedTreatment.medicineName} />
+                      <DetailRow label="الكمية" value={String(selectedTreatment.quantity)} />
+                      <DetailRow label="السعر" value={formatCurrency(selectedTreatment.price)} />
+                      <DetailRow label="الجهة" value={selectedTreatment.providerName || "غير محدد"} />
+                      <DetailRow label="التاريخ" value={new Date(selectedTreatment.createdAt).toLocaleString("ar-YE")} />
+                      <DetailRow label="ملاحظات" value={selectedTreatment.notes || "لا توجد ملاحظات"} />
+                      <div className="flex flex-wrap gap-2 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => handleEdit(selectedTreatment)}
+                          className="rounded-2xl bg-sky-500/15 px-4 py-3 text-sm font-black text-sky-300"
+                        >
+                          تعديل مباشر
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(selectedTreatment)}
+                          className="rounded-2xl bg-rose-500/15 px-4 py-3 text-sm font-black text-rose-300"
+                        >
+                          حذف
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mt-4 rounded-2xl border border-dashed border-[var(--border-color)] p-5 text-center text-sm text-[var(--muted)]">
+                      اختر صفًا من الجدول لعرض التفاصيل والتعديل المباشر.
+                    </div>
+                  )}
+                </aside>
               </div>
             )}
+            <PaginationControls
+              page={treatmentsPagination.page}
+              totalPages={treatmentsPagination.totalPages}
+              totalItems={treatmentsPagination.totalItems}
+              rangeStart={treatmentsPagination.rangeStart}
+              rangeEnd={treatmentsPagination.rangeEnd}
+              onPageChange={treatmentsPagination.setPage}
+              onNext={treatmentsPagination.nextPage}
+              onPrevious={treatmentsPagination.previousPage}
+            />
           </section>
         </div>
       </div>
     </ProtectedPage>
+  );
+}
+
+function StatusBadge({ sourceType }: { sourceType: TreatmentRecord["sourceType"] }) {
+  const inside = sourceType === "inside";
+
+  return (
+    <span
+      className={`inline-flex rounded-full border px-3 py-1 text-xs font-black ${
+        inside
+          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+          : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+      }`}
+    >
+      {inside ? "داخلي" : "خارجي"}
+    </span>
+  );
+}
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3">
+      <p className="text-xs font-bold text-[var(--muted)]">{label}</p>
+      <p className="mt-1 text-sm font-black leading-7">{value}</p>
+    </div>
+  );
+}
+
+function CardMeta({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-1)] px-3 py-3">
+      <p className="text-xs text-[var(--muted)]">{label}</p>
+      <p className="mt-1 font-black">{value}</p>
+    </div>
   );
 }
 

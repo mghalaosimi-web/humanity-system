@@ -10,8 +10,11 @@ import EmployeesStats from "@/components/employees/employees-stats";
 import EmployeesTable from "@/components/employees/employees-table";
 import PendingAccounts from "@/components/employees/pending-accounts";
 import ProtectedPage from "@/components/layout/protected-page";
+import PaginationControls from "@/components/shared/pagination-controls";
 import { useAttachmentsData } from "@/hooks/use-attachments-data";
 import { useAuditLog } from "@/hooks/use-audit-log";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePagination } from "@/hooks/use-pagination";
 import { useUsersData } from "@/hooks/use-system-data";
 import { addAuditEntry } from "@/lib/audit";
 import { filterEmployees } from "@/lib/employees";
@@ -51,14 +54,16 @@ export default function EmployeesPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<AccountStatus | "all">("all");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const debouncedSearch = useDebouncedValue(search);
 
   const filteredEmployees = useMemo(
     () =>
-      filterEmployees(employees, search).filter((employee) =>
+      filterEmployees(employees, debouncedSearch).filter((employee) =>
         statusFilter === "all" ? true : employee.accountStatus === statusFilter,
       ),
-    [employees, search, statusFilter],
+    [employees, debouncedSearch, statusFilter],
   );
+  const employeesPagination = usePagination(filteredEmployees, 10);
 
   const attachmentCounts = useMemo(() => {
     return employeeAttachments.reduce<Record<number, number>>((accumulator, attachment) => {
@@ -560,7 +565,7 @@ export default function EmployeesPage() {
                 />
               ) : (
                 <EmployeesTable
-                  employees={filteredEmployees}
+                  employees={employeesPagination.paginatedItems}
                   attachmentCounts={attachmentCounts}
                   canEdit={canEditEmployees}
                   canApproveAccounts={canApproveEmployees}
@@ -580,6 +585,16 @@ export default function EmployeesPage() {
                   onDelete={(employee) => void removeEmployee(employee)}
                 />
               )}
+              <PaginationControls
+                page={employeesPagination.page}
+                totalPages={employeesPagination.totalPages}
+                totalItems={employeesPagination.totalItems}
+                rangeStart={employeesPagination.rangeStart}
+                rangeEnd={employeesPagination.rangeEnd}
+                onPageChange={employeesPagination.setPage}
+                onNext={employeesPagination.nextPage}
+                onPrevious={employeesPagination.previousPage}
+              />
             </div>
           </section>
 

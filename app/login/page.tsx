@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import MgBrand from "@/components/branding/mg-brand";
 import { useToast } from "@/components/feedback/toast-provider";
 import { addAuditEntry } from "@/lib/audit";
 import { clearStoredUser, getStoredUser, setStoredUser } from "@/lib/auth";
@@ -88,6 +89,7 @@ export default function LoginPage() {
     <div className="mx-auto flex min-h-[calc(100vh-2rem)] max-w-7xl items-center px-4 py-10 sm:px-6 lg:px-8">
       <div className="grid w-full gap-8 lg:grid-cols-[1.15fr_0.85fr]">
         <section className="rounded-[2rem] border border-emerald-500/10 bg-[linear-gradient(145deg,rgba(15,23,42,0.98),rgba(6,10,20,0.96))] p-8 shadow-2xl shadow-slate-950/40">
+          <MgBrand subtitle="هوية تقنية فاخرة للنظام الإداري الإنساني" />
           <div className="inline-flex rounded-full border border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-300">
             بوابة النظام
           </div>

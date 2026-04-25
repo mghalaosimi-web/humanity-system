@@ -1,11 +1,16 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import MgBrand from "@/components/branding/mg-brand";
 import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
 import { useToast } from "@/components/feedback/toast-provider";
 import ProtectedPage from "@/components/layout/protected-page";
-import { accentOptions, useTheme } from "@/components/theme/theme-provider";
+import {
+  accentOptions,
+  themeOptions,
+  useTheme,
+} from "@/components/theme/theme-provider";
 import { useAuditLog } from "@/hooks/use-audit-log";
 import { defaultSystemSettings, useSystemSettings } from "@/hooks/use-system-settings";
 import { disableEmergencyMode, enableEmergencyMode } from "@/lib/api-client";
@@ -24,7 +29,24 @@ const editableSections = APP_SECTIONS.filter((section) => section !== "dashboard
 export default function SettingsPage() {
   const toast = useToast();
   const { user } = useCurrentUser();
-  const { mode, accent, setMode, setAccent } = useTheme();
+  const {
+    mode,
+    theme,
+    accent,
+    topBarMode,
+    topBarFixed,
+    fontScale,
+    density,
+    animationsEnabled,
+    setMode,
+    setThemeName,
+    setAccent,
+    setTopBarMode,
+    setTopBarFixed,
+    setFontScale,
+    setDensity,
+    setAnimationsEnabled,
+  } = useTheme();
   const { settings, isReady, saveSettings, refresh } = useSystemSettings();
   const { entries, isReady: auditReady, refresh: refreshAudit } = useAuditLog();
   const [emergencyCode, setEmergencyCode] = useState("");
@@ -33,8 +55,7 @@ export default function SettingsPage() {
 
   const canEditSettings = !!user && canManageSystem(user.role);
   const ownerReadOnly = !!user && isOwner(user.role);
-
-  const recentAuditEntries = useMemo(() => entries.slice(0, 12), [entries]);
+  const recentAuditEntries = useMemo(() => entries.slice(0, 10), [entries]);
 
   const updateSetting = <K extends keyof typeof settings>(field: K, value: (typeof settings)[K]) => {
     if (!canEditSettings) return;
@@ -60,9 +81,9 @@ export default function SettingsPage() {
     setIsSaving(true);
     try {
       await saveSettings(defaultSystemSettings);
-      toast.success("تمت استعادة الإعدادات", "أعيدت القيم الافتراضية للوحة النظام.");
+      toast.success("تمت إعادة الإعدادات", "أعيدت القيم الافتراضية للوحة النظام.");
     } catch (error) {
-      toast.error("تعذر استعادة الإعدادات", error instanceof Error ? error.message : "حدث خطأ غير متوقع.");
+      toast.error("تعذر إعادة الإعدادات", error instanceof Error ? error.message : "حدث خطأ غير متوقع.");
     } finally {
       setIsSaving(false);
     }
@@ -84,10 +105,10 @@ export default function SettingsPage() {
         action: "دخول طوارئ",
         module: "الإعدادات",
         actor: user,
-        details: "تم طلب وضع الطوارئ من لوحة الإعدادات.",
+        details: "تم تفعيل وضع الطوارئ من لوحة الإعدادات.",
         isEmergency: true,
       });
-      toast.success("تم تفعيل وضع الطوارئ", "أصبح للمالك صلاحيات مؤقتة لمدة ساعة واحدة.");
+      toast.success("تم تفعيل وضع الطوارئ", "أصبحت للمالك صلاحيات مؤقتة لمدة ساعة واحدة.");
       setEmergencyCode("");
     } catch (error) {
       toast.error("تعذر تفعيل الطوارئ", error instanceof Error ? error.message : "حدث خطأ غير متوقع.");
@@ -115,16 +136,16 @@ export default function SettingsPage() {
     <ProtectedPage section="settings">
       <div className="page-shell space-y-8">
         <section className="hero-panel rounded-[2rem] p-6">
-          <p className="text-sm font-bold text-[var(--accent)]">لوحة الإدارة العامة</p>
-          <h1 className="mt-2 text-3xl font-black md:text-5xl">الإعدادات المرنة والصلاحيات المركزية</h1>
+          <MgBrand subtitle="لوحة مرنة للتحكم بالمظهر والإدارة والهوية" />
+          <p className="mt-4 text-sm font-bold text-[var(--accent)]">لوحة إعدادات مرنة</p>
+          <h1 className="mt-2 text-3xl font-black md:text-5xl">المظهر، الهوية، والوحدات</h1>
           <p className="mt-4 max-w-4xl leading-8 text-[var(--text-muted)]">
-            هذه الصفحة تجمع إعدادات النظام الأساسية، مرونة الوحدات، الخصم الافتراضي، هوية المؤسسة،
-            وسجل التدقيق. مدير النظام فقط يستطيع الحفظ والتعديل، بينما يملك مالك النظام وضعًا رقابيًا
-            مع إمكانية تفعيل الطوارئ بكود سري عند الحاجة.
+            صفحة موحدة لإدارة هوية النظام، التحكم في الثيمات ومكان الشريط العلوي، وتفعيل الوحدات،
+            مع الإبقاء على الصلاحيات الحالية وسجل التدقيق والطوارئ كما هو.
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
             <Badge tone={canEditSettings ? "success" : ownerReadOnly ? "warning" : "neutral"}>
-              {canEditSettings ? "صلاحية كاملة للمدير" : ownerReadOnly ? "وضع رقابي للمالك" : "وصول حسب الدور"}
+              {canEditSettings ? "صلاحية إدارة كاملة" : ownerReadOnly ? "وضع مراقبة للمالك" : "عرض حسب الدور"}
             </Badge>
             <Badge tone={settings.emergencyModeEnabled ? "danger" : "neutral"}>
               {settings.emergencyModeEnabled ? "وضع الطوارئ مفعل" : "وضع الطوارئ غير مفعل"}
@@ -132,15 +153,15 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        {!isReady ? <LoadingBlock label="جار تحميل إعدادات النظام..." /> : null}
+        {!isReady ? <LoadingBlock label="جارٍ تحميل إعدادات النظام..." /> : null}
 
         {(ownerReadOnly || !canEditSettings) && (
           <section className="glass-panel rounded-[2rem] border border-amber-500/20 bg-amber-500/10 p-5">
             <p className="text-sm font-black text-amber-300">تنبيه صلاحيات</p>
             <p className="mt-2 leading-7 text-amber-100/90">
               {ownerReadOnly
-                ? "حساب مالك النظام في الوضع الطبيعي مخصص للمراقبة فقط. لا تظهر أزرار التعديل أو الاعتماد أو حذف البيانات إلا عند تفعيل وضع الطوارئ."
-                : "هذه الصفحة للعرض فقط وفق الصلاحيات الحالية، ولا يمكن تنفيذ تعديلات إدارية منها."}
+                ? "حساب مالك النظام في الوضع الطبيعي مخصص للمراقبة فقط. لا تظهر له أدوات التعديل إلا داخل وضع الطوارئ."
+                : "هذه الصفحة تعرض لك الإعدادات المتاحة فقط حسب الصلاحيات الحالية."}
             </p>
           </section>
         )}
@@ -150,7 +171,7 @@ export default function SettingsPage() {
             <SectionTitle
               eyebrow="هوية النظام"
               title="البيانات الأساسية"
-              description="قيم تشغيلية يجب أن تكون مرنة وقابلة للتعديل من مدير النظام فقط."
+              description="إعدادات مرنة قابلة للتعديل من المدير فقط."
             />
             <div className="mt-6 grid gap-4 md:grid-cols-2">
               <Field label="اسم النظام">
@@ -197,9 +218,7 @@ export default function SettingsPage() {
                 <input
                   type="number"
                   value={String(settings.defaultDiscountPercent ?? 30)}
-                  onChange={(event) =>
-                    updateSetting("defaultDiscountPercent", Number(event.target.value || 0))
-                  }
+                  onChange={(event) => updateSetting("defaultDiscountPercent", Number(event.target.value || 0))}
                   disabled={!canEditSettings}
                   className={fieldClass}
                 />
@@ -209,13 +228,36 @@ export default function SettingsPage() {
 
           <section className="glass-panel rounded-[2rem] p-6">
             <SectionTitle
-              eyebrow="المظهر"
-              title="الثيم والتخصيص"
-              description="إعدادات بصرية موحدة لكل الصفحات مع دعم Light وDark."
+              eyebrow="تجربة المستخدم"
+              title="المظهر والواجهة"
+              description="تحكم كامل في الثيم، الشريط العلوي، الخط، كثافة الواجهة، والحركة."
             />
-            <div className="mt-6 space-y-5">
+            <div className="mt-6 space-y-6">
               <div>
-                <label className="mb-3 block text-sm font-bold">وضع العرض</label>
+                <label className="mb-3 block text-sm font-bold">الثيم الكامل</label>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {themeOptions.map((item) => (
+                    <button
+                      key={item.value}
+                      type="button"
+                      onClick={() => setThemeName(item.value)}
+                      className={`rounded-2xl border px-5 py-4 text-right font-black transition ${
+                        theme === item.value
+                          ? "border-[var(--accent)] bg-[var(--accent)]/15"
+                          : "border-[var(--border-color)] bg-[var(--surface-2)]"
+                      }`}
+                    >
+                      <div>{item.label}</div>
+                      <div className="mt-1 text-xs font-normal leading-6 text-[var(--text-muted)]">
+                        {item.description}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-3 block text-sm font-bold">تبديل سريع بين الفاتح والداكن</label>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {(["dark", "light"] as const).map((item) => (
                     <button
@@ -236,7 +278,7 @@ export default function SettingsPage() {
 
               <div>
                 <label className="mb-3 block text-sm font-bold">اللون الرئيسي</label>
-                <div className="grid gap-3 sm:grid-cols-4">
+                <div className="grid gap-3 sm:grid-cols-3">
                   {accentOptions.map((option) => (
                     <button
                       key={option.value}
@@ -254,6 +296,65 @@ export default function SettingsPage() {
                   ))}
                 </div>
               </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="مكان الشريط العلوي">
+                  <select
+                    value={topBarMode}
+                    onChange={(event) => setTopBarMode(event.target.value as typeof topBarMode)}
+                    className={fieldClass}
+                  >
+                    <option value="top">أعلى الصفحة</option>
+                    <option value="bottom">أسفل الصفحة</option>
+                    <option value="auto">مخفي تلقائيًا</option>
+                  </select>
+                </Field>
+                <Field label="حجم الخط">
+                  <select
+                    value={fontScale}
+                    onChange={(event) => setFontScale(event.target.value as typeof fontScale)}
+                    className={fieldClass}
+                  >
+                    <option value="sm">صغير</option>
+                    <option value="md">متوسط</option>
+                    <option value="lg">كبير</option>
+                  </select>
+                </Field>
+                <Field label="كثافة الواجهة">
+                  <select
+                    value={density}
+                    onChange={(event) => setDensity(event.target.value as typeof density)}
+                    className={fieldClass}
+                  >
+                    <option value="comfortable">مريحة</option>
+                    <option value="compact">مضغوطة</option>
+                  </select>
+                </Field>
+                <div className="space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => setTopBarFixed(!topBarFixed)}
+                    className={`w-full rounded-2xl border px-4 py-3 text-right font-black transition ${
+                      topBarFixed
+                        ? "border-[var(--accent)] bg-[var(--accent)]/12"
+                        : "border-[var(--border-color)] bg-[var(--surface-2)]"
+                    }`}
+                  >
+                    {topBarFixed ? "الشريط ثابت أثناء التمرير" : "الشريط غير ثابت"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAnimationsEnabled(!animationsEnabled)}
+                    className={`w-full rounded-2xl border px-4 py-3 text-right font-black transition ${
+                      animationsEnabled
+                        ? "border-[var(--accent)] bg-[var(--accent)]/12"
+                        : "border-[var(--border-color)] bg-[var(--surface-2)]"
+                    }`}
+                  >
+                    {animationsEnabled ? "الحركة مفعلة" : "الحركة معطلة"}
+                  </button>
+                </div>
+              </div>
             </div>
           </section>
         </div>
@@ -263,7 +364,7 @@ export default function SettingsPage() {
             <SectionTitle
               eyebrow="الوحدات"
               title="تفعيل وتعطيل الوحدات"
-              description="أي وحدة يمكن تعطيلها أو تفعيلها من لوحة المدير دون تعديل الكود."
+              description="إدارة مرنة للوحدات بدون تعديل الكود."
             />
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               {editableSections.map((section) => {
@@ -287,15 +388,9 @@ export default function SettingsPage() {
                           {enabled ? "الوحدة مفعلة حاليًا" : "الوحدة معطلة حاليًا"}
                         </p>
                       </div>
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-black ${
-                          enabled
-                            ? "bg-emerald-500/15 text-emerald-300"
-                            : "bg-slate-500/10 text-[var(--text-muted)]"
-                        }`}
-                      >
+                      <Badge tone={enabled ? "success" : "neutral"}>
                         {enabled ? "مفعلة" : "معطلة"}
-                      </span>
+                      </Badge>
                     </div>
                   </button>
                 );
@@ -329,9 +424,7 @@ export default function SettingsPage() {
               <Field label="وضع لوحة التحكم">
                 <select
                   value={settings.dashboardMode}
-                  onChange={(event) =>
-                    updateSetting("dashboardMode", event.target.value as "smart" | "classic")
-                  }
+                  onChange={(event) => updateSetting("dashboardMode", event.target.value as "smart" | "classic")}
                   disabled={!canEditSettings}
                   className={fieldClass}
                 >
@@ -347,20 +440,18 @@ export default function SettingsPage() {
                   settings.autoNotifications
                     ? "border-[var(--accent)] bg-[var(--accent)]/12"
                     : "border-[var(--border-color)] bg-[var(--surface-2)]"
-                } disabled:cursor-not-allowed disabled:opacity-65`}
+                }`}
               >
                 {settings.autoNotifications ? "الإشعارات التلقائية مفعلة" : "الإشعارات التلقائية معطلة"}
               </button>
-              <div className="flex flex-wrap gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => void handleReset()}
-                  disabled={!canEditSettings || isSaving}
-                  className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-3 font-black transition hover:border-[var(--accent)]/50 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  استعادة الإعدادات الافتراضية
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => void handleReset()}
+                disabled={!canEditSettings || isSaving}
+                className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-3 font-black transition hover:border-[var(--accent)]/50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                استعادة الإعدادات الافتراضية
+              </button>
             </div>
           </section>
         </div>
@@ -369,8 +460,8 @@ export default function SettingsPage() {
           <section className="glass-panel rounded-[2rem] p-6">
             <SectionTitle
               eyebrow="الصلاحيات"
-              title="الأدوار والمصفوفة الافتراضية"
-              description="مدير النظام فقط يستطيع تعديل صلاحيات الموظفين. المالك يملك مشاهدة كاملة فقط."
+              title="مصفوفة الأدوار الافتراضية"
+              description="عرض واضح للصلاحيات الافتراضية لكل دور داخل الوحدات."
             />
             <div className="mt-6 overflow-x-auto rounded-[1.75rem] border border-[var(--border-color)]">
               <table className="w-full min-w-[1180px] text-right">
@@ -417,7 +508,7 @@ export default function SettingsPage() {
             <SectionTitle
               eyebrow="الطوارئ"
               title="وضع الطوارئ للمالك"
-              description="كود سري يمنح المالك صلاحيات مدير النظام مؤقتًا، وكل العمليات تسجل تلقائيًا."
+              description="صلاحيات مؤقتة تُفعّل بكود سري وتُوثق بالكامل في سجل النشاط."
             />
             <div className="mt-6 space-y-4">
               <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
@@ -467,8 +558,8 @@ export default function SettingsPage() {
               ) : (
                 <div className="rounded-2xl border border-dashed border-[var(--border-color)] p-4 text-sm text-[var(--text-muted)]">
                   {canEditSettings
-                    ? "مدير النظام يستطيع إيقاف وضع الطوارئ إن كان مفعلًا، لكنه لا يفعله."
-                    : "هذه الأداة متاحة لمالك النظام فقط، وتستخدم في الحالات الاستثنائية."}
+                    ? "مدير النظام يستطيع إيقاف وضع الطوارئ إن كان مفعلًا، لكن لا يفعّله."
+                    : "هذه الأداة متاحة لمالك النظام فقط وتستخدم للحالات الاستثنائية."}
                 </div>
               )}
             </div>
@@ -479,11 +570,11 @@ export default function SettingsPage() {
           <SectionTitle
             eyebrow="سجل التدقيق"
             title="آخر العمليات الموثقة"
-            description="كل إضافة أو تعديل أو حذف أو اعتماد أو دخول أو طوارئ يسجل هنا من قاعدة البيانات."
+            description="توثيق مركزي لعمليات الدخول والتعديل والطوارئ والإدارة."
           />
           {!auditReady ? (
             <div className="mt-6">
-              <LoadingBlock label="جار تحميل سجل التدقيق..." />
+              <LoadingBlock label="جارٍ تحميل سجل التدقيق..." />
             </div>
           ) : recentAuditEntries.length ? (
             <div className="table-shell mt-6">
@@ -530,7 +621,7 @@ export default function SettingsPage() {
             <div className="mt-6">
               <EmptyState
                 title="لا توجد عمليات موثقة بعد"
-                description="سيظهر هنا سجل النظام الفعلي بمجرد تنفيذ عمليات تشغيلية أو إدارية."
+                description="سيظهر هنا السجل الفعلي بمجرد تنفيذ عمليات تشغيلية أو إدارية."
               />
             </div>
           )}

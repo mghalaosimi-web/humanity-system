@@ -10,7 +10,10 @@ import PrisonerForm from "@/components/prisoners/prisoner-form";
 import PrisonersStats from "@/components/prisoners/prisoners-stats";
 import PrisonersTable from "@/components/prisoners/prisoners-table";
 import ExportActions from "@/components/shared/export-actions";
+import PaginationControls from "@/components/shared/pagination-controls";
 import { useAttachmentsData } from "@/hooks/use-attachments-data";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePagination } from "@/hooks/use-pagination";
 import { usePrisonersData } from "@/hooks/use-system-data";
 import { addAuditEntry } from "@/lib/audit";
 import { formatCurrency } from "@/lib/cases";
@@ -54,6 +57,7 @@ export default function PrisonersPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeDeleteId, setActiveDeleteId] = useState<number | null>(null);
+  const debouncedSearch = useDebouncedValue(search);
 
   const attachmentCounts = useMemo(() => {
     return prisonerAttachments.reduce<Record<number, number>>((accumulator, attachment) => {
@@ -62,8 +66,8 @@ export default function PrisonersPage() {
     }, {});
   }, [prisonerAttachments]);
 
-  const filteredPrisoners = prisoners.filter((item) => {
-    const query = search.trim().toLowerCase();
+  const filteredPrisoners = useMemo(() => prisoners.filter((item) => {
+    const query = debouncedSearch.trim().toLowerCase();
     const matchesSearch =
       !query ||
       [
@@ -83,7 +87,8 @@ export default function PrisonersPage() {
       (filter === "ended" && status === "منتهي");
 
     return matchesSearch && matchesFilter;
-  });
+  }), [debouncedSearch, filter, prisoners]);
+  const prisonersPagination = usePagination(filteredPrisoners, 8);
 
   const exportRows = filteredPrisoners.map((item) => ({
     name: item.name,
@@ -393,12 +398,22 @@ export default function PrisonersPage() {
                 />
               ) : (
                 <PrisonersTable
-                  prisoners={filteredPrisoners}
+                  prisoners={prisonersPagination.paginatedItems}
                   attachmentCounts={attachmentCounts}
                   onEdit={editPrisoner}
                   onDelete={removePrisoner}
                 />
               )}
+              <PaginationControls
+                page={prisonersPagination.page}
+                totalPages={prisonersPagination.totalPages}
+                totalItems={prisonersPagination.totalItems}
+                rangeStart={prisonersPagination.rangeStart}
+                rangeEnd={prisonersPagination.rangeEnd}
+                onPageChange={prisonersPagination.setPage}
+                onNext={prisonersPagination.nextPage}
+                onPrevious={prisonersPagination.previousPage}
+              />
               {activeDeleteId ? (
                 <p className="mt-3 text-sm font-bold text-amber-300">جاري حذف السجل المحدد...</p>
               ) : null}

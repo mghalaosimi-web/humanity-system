@@ -5,6 +5,7 @@ import LoadingBlock from "@/components/feedback/loading-block";
 import { useToast } from "@/components/feedback/toast-provider";
 import ProtectedPage from "@/components/layout/protected-page";
 import ExportActions from "@/components/shared/export-actions";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import {
   useCasesData,
   useEmployeeAllowancesData,
@@ -29,6 +30,7 @@ export default function ReportsPage() {
   const { records: services, isReady: servicesReady } = useHospitalServicesData();
   const { records: users, isReady: usersReady } = useUsersData();
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search);
 
   const isReady =
     casesReady &&
@@ -251,8 +253,8 @@ export default function ReportsPage() {
           <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {smartHighlights
               .filter((item) =>
-                search.trim()
-                  ? item.toLowerCase().includes(search.trim().toLowerCase())
+                debouncedSearch.trim()
+                  ? item.toLowerCase().includes(debouncedSearch.trim().toLowerCase())
                   : true,
               )
               .map((item) => (

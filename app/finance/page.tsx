@@ -5,6 +5,9 @@ import LoadingBlock from "@/components/feedback/loading-block";
 import { useToast } from "@/components/feedback/toast-provider";
 import ProtectedPage from "@/components/layout/protected-page";
 import ExportActions from "@/components/shared/export-actions";
+import PaginationControls from "@/components/shared/pagination-controls";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePagination } from "@/hooks/use-pagination";
 import {
   useCasesData,
   useEmployeeAllowancesData,
@@ -35,6 +38,7 @@ export default function FinancePage() {
   const { records: allowances, isReady: allowancesReady } = useEmployeeAllowancesData();
   const { records: foodDistributions, isReady: foodReady } = useFoodBasketDistributionsData();
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search);
 
   const isReady =
     casesReady &&
@@ -125,11 +129,12 @@ export default function FinancePage() {
     ];
   }, [allowances, cases, foodDistributions, pharmacy, prisoners, supplies]);
 
-  const filteredRows = financeRows.filter((row) => {
-    const query = search.trim().toLowerCase();
+  const filteredRows = useMemo(() => financeRows.filter((row) => {
+    const query = debouncedSearch.trim().toLowerCase();
     if (!query) return true;
     return `${row.module} ${row.name} ${row.notes}`.toLowerCase().includes(query);
-  });
+  }), [debouncedSearch, financeRows]);
+  const financePagination = usePagination(filteredRows, 12);
 
   const totals = useMemo(() => {
     const totalApproved = financeRows.reduce((sum, item) => sum + item.approved, 0);
@@ -301,7 +306,7 @@ export default function FinancePage() {
                 </tr>
               </thead>
               <tbody>
-                {filteredRows.map((row) => (
+                {financePagination.paginatedItems.map((row) => (
                   <tr key={row.id}>
                     <td className="border-b border-[var(--border-color)] px-4 py-4">
                       <span className="rounded-full border border-[var(--border-color)] bg-[var(--surface-2)] px-3 py-1 text-xs font-bold">
@@ -321,6 +326,16 @@ export default function FinancePage() {
               <div className="p-8 text-center text-sm text-[var(--muted)]">لا توجد نتائج مطابقة للبحث الحالي.</div>
             ) : null}
           </div>
+          <PaginationControls
+            page={financePagination.page}
+            totalPages={financePagination.totalPages}
+            totalItems={financePagination.totalItems}
+            rangeStart={financePagination.rangeStart}
+            rangeEnd={financePagination.rangeEnd}
+            onPageChange={financePagination.setPage}
+            onNext={financePagination.nextPage}
+            onPrevious={financePagination.previousPage}
+          />
         </section>
       </div>
     </ProtectedPage>

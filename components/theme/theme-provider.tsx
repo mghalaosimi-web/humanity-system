@@ -29,6 +29,7 @@ interface ThemeContextValue extends AppearanceSettings {
   setDensity: (density: InterfaceDensity) => void;
   setAnimationsEnabled: (enabled: boolean) => void;
   toggleMode: () => void;
+  resetAppearance: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -156,24 +157,26 @@ const defaultAppearance: AppearanceSettings = {
 };
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [appearance, setAppearance] = useState<AppearanceSettings>(defaultAppearance);
+  const [appearance, setAppearance] = useState<AppearanceSettings>(() => {
+    if (typeof window === "undefined") {
+      return defaultAppearance;
+    }
 
-  useEffect(() => {
     const storedValue = window.localStorage.getItem(STORAGE_KEY);
     if (!storedValue) {
-      return;
+      return defaultAppearance;
     }
 
     try {
-      const parsed = JSON.parse(storedValue) as Partial<AppearanceSettings>;
-      setAppearance((current) => ({
-        ...current,
-        ...parsed,
-      }));
+      return {
+        ...defaultAppearance,
+        ...(JSON.parse(storedValue) as Partial<AppearanceSettings>),
+      };
     } catch {
       window.localStorage.removeItem(STORAGE_KEY);
+      return defaultAppearance;
     }
-  }, []);
+  });
 
   useEffect(() => {
     const root = document.documentElement;
@@ -245,6 +248,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
             accent: themeDefaults.light.accent,
           };
         }),
+      resetAppearance: () => setAppearance(defaultAppearance),
     };
   }, [appearance]);
 

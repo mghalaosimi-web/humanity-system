@@ -1,9 +1,11 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import EmptyState from "@/components/feedback/empty-state";
+import MgBrand from "@/components/branding/mg-brand";
 import LoadingBlock from "@/components/feedback/loading-block";
+import EmptyState from "@/components/feedback/empty-state";
 import ProtectedPage from "@/components/layout/protected-page";
 import { useAttachmentsData } from "@/hooks/use-attachments-data";
 import { useAuditLog } from "@/hooks/use-audit-log";
@@ -31,6 +33,9 @@ import {
   getPrisonerStatusTone,
 } from "@/lib/prisoners";
 import type { AppSection } from "@/types/auth";
+
+const LineChartCard = dynamic(() => import("@/components/dashboard/line-chart-card"));
+const DonutChartCard = dynamic(() => import("@/components/dashboard/donut-chart-card"));
 
 export default function Home() {
   const { user } = useCurrentUser();
@@ -91,6 +96,30 @@ export default function Home() {
   ]
     .sort((first, second) => second.usedAmount - first.usedAmount)
     .slice(0, 4);
+  const spendingTrend = [
+    {
+      label: "الحالات",
+      value: cases.reduce((sum, item) => sum + item.usedAmount, 0),
+    },
+    {
+      label: "السجناء",
+      value: prisoners.reduce((sum, item) => sum + item.usedAmount, 0),
+    },
+    {
+      label: "الصيدلية",
+      value: treatments.reduce((sum, item) => sum + item.price, 0),
+    },
+    {
+      label: "المستلزمات",
+      value: supplies.reduce((sum, item) => sum + item.price, 0),
+    },
+  ];
+  const dashboardMix = [
+    { label: "حالات عامة", value: cases.length, color: "var(--accent)" },
+    { label: "سجناء", value: prisoners.length, color: "#38bdf8" },
+    { label: "تنبيهات", value: notifications.length, color: "#f59e0b" },
+    { label: "مرفقات", value: attachments.length, color: "#a78bfa" },
+  ];
 
   return (
     <ProtectedPage section="dashboard">
@@ -98,6 +127,7 @@ export default function Home() {
         <div className="space-y-8">
           <section className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
             <div className="hero-panel rounded-[2rem] p-7">
+              <MgBrand subtitle="لوحة تنفيذية فاخرة وسريعة للمؤسسة" />
               <p className="text-sm font-semibold text-[var(--accent)]">
                 لوحة التحكم الرئيسية
               </p>
@@ -306,6 +336,19 @@ export default function Home() {
                         ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                         : "border-sky-500/30 bg-sky-500/10 text-sky-300",
               }))}
+            />
+          </section>
+
+          <section className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
+            <LineChartCard
+              title="الإنفاق التشغيلي"
+              subtitle="حركة المصروف عبر الوحدات الرئيسية"
+              points={spendingTrend}
+            />
+            <DonutChartCard
+              title="توزيع المؤشرات"
+              subtitle="صورة سريعة عن مكونات العمل الحالية"
+              segments={dashboardMix}
             />
           </section>
 

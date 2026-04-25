@@ -10,7 +10,10 @@ import LoadingBlock from "@/components/feedback/loading-block";
 import { useToast } from "@/components/feedback/toast-provider";
 import ProtectedPage from "@/components/layout/protected-page";
 import ExportActions from "@/components/shared/export-actions";
+import PaginationControls from "@/components/shared/pagination-controls";
 import { useAttachmentsData } from "@/hooks/use-attachments-data";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePagination } from "@/hooks/use-pagination";
 import { useCasesData } from "@/hooks/use-system-data";
 import { addAuditEntry } from "@/lib/audit";
 import { formatCurrency, getCaseFinancialStatus } from "@/lib/cases";
@@ -49,6 +52,7 @@ export default function CasesPage() {
   const [form, setForm] = useState<CaseFormValues>(emptyForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeDeleteId, setActiveDeleteId] = useState<number | null>(null);
+  const debouncedSearch = useDebouncedValue(search);
 
   const attachmentCounts = useMemo(
     () =>
@@ -60,11 +64,11 @@ export default function CasesPage() {
   );
 
   const filteredCases = useMemo(() => {
-    if (!search.trim()) {
+    if (!debouncedSearch.trim()) {
       return cases;
     }
 
-    const query = search.trim().toLowerCase();
+    const query = debouncedSearch.trim().toLowerCase();
     return cases.filter((item) =>
       [
         item.name,
@@ -77,7 +81,8 @@ export default function CasesPage() {
         item.prisonInfo?.prisonName ?? "",
       ].some((value) => value.toLowerCase().includes(query)),
     );
-  }, [cases, search]);
+  }, [cases, debouncedSearch]);
+  const casesPagination = usePagination(filteredCases, 8);
 
   const exportRows = filteredCases.map((item) => ({
     name: item.name,
@@ -378,12 +383,22 @@ export default function CasesPage() {
                 />
               ) : (
                 <CasesTable
-                  cases={filteredCases}
+                  cases={casesPagination.paginatedItems}
                   attachmentCounts={attachmentCounts}
                   onEdit={handleEdit}
                   onDelete={handleDelete}
                 />
               )}
+              <PaginationControls
+                page={casesPagination.page}
+                totalPages={casesPagination.totalPages}
+                totalItems={casesPagination.totalItems}
+                rangeStart={casesPagination.rangeStart}
+                rangeEnd={casesPagination.rangeEnd}
+                onPageChange={casesPagination.setPage}
+                onNext={casesPagination.nextPage}
+                onPrevious={casesPagination.previousPage}
+              />
               {activeDeleteId ? (
                 <p className="mt-3 text-sm font-bold text-amber-300">جارٍ حذف السجل المحدد...</p>
               ) : null}

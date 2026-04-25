@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Cairo, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/components/feedback/toast-provider";
-import TopNav from "@/components/layout/top-nav";
+import AppShell from "@/components/layout/app-shell";
 import PwaRegister from "@/components/pwa/pwa-register";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { CurrentUserProvider } from "@/providers/current-user-provider";
@@ -55,10 +55,7 @@ export default function RootLayout({
           <CurrentUserProvider>
             <ToastProvider>
               <PwaRegister />
-              <div className="min-h-screen">
-                <TopNav />
-                <main className="pb-10">{children}</main>
-              </div>
+              <AppShell>{children}</AppShell>
             </ToastProvider>
           </CurrentUserProvider>
         </ThemeProvider>
