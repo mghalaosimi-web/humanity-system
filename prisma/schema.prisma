@@ -5,6 +5,7 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model User {
@@ -38,9 +39,23 @@ model User {
   foodBaskets         FoodBasket[]            @relation("FoodBasketPreparedBy")
   foodDistributions   FoodBasketDistribution[] @relation("FoodBasketResponsibleEmployee")
   permissions         EmployeePermission[]
+  sessions            Session[]
   settlements         CaseDeathSettlement[]   @relation("DeathSettlementCreatedBy")
   auditLogs           AuditLog[]              @relation("AuditLogActor")
   emergencySettings   SystemSettings[]        @relation("SystemSettingsEmergencyActivatedBy")
+}
+
+model Session {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model Case {
