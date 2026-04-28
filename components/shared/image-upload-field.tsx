@@ -1,6 +1,8 @@
 "use client";
 
-import { ChangeEvent, useId } from "react";
+import { ChangeEvent, useId, useState } from "react";
+import { compressImage } from "@/lib/image-utils";
+import { useToast } from "@/components/feedback/toast-provider";
 
 interface ImageUploadFieldProps {
   label: string;
@@ -16,18 +18,30 @@ export default function ImageUploadField({
   onChange,
 }: ImageUploadFieldProps) {
   const inputId = useId();
+  const [isCompressing, setIsCompressing] = useState(false);
+  const toast = useToast();
 
-  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    event.preventDefault(); // Prevent any possible form submission
     const file = event.target.files?.[0];
     if (!file) {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      onChange(typeof reader.result === "string" ? reader.result : "");
-    };
-    reader.readAsDataURL(file);
+    try {
+      setIsCompressing(true);
+      // Compress the image down to a fast and small Base64 string
+      const compressedDataUrl = await compressImage(file, 800, 0.7);
+      onChange(compressedDataUrl);
+      toast.success("تم اختيار الصورة", "تم معالجة الصورة وإضافتها مؤقتاً بنجاح.");
+    } catch (error) {
+      console.error("Failed to compress image", error);
+      toast.error("فشل اختيار الصورة", "حدث خطأ أثناء معالجة الصورة.");
+    } finally {
+      setIsCompressing(false);
+      // reset input value so the same file can be selected again
+      event.target.value = "";
+    }
   };
 
   return (
@@ -59,9 +73,13 @@ export default function ImageUploadField({
         <div className="flex flex-1 flex-wrap gap-3 md:justify-end">
           <label
             htmlFor={inputId}
-            className="cursor-pointer rounded-2xl border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-4 py-3 text-sm font-black text-[var(--accent)] transition hover:bg-[var(--accent)]/15"
+            className={`cursor-pointer rounded-2xl border border-[var(--accent)]/35 px-4 py-3 text-sm font-black transition ${
+              isCompressing 
+                ? "bg-[var(--accent)]/30 text-[var(--text-primary)] opacity-70 pointer-events-none" 
+                : "bg-[var(--accent)]/10 text-[var(--accent)] hover:bg-[var(--accent)]/15"
+            }`}
           >
-            اختيار صورة
+            {isCompressing ? "جاري المعالجة..." : "اختيار صورة"}
           </label>
           <input
             id={inputId}

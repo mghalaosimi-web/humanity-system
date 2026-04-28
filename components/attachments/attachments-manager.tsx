@@ -51,8 +51,17 @@ export default function AttachmentsManager({
 
     setIsUploading(true);
     try {
-      const contentUrl = await readFileAsDataUrl(file);
       const fileKind = inferFileKind(file);
+      let contentUrl = "";
+      
+      // Compress if it is an image to prevent Vercel/Next.js request payload limits
+      if (fileKind === "image") {
+        const { compressImage } = await import("@/lib/image-utils");
+        contentUrl = await compressImage(file, 1000, 0.7);
+      } else {
+        contentUrl = await readFileAsDataUrl(file);
+      }
+
       const createdRecord = await addRecord({
         entityType,
         entityId: selectedTarget.id,

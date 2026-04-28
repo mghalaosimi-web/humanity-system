@@ -28,7 +28,7 @@ export default function PrisonersTable({
   }
 
   return (
-    <div className="overflow-x-auto rounded-[1.75rem] border border-[var(--border-color)]">
+    <div className="w-full max-w-full overflow-x-auto rounded-[1.75rem] border border-[var(--border-color)]">
       <table className="w-full min-w-[1380px] text-right">
         <thead className="bg-[var(--surface-3)] text-sm text-[var(--text-muted)]">
           <tr>

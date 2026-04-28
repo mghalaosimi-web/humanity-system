@@ -21,8 +21,15 @@ export default function PrisonerForm({
 }: PrisonerFormProps) {
   const isOpenApproval = form.approvedType === "اعتماد مفتوح";
 
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isSubmitting) {
+      onSave();
+    }
+  };
+
   return (
-    <section className="glass-panel rounded-[2rem] p-6">
+    <form onSubmit={handleSubmit} className="glass-panel rounded-[2rem] p-6">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-sm font-bold text-[var(--accent)]">ملف السجين</p>
@@ -170,8 +177,7 @@ export default function PrisonerForm({
 
       <div className="mt-6 flex flex-wrap gap-3">
         <button
-          type="button"
-          onClick={onSave}
+          type="submit"
           disabled={isSubmitting}
           className="accent-button rounded-2xl px-5 py-3 font-black disabled:cursor-not-allowed disabled:opacity-60"
         >
@@ -186,7 +192,7 @@ export default function PrisonerForm({
           {editingId ? "إلغاء التعديل" : "تفريغ النموذج"}
         </button>
       </div>
-    </section>
+    </form>
   );
 }
 

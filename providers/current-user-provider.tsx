@@ -8,7 +8,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { fetchCurrentSession } from "@/lib/api-client";
+import { ApiError, fetchCurrentSession } from "@/lib/api-client";
 import { clearStoredUser, setStoredUser, useStoredUser } from "@/lib/auth";
 import type { AuthSession } from "@/types/auth";
 
@@ -31,15 +31,52 @@ export function CurrentUserProvider({
   const [hasResolved, setHasResolved] = useState(false);
   const user = storedUser;
 
-  const refresh = useCallback(async () => {
-    setIsLoading(true);
+  const refresh = useCallback(async (silent = false) => {
+    // Only show loading indicator if we aren't silently refreshing, or if we haven't resolved yet
+    if (!silent) {
+      setIsLoading(true);
+    }
+
+    const maxAttempts = 3;
+    let currentAttempt = 0;
+
+    const tryFetch = async (): Promise<AuthSession | null> => {
+      currentAttempt++;
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 8000);
+        const session = await fetchCurrentSession({ signal: controller.signal });
+        clearTimeout(timeoutId);
+        return session;
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          throw error; // Unauthorized, fail immediately
+        }
+        if (currentAttempt < maxAttempts) {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          return tryFetch();
+        }
+        throw error; // Retries exhausted
+      }
+    };
 
     try {
-      const session = await fetchCurrentSession();
+      const session = await tryFetch();
       setStoredUser(session);
       return session;
-    } catch {
-      clearStoredUser();
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        clearStoredUser();
+      } else {
+        console.error("Network or temporary error verifying session:", error);
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(
+            new CustomEvent("session-error", {
+              detail: "تعذر التحقق من الجلسة بسبب مشكلة في الاتصال، أعد المحاولة.",
+            }),
+          );
+        }
+      }
       return null;
     } finally {
       setIsLoading(false);
@@ -48,45 +85,18 @@ export function CurrentUserProvider({
   }, []);
 
   useEffect(() => {
-    let active = true;
-
-    void fetchCurrentSession()
-      .then((session) => {
-        if (!active) {
-          return;
-        }
-
-        setStoredUser(session);
-      })
-      .catch(() => {
-        if (!active) {
-          return;
-        }
-
-        clearStoredUser();
-      })
-      .finally(() => {
-        if (!active) {
-          return;
-        }
-
-        setIsLoading(false);
-        setHasResolved(true);
-      });
-
-    return () => {
-      active = false;
-    };
+    void refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     const handleFocus = () => {
-      void refresh();
+      void refresh(true);
     };
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
-        void refresh();
+        void refresh(true);
       }
     };
 

@@ -37,9 +37,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const showToast = useCallback(
     ({ title, description, tone }: Omit<ToastItem, "id">) => {
       const id = Date.now() + Math.floor(Math.random() * 1000);
-      setToasts((current) => [...current, { id, title, description, tone }]);
+      setToasts((current) => {
+        const newToasts = [...current, { id, title, description, tone }];
+        return newToasts.slice(-2); // Keep only the latest 2 toasts
+      });
 
-      window.setTimeout(() => dismissToast(id), 4200);
+      window.setTimeout(() => dismissToast(id), 3000);
     },
     [dismissToast],
   );
@@ -57,33 +60,51 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="pointer-events-none fixed bottom-4 left-4 z-[70] flex w-[min(24rem,calc(100vw-1.5rem))] flex-col gap-3">
+      <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[9999] w-[min(92vw,420px)] pointer-events-none flex flex-col items-center gap-3">
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`toast-card pointer-events-auto rounded-[1.5rem] border px-4 py-4 shadow-2xl ${
+            className={`toast-card pointer-events-auto flex w-full items-center gap-4 rounded-2xl border px-4 py-3.5 shadow-2xl backdrop-blur-xl transition-all duration-300 ${
               toast.tone === "success"
-                ? "border-emerald-500/25 bg-emerald-500/12 text-emerald-50"
+                ? "border-emerald-500/20 bg-emerald-950/80 text-emerald-50"
                 : toast.tone === "error"
-                  ? "border-rose-500/25 bg-rose-500/12 text-rose-50"
-                  : "border-sky-500/25 bg-sky-500/12 text-sky-50"
+                  ? "border-rose-500/20 bg-rose-950/80 text-rose-50"
+                  : "border-sky-500/20 bg-sky-950/80 text-sky-50"
             }`}
           >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-sm font-black">{toast.title}</p>
-                {toast.description ? (
-                  <p className="mt-1 text-sm leading-7 opacity-90">{toast.description}</p>
-                ) : null}
-              </div>
-              <button
-                type="button"
-                onClick={() => dismissToast(toast.id)}
-                className="rounded-full border border-white/10 px-2 py-1 text-xs font-bold opacity-80 transition hover:opacity-100"
-              >
-                إغلاق
-              </button>
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10">
+              {toast.tone === "success" ? (
+                <svg className="h-5 w-5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+              ) : toast.tone === "error" ? (
+                <svg className="h-5 w-5 text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              ) : (
+                <svg className="h-5 w-5 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              )}
             </div>
+            
+            <div className="flex-1">
+              <p className="text-sm font-bold tracking-wide">{toast.title}</p>
+              {toast.description ? (
+                <p className="mt-0.5 text-xs font-medium leading-relaxed opacity-80">{toast.description}</p>
+              ) : null}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => dismissToast(toast.id)}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full hover:bg-white/10 transition"
+              aria-label="إغلاق"
+            >
+              <svg className="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
           </div>
         ))}
       </div>

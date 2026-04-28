@@ -38,6 +38,15 @@ async function safeJson<T>(response: Response): Promise<T | null> {
   }
 }
 
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 async function parseJsonResponse<T>(response: Response): Promise<T> {
   const payload = await safeJson<T & { error?: string; message?: string }>(response);
 
@@ -46,7 +55,7 @@ async function parseJsonResponse<T>(response: Response): Promise<T> {
   }
 
   if (!response.ok) {
-    throw new Error(payload?.message ?? "حدث خطأ غير متوقع.");
+    throw new ApiError(payload?.message ?? "حدث خطأ غير متوقع.", response.status);
   }
 
   if (payload === null) {
@@ -83,9 +92,10 @@ export async function logoutSession() {
   });
 }
 
-export async function fetchCurrentSession() {
+export async function fetchCurrentSession(init?: RequestInit) {
   return requestJson<AuthSession>("/api/me", {
     method: "GET",
+    ...init,
   });
 }
 

@@ -31,7 +31,7 @@ export default function CasesTable({
   }
 
   return (
-    <div className="overflow-x-auto rounded-[1.75rem] border border-white/10 bg-slate-950/45">
+    <div className="w-full max-w-full overflow-x-auto rounded-[1.75rem] border border-white/10 bg-slate-950/45">
       <table className="w-full min-w-[1440px] text-right">
         <thead className="bg-white/5 text-sm text-slate-400">
           <tr>

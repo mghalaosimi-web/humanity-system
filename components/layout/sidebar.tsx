@@ -60,8 +60,11 @@ export default function Sidebar({
         aria-label={collapsed ? "توسيع القائمة" : "تصغير القائمة"}
         className="absolute left-[10px] top-[10px] z-20 grid h-11 w-11 place-items-center rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] text-[var(--text-muted)] shadow-[0_12px_24px_var(--accent-ring)] transition hover:border-[var(--accent)]/40 hover:bg-[rgba(255,255,255,0.05)] hover:text-[var(--accent)]"
       >
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <svg viewBox="0 0 24 24" className="h-5 w-5 hidden md:block" fill="none" stroke="currentColor" strokeWidth="1.8">
           <path d={collapsed ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6"} strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        <svg viewBox="0 0 24 24" className="h-5 w-5 block md:hidden" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M6 18L18 6M6 6l12 12" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
 

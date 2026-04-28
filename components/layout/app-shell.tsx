@@ -10,12 +10,15 @@ import {
 } from "@/components/layout/mobile-navigation";
 import { useCurrentUser } from "@/providers/current-user-provider";
 
+import { useToast } from "@/components/feedback/toast-provider";
+
 const SIDEBAR_STORAGE_KEY = "sidebarCollapsed";
 const LEGACY_SIDEBAR_STORAGE_KEY = "humanity-system.sidebar-collapsed";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user } = useCurrentUser();
+  const toast = useToast();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
     if (typeof window === "undefined") {
@@ -31,6 +34,30 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(collapsed));
   }, [collapsed]);
+
+  useEffect(() => {
+    const handleSessionError = (e: Event) => {
+      const customEvent = e as CustomEvent<string>;
+      toast.info("فشل الاتصال", customEvent.detail);
+    };
+
+    const handleDragOver = (e: DragEvent) => {
+      e.preventDefault();
+    };
+    const handleDrop = (e: DragEvent) => {
+      e.preventDefault();
+    };
+
+    window.addEventListener("session-error", handleSessionError);
+    window.addEventListener("dragover", handleDragOver);
+    window.addEventListener("drop", handleDrop);
+
+    return () => {
+      window.removeEventListener("session-error", handleSessionError);
+      window.removeEventListener("dragover", handleDragOver);
+      window.removeEventListener("drop", handleDrop);
+    };
+  }, [toast]);
 
   if (pathname === "/login") {
     return <>{children}</>;

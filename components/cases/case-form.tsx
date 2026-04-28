@@ -30,8 +30,15 @@ export default function CaseForm({
   const isDailyApproval = form.approvedType === "اعتماد يومي";
   const isDeathState = form.beneficiaryStatus === "متوفى";
 
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isSubmitting) {
+      onSave();
+    }
+  };
+
   return (
-    <section className="rounded-[2rem] border border-white/10 bg-white/5 p-6 shadow-2xl shadow-slate-950/30">
+    <form onSubmit={handleSubmit} className="rounded-[2rem] border border-white/10 bg-white/5 p-6 shadow-2xl shadow-slate-950/30">
       <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-semibold text-emerald-300">إدارة الحالة</p>
@@ -236,8 +243,7 @@ export default function CaseForm({
 
       <div className="mt-6 flex flex-wrap gap-3">
         <button
-          type="button"
-          onClick={onSave}
+          type="submit"
           disabled={isSubmitting}
           className="rounded-2xl bg-emerald-400 px-5 py-3 font-bold text-slate-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
         >
@@ -252,7 +258,7 @@ export default function CaseForm({
           {editingId ? "إلغاء التعديل" : "إعادة ضبط النموذج"}
         </button>
       </div>
-    </section>
+    </form>
   );
 }
 
