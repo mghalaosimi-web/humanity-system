@@ -87,13 +87,21 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     return NextResponse.json({ message: "معرف غير صحيح." }, { status: 400 });
   }
 
-  const updatedCase = await prisma.case.update({
-    where: { id: numericId },
-    data: mapCasePayload(body),
-    include: caseInclude,
-  });
+  try {
+    const updatedCase = await prisma.case.update({
+      where: { id: numericId },
+      data: mapCasePayload(body),
+      include: caseInclude,
+    });
 
-  return NextResponse.json(mapDbCase(updatedCase));
+    return NextResponse.json(mapDbCase(updatedCase));
+  } catch (error) {
+    console.error("Database error during case update:", error);
+    return NextResponse.json(
+      { message: "حدث خطأ أثناء تعديل الحالة." },
+      { status: 500 }
+    );
+  }
 }
 
 export async function DELETE(request: NextRequest, context: RouteContext) {
@@ -109,9 +117,17 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     return NextResponse.json({ message: "معرف غير صحيح." }, { status: 400 });
   }
 
-  await prisma.case.delete({
-    where: { id: numericId },
-  });
+  try {
+    await prisma.case.delete({
+      where: { id: numericId },
+    });
 
-  return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("Database error during case delete:", error);
+    return NextResponse.json(
+      { message: "حدث خطأ أثناء حذف الحالة." },
+      { status: 500 }
+    );
+  }
 }

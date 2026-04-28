@@ -122,44 +122,52 @@ export async function POST(request: NextRequest) {
   const passwordHash = await hashPassword(payload.password?.trim() || "123456");
   const count = await prisma.user.count();
 
-  const createdUser = await prisma.user.create({
-    data: {
-      employeeNumber: `EMP-${String(count + 1).padStart(4, "0")}`,
-      name: payload.name.trim(),
-      username,
-      password: passwordHash,
-      phone: payload.phone.trim(),
-      email: payload.email?.trim() || null,
-      role: payload.role,
-      jobTitle: payload.jobTitle?.trim() || "",
-      branch: payload.branch.trim(),
-      department: payload.department.trim(),
-      employmentStatus: payload.employmentStatus ?? "على رأس العمل",
-      accountStatus: payload.accountStatus ?? "جديد",
-      phoneVerified: payload.phoneVerified ?? false,
-      firstLoginCompleted: payload.firstLoginCompleted ?? false,
-      mustChangePassword: payload.mustChangePassword ?? true,
-      approvalNotes: payload.approvalNotes?.trim() || null,
-      notes: payload.notes?.trim() || null,
-      profileImageUrl: payload.profileImageUrl?.trim() || null,
-      permissions: payload.permissions?.length
-        ? {
-            create: payload.permissions.map((permission) => ({
-              module: permission.module,
-              canRead: permission.canRead,
-              canCreate: permission.canCreate,
-              canUpdate: permission.canUpdate,
-              canDelete: permission.canDelete,
-              canApprove: permission.canApprove,
-              canExport: permission.canExport,
-            })),
-          }
-        : undefined,
-    },
-    include: {
-      permissions: true,
-    },
-  });
+  try {
+    const createdUser = await prisma.user.create({
+      data: {
+        employeeNumber: `EMP-${String(count + 1).padStart(4, "0")}`,
+        name: payload.name.trim(),
+        username,
+        password: passwordHash,
+        phone: payload.phone.trim(),
+        email: payload.email?.trim() || null,
+        role: payload.role,
+        jobTitle: payload.jobTitle?.trim() || "",
+        branch: payload.branch.trim(),
+        department: payload.department.trim(),
+        employmentStatus: payload.employmentStatus ?? "على رأس العمل",
+        accountStatus: payload.accountStatus ?? "جديد",
+        phoneVerified: payload.phoneVerified ?? false,
+        firstLoginCompleted: payload.firstLoginCompleted ?? false,
+        mustChangePassword: payload.mustChangePassword ?? true,
+        approvalNotes: payload.approvalNotes?.trim() || null,
+        notes: payload.notes?.trim() || null,
+        profileImageUrl: payload.profileImageUrl?.trim() || null,
+        permissions: payload.permissions?.length
+          ? {
+              create: payload.permissions.map((permission) => ({
+                module: permission.module,
+                canRead: permission.canRead,
+                canCreate: permission.canCreate,
+                canUpdate: permission.canUpdate,
+                canDelete: permission.canDelete,
+                canApprove: permission.canApprove,
+                canExport: permission.canExport,
+              })),
+            }
+          : undefined,
+      },
+      include: {
+        permissions: true,
+      },
+    });
 
-  return NextResponse.json(mapUser(createdUser), { status: 201 });
+    return NextResponse.json(mapUser(createdUser), { status: 201 });
+  } catch (error) {
+    console.error("Database error:", error);
+    return NextResponse.json(
+      { message: "حدث خطأ أثناء الاتصال بقاعدة البيانات. تأكد من إعدادات الاتصال." },
+      { status: 500 }
+    );
+  }
 }

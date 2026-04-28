@@ -1,9 +1,10 @@
 import type { NextResponse } from "next/server";
 import type { AccountStatus, AppUser, AuthSession, UserRole } from "@/types/auth";
 import { createSessionToken } from "@/lib/security";
+import { prisma } from "@/lib/prisma";
 
 export const SESSION_COOKIE_NAME = "humanity-system.session";
-export const SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
+export const SESSION_DURATION_MS = 8 * 60 * 60 * 1000; // 8 hours
 
 export interface SessionClaims {
   sub: number;
@@ -111,6 +112,35 @@ export async function decodeSessionCookie(cookieValue?: string | null) {
   }
 }
 
+export async function createDatabaseSession(userId: number, token: string, expiresAt: Date) {
+  const session = await prisma.session.create({
+    data: {
+      userId,
+      token,
+      expiresAt,
+    },
+  });
+  return session;
+}
+
+export async function verifyDatabaseSession(cookieValue?: string | null) {
+  const claims = await decodeSessionCookie(cookieValue);
+  if (!claims) {
+    return null;
+  }
+
+  const session = await prisma.session.findUnique({
+    where: { token: claims.token },
+    include: { user: { include: { permissions: true } } },
+  });
+
+  if (!session || !session.user || session.expiresAt.getTime() <= Date.now()) {
+    return null;
+  }
+
+  return session.user;
+}
+
 type SessionUserInput = {
   id: number;
   employeeNumber: string;
@@ -160,8 +190,11 @@ export async function buildSessionForUser(user: SessionUserInput) {
   });
   const cookieValue = await encodeSessionCookie(claims);
   const session = toAuthSession(user, claims);
+  const expiresAt = new Date(claims.exp);
 
-  return { claims, cookieValue, session };
+  await createDatabaseSession(user.id, claims.token, expiresAt);
+
+  return { claims, cookieValue, session, expiresAt };
 }
 
 type CookieTarget = NextResponse | { set: (name: string, value: string, options: Record<string, unknown>) => void };

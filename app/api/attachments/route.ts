@@ -36,9 +36,17 @@ export async function POST(request: NextRequest) {
   if (actor instanceof NextResponse) {
     return actor;
   }
-  const createdAttachment = await prisma.attachment.create({
-    data: mapAttachmentPayload(body),
-  });
+  try {
+    const createdAttachment = await prisma.attachment.create({
+      data: mapAttachmentPayload(body),
+    });
 
-  return NextResponse.json(mapDbAttachment(createdAttachment), { status: 201 });
+    return NextResponse.json(mapDbAttachment(createdAttachment), { status: 201 });
+  } catch (error) {
+    console.error("Database error during attachment create:", error);
+    return NextResponse.json(
+      { message: "حدث خطأ أثناء إضافة المرفق." },
+      { status: 500 }
+    );
+  }
 }

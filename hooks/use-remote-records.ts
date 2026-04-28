@@ -19,13 +19,22 @@ export function useRemoteRecords<T extends { id: number }>(
     let active = true;
 
     const load = async () => {
-      const nextRecords = await options.fetchRecords();
-      if (!active) {
-        return;
+      try {
+        const nextRecords = await options.fetchRecords();
+        if (!active) {
+          return;
+        }
+        setRecords(nextRecords);
+      } catch (error) {
+        console.error("Failed to fetch records:", error);
+        if (active) {
+          setRecords([]);
+        }
+      } finally {
+        if (active) {
+          setIsReady(true);
+        }
       }
-
-      setRecords(nextRecords);
-      setIsReady(true);
     };
 
     void load();

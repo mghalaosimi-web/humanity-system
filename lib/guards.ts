@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { buildPermissionOverrides, canUserPerform, isSystemManager } from "@/lib/permissions";
-import { SESSION_COOKIE_NAME, decodeSessionCookie } from "@/lib/session";
+import { SESSION_COOKIE_NAME, verifyDatabaseSession } from "@/lib/session";
 import { isEmergencyModeActiveForOwner } from "@/lib/system-settings-server";
 import type { AppSection, UserRole } from "@/types/auth";
 
@@ -47,18 +47,7 @@ function mapResourceToSection(resource: ApiResource, entityType?: string | null)
 
 export async function getAuthenticatedUser(request: NextRequest, options: GuardOptions = {}) {
   const cookieValue = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-  const claims = await decodeSessionCookie(cookieValue);
-
-  if (!claims) {
-    return unauthorized();
-  }
-
-  const user = await prisma.user.findUnique({
-    where: { id: claims.sub },
-    include: {
-      permissions: true,
-    },
-  });
+  const user = await verifyDatabaseSession(cookieValue);
 
   if (!user) {
     return unauthorized("الجلسة غير صالحة أو المستخدم غير موجود.");

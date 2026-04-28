@@ -25,9 +25,17 @@ export async function POST(request: NextRequest) {
   }
 
   const body = await request.json();
-  const createdPrisoner = await prisma.prisoner.create({
-    data: mapPrisonerPayload(body),
-  });
+  try {
+    const createdPrisoner = await prisma.prisoner.create({
+      data: mapPrisonerPayload(body),
+    });
 
-  return NextResponse.json(mapDbPrisoner(createdPrisoner), { status: 201 });
+    return NextResponse.json(mapDbPrisoner(createdPrisoner), { status: 201 });
+  } catch (error) {
+    console.error("Database error during prisoner create:", error);
+    return NextResponse.json(
+      { message: "حدث خطأ أثناء إضافة السجين إلى قاعدة البيانات." },
+      { status: 500 }
+    );
+  }
 }

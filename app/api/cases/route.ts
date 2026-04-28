@@ -66,10 +66,18 @@ export async function POST(request: NextRequest) {
   }
 
   const body = await request.json();
-  const createdCase = await prisma.case.create({
-    data: mapCasePayload(body),
-    include: caseInclude,
-  });
+  try {
+    const createdCase = await prisma.case.create({
+      data: mapCasePayload(body),
+      include: caseInclude,
+    });
 
-  return NextResponse.json(mapDbCase(createdCase), { status: 201 });
+    return NextResponse.json(mapDbCase(createdCase), { status: 201 });
+  } catch (error) {
+    console.error("Database error during case create:", error);
+    return NextResponse.json(
+      { message: "حدث خطأ أثناء إضافة الحالة إلى قاعدة البيانات." },
+      { status: 500 }
+    );
+  }
 }

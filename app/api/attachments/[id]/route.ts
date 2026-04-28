@@ -33,9 +33,17 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     return actor;
   }
 
-  await prisma.attachment.delete({
-    where: { id: numericId },
-  });
+  try {
+    await prisma.attachment.delete({
+      where: { id: numericId },
+    });
 
-  return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("Database error during attachment delete:", error);
+    return NextResponse.json(
+      { message: "حدث خطأ أثناء حذف المرفق." },
+      { status: 500 }
+    );
+  }
 }

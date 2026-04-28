@@ -152,20 +152,20 @@ export async function POST(request: NextRequest) {
       updatedUser.role === "مالك النظام" && (await isEmergencyModeActiveForOwner(updatedUser.id))
         ? buildPermissionOverrides("مدير النظام", updatedUser.id)
         : updatedUser.permissions.map((permission) => ({
-            id: permission.id,
-            userId: permission.userId,
-            module: permission.module as AppSection,
-            canRead: permission.canRead,
-            canCreate: permission.canCreate,
-            canUpdate: permission.canUpdate,
-            canDelete: permission.canDelete,
-            canApprove: permission.canApprove,
-            canExport: permission.canExport,
-            createdAt: permission.createdAt.toISOString(),
-            updatedAt: permission.updatedAt.toISOString(),
-          }));
+          id: permission.id,
+          userId: permission.userId,
+          module: permission.module as AppSection,
+          canRead: permission.canRead,
+          canCreate: permission.canCreate,
+          canUpdate: permission.canUpdate,
+          canDelete: permission.canDelete,
+          canApprove: permission.canApprove,
+          canExport: permission.canExport,
+          createdAt: permission.createdAt.toISOString(),
+          updatedAt: permission.updatedAt.toISOString(),
+        }));
 
-    const { cookieValue, claims, session } = await buildSessionForUser({
+    const { cookieValue, expiresAt, session } = await buildSessionForUser({
       id: updatedUser.id,
       employeeNumber: updatedUser.employeeNumber,
       name: updatedUser.name,
@@ -184,7 +184,7 @@ export async function POST(request: NextRequest) {
     });
 
     const response = NextResponse.json(session);
-    applySessionCookie(response, cookieValue, new Date(claims.exp));
+    applySessionCookie(response, cookieValue, expiresAt);
     return response;
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);

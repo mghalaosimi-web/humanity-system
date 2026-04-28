@@ -204,13 +204,19 @@ export function useAccountingCategoriesData() {
     let active = true;
 
     const load = async () => {
-      const nextRecords = await fetchAccountingCategories();
-      if (!active) {
-        return;
+      try {
+        const nextRecords = await fetchAccountingCategories();
+        if (!active) {
+          return;
+        }
+        setRecords(nextRecords);
+      } catch (error) {
+        console.error("Failed to fetch accounting categories:", error);
+      } finally {
+        if (active) {
+          setIsReady(true);
+        }
       }
-
-      setRecords(nextRecords);
-      setIsReady(true);
     };
 
     void load();
@@ -240,13 +246,19 @@ export function useUsersData() {
     let active = true;
 
     const load = async () => {
-      const nextRecords = await fetchUsers();
-      if (!active) {
-        return;
+      try {
+        const nextRecords = await fetchUsers();
+        if (!active) {
+          return;
+        }
+        setRecords(nextRecords);
+      } catch (error) {
+        console.error("Failed to fetch users:", error);
+      } finally {
+        if (active) {
+          setIsReady(true);
+        }
       }
-
-      setRecords(nextRecords);
-      setIsReady(true);
     };
 
     void load();

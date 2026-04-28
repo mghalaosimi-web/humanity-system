@@ -23,12 +23,20 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     return NextResponse.json({ message: "معرف غير صحيح." }, { status: 400 });
   }
 
-  const updatedPrisoner = await prisma.prisoner.update({
-    where: { id: numericId },
-    data: mapPrisonerPayload(body),
-  });
+  try {
+    const updatedPrisoner = await prisma.prisoner.update({
+      where: { id: numericId },
+      data: mapPrisonerPayload(body),
+    });
 
-  return NextResponse.json(mapDbPrisoner(updatedPrisoner));
+    return NextResponse.json(mapDbPrisoner(updatedPrisoner));
+  } catch (error) {
+    console.error("Database error during prisoner update:", error);
+    return NextResponse.json(
+      { message: "حدث خطأ أثناء تعديل بيانات السجين." },
+      { status: 500 }
+    );
+  }
 }
 
 export async function DELETE(request: NextRequest, context: RouteContext) {
@@ -44,9 +52,17 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     return NextResponse.json({ message: "معرف غير صحيح." }, { status: 400 });
   }
 
-  await prisma.prisoner.delete({
-    where: { id: numericId },
-  });
+  try {
+    await prisma.prisoner.delete({
+      where: { id: numericId },
+    });
 
-  return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("Database error during prisoner delete:", error);
+    return NextResponse.json(
+      { message: "حدث خطأ أثناء حذف السجين." },
+      { status: 500 }
+    );
+  }
 }

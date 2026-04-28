@@ -84,19 +84,19 @@ function buildEmptyPermissions(): PermissionMap {
 
 export const rolePermissionMatrix: Record<UserRole, PermissionMap> = {
   "مالك النظام": {
-    ...buildEmptyPermissions(),
-    cases: createSectionAccess(true, false, false, false, false, true),
-    prisoners: createSectionAccess(true, false, false, false, false, true),
-    employees: createSectionAccess(true, false, false, false, false, true),
-    finance: createSectionAccess(true, false, false, false, false, true),
-    pharmacy: createSectionAccess(true, false, false, false, false, true),
-    supplies: createSectionAccess(true, false, false, false, false, true),
-    foodBaskets: createSectionAccess(true, false, false, false, false, true),
-    reports: createSectionAccess(true, false, false, false, false, true),
-    activity: createSectionAccess(true, false, false, false, false, true),
-    ai: createSectionAccess(true, false, false, false, false, false),
-    hospitalServices: createSectionAccess(true, false, false, false, false, true),
-    settings: createSectionAccess(true, false, false, false, false, false),
+    dashboard: createSectionAccess(true, true, true, true, true, true),
+    cases: createSectionAccess(true, true, true, true, true, true),
+    prisoners: createSectionAccess(true, true, true, true, true, true),
+    employees: createSectionAccess(true, true, true, true, true, true),
+    finance: createSectionAccess(true, true, true, true, true, true),
+    pharmacy: createSectionAccess(true, true, true, true, true, true),
+    supplies: createSectionAccess(true, true, true, true, true, true),
+    foodBaskets: createSectionAccess(true, true, true, true, true, true),
+    reports: createSectionAccess(true, true, true, true, true, true),
+    activity: createSectionAccess(true, true, true, true, true, true),
+    ai: createSectionAccess(true, true, true, true, true, true),
+    hospitalServices: createSectionAccess(true, true, true, true, true, true),
+    settings: createSectionAccess(true, true, true, true, true, true),
   },
   "مدير النظام": {
     ...buildEmptyPermissions(),
@@ -164,7 +164,12 @@ export function getEffectivePermissions(
   role: UserRole,
   overrides: EmployeePermissionRecord[] = [],
 ) {
-  const defaults = getDefaultPermissions(role);
+  let defaults = getDefaultPermissions(role);
+  if (!defaults) {
+    console.error(`Error: Unknown role "${role}" provided. Falling back to "إداري" permissions temporarily to prevent crash.`);
+    defaults = getDefaultPermissions("إداري");
+  }
+
   const merged: PermissionMap = {
     dashboard: { ...defaults.dashboard },
     cases: { ...defaults.cases },
@@ -180,6 +185,11 @@ export function getEffectivePermissions(
     hospitalServices: { ...defaults.hospitalServices },
     settings: { ...defaults.settings },
   };
+
+  // مالك النظام له كامل الصلاحيات دائماً، وتُتجاهل أي تجاوزات (overrides) قد تكون محفوظة بالخطأ
+  if (role === "مالك النظام") {
+    return merged;
+  }
 
   for (const permission of overrides) {
     if (!(permission.module in merged)) {

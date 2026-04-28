@@ -189,31 +189,39 @@ export async function PUT(request: NextRequest, context: RouteContext) {
 
   const permissionsPayload = Array.isArray(payload.permissions) ? payload.permissions : null;
 
-  const updatedUser = await prisma.user.update({
-    where: { id: numericId },
-    data: {
-      ...updateData,
-      permissions: canManageUsers && permissionsPayload
-        ? {
-            deleteMany: {},
-            create: permissionsPayload.map((permission) => ({
-              module: permission.module,
-              canRead: permission.canRead,
-              canCreate: permission.canCreate,
-              canUpdate: permission.canUpdate,
-              canDelete: permission.canDelete,
-              canApprove: permission.canApprove,
-              canExport: permission.canExport,
-            })),
-          }
-        : undefined,
-    },
-    include: {
-      permissions: true,
-    },
-  });
+  try {
+    const updatedUser = await prisma.user.update({
+      where: { id: numericId },
+      data: {
+        ...updateData,
+        permissions: canManageUsers && permissionsPayload
+          ? {
+              deleteMany: {},
+              create: permissionsPayload.map((permission) => ({
+                module: permission.module,
+                canRead: permission.canRead,
+                canCreate: permission.canCreate,
+                canUpdate: permission.canUpdate,
+                canDelete: permission.canDelete,
+                canApprove: permission.canApprove,
+                canExport: permission.canExport,
+              })),
+            }
+          : undefined,
+      },
+      include: {
+        permissions: true,
+      },
+    });
 
-  return NextResponse.json(mapUser(updatedUser));
+    return NextResponse.json(mapUser(updatedUser));
+  } catch (error) {
+    console.error("Database error during update:", error);
+    return NextResponse.json(
+      { message: "حدث خطأ أثناء التحديث في قاعدة البيانات." },
+      { status: 500 }
+    );
+  }
 }
 
 export async function DELETE(request: NextRequest, context: RouteContext) {
@@ -229,9 +237,17 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     return NextResponse.json({ message: "معرف غير صحيح." }, { status: 400 });
   }
 
-  await prisma.user.delete({
-    where: { id: numericId },
-  });
+  try {
+    await prisma.user.delete({
+      where: { id: numericId },
+    });
 
-  return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("Database error during delete:", error);
+    return NextResponse.json(
+      { message: "حدث خطأ أثناء الحذف من قاعدة البيانات. يرجى التأكد من الاتصال." },
+      { status: 500 }
+    );
+  }
 }
