@@ -1,6 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME, decodeSessionCookie } from "@/lib/session";
 
+const ALLOWED_ORIGINS = [
+  "https://humanity-system.vercel.app",
+];
+
+function isOriginAllowed(origin: string | null) {
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.includes(origin)) return true;
+  if (origin.startsWith("http://localhost:")) return true;
+  if (origin === "http://localhost") return true;
+  return false;
+}
+
 const PUBLIC_PATHS = [
   "/login",
   "/onboarding",
@@ -31,8 +43,35 @@ const protectedPaths = [
   "/hospital-services",
 ];
 
-export async function proxy(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  const origin = request.headers.get("origin");
+
+  // Handle preflight requests
+  if (request.method === "OPTIONS") {
+    if (isOriginAllowed(origin)) {
+      return new NextResponse(null, {
+        status: 204,
+        headers: {
+          "Access-Control-Allow-Origin": origin!,
+          "Access-Control-Allow-Credentials": "true",
+          "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization, Accept",
+        },
+      });
+    }
+  }
+
+  // Define a helper to add CORS headers to the response
+  const addCorsHeaders = (res: NextResponse) => {
+    if (isOriginAllowed(origin)) {
+      res.headers.set("Access-Control-Allow-Origin", origin!);
+      res.headers.set("Access-Control-Allow-Credentials", "true");
+      res.headers.set("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
+      res.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, Accept");
+    }
+    return res;
+  };
 
   // Allow public paths
   if (PUBLIC_PATHS.some((path) => pathname.startsWith(path))) {
@@ -41,7 +80,7 @@ export async function proxy(request: NextRequest) {
 
   // Allow public API paths
   if (API_PUBLIC_PATHS.some((path) => pathname.startsWith(path))) {
-    return NextResponse.next();
+    return addCorsHeaders(NextResponse.next());
   }
 
   // Check if it's a protected path
@@ -91,13 +130,13 @@ export async function proxy(request: NextRequest) {
     const session = await decodeSessionCookie(sessionCookie);
 
     if (!session) {
-      return NextResponse.json(
+      return addCorsHeaders(NextResponse.json(
         { message: "يجب تسجيل الدخول أولاً." },
         { status: 401 },
-      );
+      ));
     }
 
-    return NextResponse.next();
+    return addCorsHeaders(NextResponse.next());
   }
 
   return NextResponse.next();
