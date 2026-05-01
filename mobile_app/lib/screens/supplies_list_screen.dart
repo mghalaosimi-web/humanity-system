@@ -136,7 +136,7 @@ class _SuppliesListScreenState extends State<SuppliesListScreen> {
                             icon: Icons.inventory_2,
                             actionLabel: 'إضافة مستلزم جديد',
                             onAction: () async {
-                              final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddSupplyScreen()));
+                              final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddSupplyScreen()));
                               if (result == true) _fetchData();
                             },
                           )

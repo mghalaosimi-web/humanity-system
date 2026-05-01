@@ -136,7 +136,7 @@ class _PharmacyListScreenState extends State<PharmacyListScreen> {
                             icon: Icons.local_pharmacy,
                             actionLabel: 'صرف علاج جديد',
                             onAction: () async {
-                              final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddTreatmentScreen()));
+                              final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddTreatmentScreen()));
                               if (result == true) _fetchData();
                             },
                           )

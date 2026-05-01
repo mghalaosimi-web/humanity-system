@@ -136,7 +136,7 @@ class _HospitalServicesListScreenState extends State<HospitalServicesListScreen>
                             icon: Icons.medical_services,
                             actionLabel: 'إضافة خدمة جديدة',
                             onAction: () async {
-                              final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddHospitalServiceScreen()));
+                              final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddHospitalServiceScreen()));
                               if (result == true) _fetchData();
                             },
                           )

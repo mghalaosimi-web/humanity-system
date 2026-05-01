@@ -173,7 +173,7 @@ class _CasesListScreenState extends State<CasesListScreen> {
                             icon: Icons.folder_shared,
                             actionLabel: 'إضافة حالة جديدة',
                             onAction: () async {
-                              final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddCaseScreen()));
+                              final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddCaseScreen()));
                               if (result == true) _fetchData();
                             },
                           )

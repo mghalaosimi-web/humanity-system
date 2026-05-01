@@ -136,7 +136,7 @@ class _FoodBasketsListScreenState extends State<FoodBasketsListScreen> {
                             icon: Icons.shopping_basket,
                             actionLabel: 'إضافة سلة غذائية جديدة',
                             onAction: () async {
-                              final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddFoodBasketScreen()));
+                              final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddFoodBasketScreen()));
                               if (result == true) _fetchData();
                             },
                           )

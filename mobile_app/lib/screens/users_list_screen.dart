@@ -141,7 +141,7 @@ class _UsersListScreenState extends State<UsersListScreen> {
                               icon: Icons.group_outlined,
                               actionLabel: 'إضافة مستخدم جديد',
                               onAction: () async {
-                                final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddUserScreen()));
+                                final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddUserScreen()));
                                 if (result == true) _fetchUsers();
                               },
                             )

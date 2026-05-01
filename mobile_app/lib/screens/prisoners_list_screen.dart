@@ -133,7 +133,7 @@ class _PrisonersListScreenState extends State<PrisonersListScreen> {
                             icon: Icons.people_alt,
                             actionLabel: 'إضافة سجين جديد',
                             onAction: () async {
-                              final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddPrisonerScreen()));
+                              final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddPrisonerScreen()));
                               if (result == true) _fetchData();
                             },
                           )
