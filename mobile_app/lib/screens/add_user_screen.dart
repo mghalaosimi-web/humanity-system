@@ -19,14 +19,18 @@ class _AddUserScreenState extends State<AddUserScreen> {
   final _nameController = TextEditingController();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _branchController = TextEditingController();
+  final _departmentController = TextEditingController();
 
-  String _selectedRole = 'موظف مالي';
+  String _selectedRole = 'إداري';
   final List<String> _roles = [
-    'موظف مالي',
-    'مدير النظام',
     'مالك النظام',
-    'موظف استقبال',
-    'طبيب',
+    'مدير النظام',
+    'نائب المدير',
+    'محاسب',
+    'صيدلي',
+    'إداري',
   ];
 
   bool _isLoading = false;
@@ -40,6 +44,9 @@ class _AddUserScreenState extends State<AddUserScreen> {
       'name': _nameController.text.trim(),
       'username': _usernameController.text.trim(),
       'password': _passwordController.text,
+      'phone': _phoneController.text.trim(),
+      'branch': _branchController.text.trim(),
+      'department': _departmentController.text.trim(),
       'role': _selectedRole,
       'accountStatus': 'نشط',
     };
@@ -114,6 +121,22 @@ class _AddUserScreenState extends State<AddUserScreen> {
                   isPassword: true,
                   helperText: 'أكثر من 6 أحرف',
                 ),
+                PremiumFormField(
+                  controller: _phoneController,
+                  label: 'رقم الجوال *',
+                  icon: Icons.phone_outlined,
+                  keyboardType: TextInputType.phone,
+                ),
+                PremiumFormField(
+                  controller: _branchController,
+                  label: 'الفرع / المحافظة *',
+                  icon: Icons.location_city_outlined,
+                ),
+                PremiumFormField(
+                  controller: _departmentController,
+                  label: 'القسم *',
+                  icon: Icons.business_outlined,
+                ),
                 const SizedBox(height: 8),
                 const Text('الدور / الصلاحية', style: TextStyle(color: Colors.white54)),
                 const SizedBox(height: 8),
@@ -166,6 +189,9 @@ class _AddUserScreenState extends State<AddUserScreen> {
     _nameController.dispose();
     _usernameController.dispose();
     _passwordController.dispose();
+    _phoneController.dispose();
+    _branchController.dispose();
+    _departmentController.dispose();
     super.dispose();
   }
 }

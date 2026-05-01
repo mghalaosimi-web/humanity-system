@@ -189,7 +189,7 @@ class _CasesListScreenState extends State<CasesListScreen> {
                                 return PremiumListCard(
                                   title: f['name'] ?? '',
                                   subtitle: '${f['hospital'] ?? ''} | ${f['branch'] ?? ''}',
-                                  status: f['status'],
+                                  statusText: f['status'],
                                   icon: Icons.personal_injury,
                                   onTap: () {
                                     Navigator.push(

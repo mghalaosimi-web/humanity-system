@@ -48,6 +48,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       if (mounted) setState(() => _error = 'تعذر تحميل الإشعارات');
     } catch (e) {
       if (mounted) setState(() => _error = 'تعذر تحميل الإشعارات');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 

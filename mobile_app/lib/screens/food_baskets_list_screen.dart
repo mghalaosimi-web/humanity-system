@@ -71,7 +71,7 @@ class _FoodBasketsListScreenState extends State<FoodBasketsListScreen> {
         _filteredItems = List.from(_items);
       } else {
         _filteredItems = _items.where((item) {
-          final beneficiary = item['beneficiary']?.toString().toLowerCase() ?? '';
+          final beneficiary = item['name']?.toString().toLowerCase() ?? '';
           final location = item['location']?.toString().toLowerCase() ?? '';
           return beneficiary.contains(query.toLowerCase()) || location.contains(query.toLowerCase());
         }).toList();
@@ -150,8 +150,8 @@ class _FoodBasketsListScreenState extends State<FoodBasketsListScreen> {
                               itemBuilder: (context, index) {
                                 final f = _filteredItems[index];
                                 return PremiumListCard(
-                                  title: 'المستفيد: ${f['beneficiary'] ?? ''}',
-                                  subtitle: 'الموقع: ${f['location'] ?? ''} | الحجم: ${f['basketSize'] ?? ''}',
+                                  title: 'السلة/المستفيد: ${f['name'] ?? ''}',
+                                  subtitle: 'الموقع: ${f['location'] ?? ''} | الكمية: ${f['quantity'] ?? ''}',
                                   icon: Icons.shopping_basket,
                                   iconColor: Colors.amber,
                                 );

@@ -28,7 +28,7 @@ class _AddTreatmentScreenState extends State<AddTreatmentScreen> {
     setState(() => _isLoading = true);
 
     final payload = {
-      'patient': _patientNameController.text.trim(),
+      'patientName': _patientNameController.text.trim(),
       'medicine': _medicineController.text.trim(),
       'price': double.tryParse(_priceController.text.trim()) ?? 0.0,
     };

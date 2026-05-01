@@ -71,8 +71,8 @@ class _SuppliesListScreenState extends State<SuppliesListScreen> {
         _filteredItems = List.from(_items);
       } else {
         _filteredItems = _items.where((item) {
-          final patient = item['patient']?.toString().toLowerCase() ?? '';
-          final supply = item['supply']?.toString().toLowerCase() ?? '';
+          final patient = item['patientName']?.toString().toLowerCase() ?? '';
+          final supply = item['supplyName']?.toString().toLowerCase() ?? '';
           return patient.contains(query.toLowerCase()) || supply.contains(query.toLowerCase());
         }).toList();
       }
@@ -150,8 +150,8 @@ class _SuppliesListScreenState extends State<SuppliesListScreen> {
                               itemBuilder: (context, index) {
                                 final f = _filteredItems[index];
                                 return PremiumListCard(
-                                  title: 'المستلم: ${f['patient'] ?? ''}',
-                                  subtitle: 'المستلزم: ${f['supply'] ?? ''} | التكلفة: ${f['price'] ?? 0}',
+                                  title: 'المستلم: ${f['patientName'] ?? ''}',
+                                  subtitle: 'المستلزم: ${f['supplyName'] ?? ''} | التكلفة: ${f['price'] ?? 0}',
                                   icon: Icons.inventory_2,
                                   iconColor: Colors.orangeAccent,
                                 );

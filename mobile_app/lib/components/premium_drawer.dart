@@ -132,7 +132,7 @@ class PremiumDrawer extends StatelessWidget {
                   _buildMenuItem('المستخدمين', Icons.group_rounded, 'employees', 'employees'),
                   _buildMenuItem('المالية', Icons.attach_money_rounded, 'finance', 'finance'),
                   _buildMenuItem('التقارير', Icons.bar_chart_rounded, 'reports', 'reports'),
-                  _buildMenuItem('الإشعارات', Icons.notifications_rounded, 'notifications', 'dashboard'),
+                  _buildMenuItem('الإشعارات', Icons.notifications_rounded, 'notifications', 'notifications'),
                   _buildMenuItem('سجل النشاط', Icons.history_rounded, 'activity', 'activity'),
                   _buildMenuItem('الإعدادات', Icons.settings_rounded, 'settings', 'settings'),
                 ],

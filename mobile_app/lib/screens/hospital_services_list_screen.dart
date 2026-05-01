@@ -71,10 +71,9 @@ class _HospitalServicesListScreenState extends State<HospitalServicesListScreen>
         _filteredItems = List.from(_items);
       } else {
         _filteredItems = _items.where((item) {
-          final patient = item['patient']?.toString().toLowerCase() ?? '';
-          final type = item['type']?.toString().toLowerCase() ?? '';
-          final hospital = item['hospital']?.toString().toLowerCase() ?? '';
-          return patient.contains(query.toLowerCase()) || type.contains(query.toLowerCase()) || hospital.contains(query.toLowerCase());
+          final name = item['name']?.toString().toLowerCase() ?? '';
+          final department = item['department']?.toString().toLowerCase() ?? '';
+          return name.contains(query.toLowerCase()) || department.contains(query.toLowerCase());
         }).toList();
       }
     });
@@ -97,7 +96,7 @@ class _HospitalServicesListScreenState extends State<HospitalServicesListScreen>
                     onChanged: _onSearchChanged,
                     style: const TextStyle(color: Colors.white),
                     decoration: InputDecoration(
-                      hintText: 'البحث باسم المريض أو نوع الخدمة...',
+                      hintText: 'البحث باسم الخدمة أو القسم...',
                       hintStyle: const TextStyle(color: Colors.white38),
                       prefixIcon: const Icon(Icons.search, color: Color(0xFF10B981)),
                       suffixIcon: _searchController.text.isNotEmpty
@@ -151,8 +150,8 @@ class _HospitalServicesListScreenState extends State<HospitalServicesListScreen>
                               itemBuilder: (context, index) {
                                 final f = _filteredItems[index];
                                 return PremiumListCard(
-                                  title: 'المريض: ${f['patient'] ?? ''}',
-                                  subtitle: 'الخدمة: ${f['type'] ?? ''} | المستشفى: ${f['hospital'] ?? ''}',
+                                  title: 'الخدمة: ${f['name'] ?? ''}',
+                                  subtitle: 'القسم: ${f['department'] ?? ''} | السعر: ${f['basePrice'] ?? 0}',
                                   icon: Icons.local_hospital,
                                   iconColor: const Color(0xFF10B981),
                                 );

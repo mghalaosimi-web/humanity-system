@@ -71,8 +71,8 @@ class _PharmacyListScreenState extends State<PharmacyListScreen> {
         _filteredItems = List.from(_items);
       } else {
         _filteredItems = _items.where((item) {
-          final patient = item['patient']?.toString().toLowerCase() ?? '';
-          final medicine = item['medicine']?.toString().toLowerCase() ?? '';
+          final patient = item['patientName']?.toString().toLowerCase() ?? '';
+          final medicine = item['medicineName']?.toString().toLowerCase() ?? '';
           return patient.contains(query.toLowerCase()) || medicine.contains(query.toLowerCase());
         }).toList();
       }
@@ -150,8 +150,8 @@ class _PharmacyListScreenState extends State<PharmacyListScreen> {
                               itemBuilder: (context, index) {
                                 final f = _filteredItems[index];
                                 return PremiumListCard(
-                                  title: 'المريض: ${f['patient'] ?? ''}',
-                                  subtitle: 'الدواء: ${f['medicine'] ?? ''} | السعر: ${f['price'] ?? 0}',
+                                  title: 'المريض: ${f['patientName'] ?? ''}',
+                                  subtitle: 'الدواء: ${f['medicineName'] ?? ''} | السعر: ${f['price'] ?? 0}',
                                   icon: Icons.medication,
                                   iconColor: Colors.pinkAccent,
                                 );

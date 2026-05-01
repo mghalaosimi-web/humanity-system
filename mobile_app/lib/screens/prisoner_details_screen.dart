@@ -28,7 +28,17 @@ class _PrisonerDetailsScreenState extends State<PrisonerDetailsScreen> {
 
   Future<void> _fetchAttachments() async {
     setState(() => _isLoadingAttachments = true);
-    final attachments = await ApiService().getAttachments('prisoner', widget.prisonerData['id']);
+    final prisonerId = widget.prisonerData['id'];
+    if (prisonerId == null) {
+      if (mounted) {
+        setState(() {
+          _attachments = [];
+          _isLoadingAttachments = false;
+        });
+      }
+      return;
+    }
+    final attachments = await ApiService().getAttachments('prisoner', prisonerId);
     if (mounted) {
       setState(() {
         _attachments = attachments;
@@ -51,9 +61,12 @@ class _PrisonerDetailsScreenState extends State<PrisonerDetailsScreen> {
       final fileName = image.name;
       final size = bytes.length;
 
+      final prisonerId = widget.prisonerData['id'];
+      if (prisonerId == null) throw 'Prisoner ID is missing';
+
       await ApiService().uploadAttachment(
         entityType: 'prisoner',
-        entityId: widget.prisonerData['id'],
+        entityId: prisonerId,
         title: 'مرفق جديد',
         fileName: fileName,
         mimeType: 'image/jpeg',
@@ -210,7 +223,10 @@ class _PrisonerDetailsScreenState extends State<PrisonerDetailsScreen> {
                       itemCount: _attachments.length,
                       itemBuilder: (context, index) {
                         final att = _attachments[index];
-                        final isImage = att['fileKind'] == 'image' || att['mimeType'].startsWith('image/');
+                        final rawKind = att['fileKind']?.toString() ?? '';
+                        final rawMime = att['mimeType']?.toString() ?? '';
+                        final isImage = rawKind == 'image' || rawMime.startsWith('image/');
+                        final contentUrl = att['contentUrl']?.toString();
                         
                         return Container(
                           decoration: BoxDecoration(
@@ -224,14 +240,45 @@ class _PrisonerDetailsScreenState extends State<PrisonerDetailsScreen> {
                               Expanded(
                                 child: ClipRRect(
                                   borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-                                  child: isImage
-                                      ? Image.memory(
-                                          base64Decode(att['contentUrl'].split(',').last),
-                                          fit: BoxFit.cover,
-                                          width: double.infinity,
-                                          errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, color: Colors.white24),
-                                        )
-                                      : const Center(child: Icon(Icons.insert_drive_file, color: Colors.white24, size: 40)),
+                                  child: isImage && contentUrl != null && contentUrl.isNotEmpty
+                                      ? Builder(builder: (ctx) {
+                                          try {
+                                            final rawBase64 = contentUrl.contains(',')
+                                                ? contentUrl.split(',').last
+                                                : contentUrl;
+                                            return Image.memory(
+                                              base64Decode(rawBase64),
+                                              fit: BoxFit.cover,
+                                              width: double.infinity,
+                                              errorBuilder: (_, __, ___) => const Center(
+                                                child: Icon(Icons.broken_image, color: Colors.white24, size: 32),
+                                              ),
+                                            );
+                                          } catch (_) {
+                                            return const Center(
+                                              child: Icon(Icons.broken_image, color: Colors.white24, size: 32),
+                                            );
+                                          }
+                                        })
+                                      : Center(
+                                          child: Column(
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              Icon(
+                                                contentUrl == null || contentUrl.isEmpty
+                                                    ? Icons.error_outline
+                                                    : Icons.insert_drive_file,
+                                                color: Colors.white24,
+                                                size: 32,
+                                              ),
+                                              if (contentUrl == null || contentUrl.isEmpty)
+                                                const Padding(
+                                                  padding: EdgeInsets.only(top: 4),
+                                                  child: Text('لا يمكن عرض هذا المرفق', style: TextStyle(color: Colors.white24, fontSize: 9), textAlign: TextAlign.center),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
                                 ),
                               ),
                               Padding(
@@ -241,7 +288,7 @@ class _PrisonerDetailsScreenState extends State<PrisonerDetailsScreen> {
                                   children: [
                                     Expanded(
                                       child: Text(
-                                        att['title'] ?? 'مرفق',
+                                        att['title']?.toString() ?? 'مرفق',
                                         style: const TextStyle(color: Colors.white, fontSize: 12),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,

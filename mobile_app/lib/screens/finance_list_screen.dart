@@ -48,6 +48,8 @@ class _FinanceListScreenState extends State<FinanceListScreen> {
       if (mounted) setState(() => _error = 'تعذر تحميل المالية');
     } catch (e) {
       if (mounted) setState(() => _error = 'تعذر تحميل المالية');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 

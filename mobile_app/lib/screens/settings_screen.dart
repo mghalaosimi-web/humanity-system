@@ -1,47 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:dio/dio.dart';
 import '../services/api_service.dart';
 import '../components/premium_scaffold.dart';
 import '../components/premium_app_header.dart';
-import '../components/premium_error_state.dart';
 import 'login_screen.dart';
 
-class SettingsScreen extends StatefulWidget {
+class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
-
-  @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
-}
-
-class _SettingsScreenState extends State<SettingsScreen> {
-  Map<String, dynamic>? _settings;
-  bool _isLoading = true;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _fetchData();
-  }
-
-  Future<void> _fetchData() async {
-    setState(() => _isLoading = true);
-    try {
-      final response = await ApiService().dio.get('/system-settings');
-      if (response.statusCode == 200) {
-        if (mounted) {
-          setState(() {
-            _settings = response.data;
-            _isLoading = false;
-          });
-        }
-      }
-    } on DioException catch (e) {
-      if (mounted) setState(() => _error = 'تعذر تحميل الإعدادات');
-    } catch (e) {
-      if (mounted) setState(() => _error = 'تعذر تحميل الإعدادات');
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -67,15 +31,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: Icon(Icons.person, size: 40, color: Colors.white),
                 ),
                 const SizedBox(height: 16),
-                Text(user?['name'] ?? 'مستخدم غير معروف', style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
-                Text(user?['role'] ?? 'موظف', style: const TextStyle(color: Color(0xFFF59E0B), fontSize: 16)),
+                Text(user?['name']?.toString() ?? 'مستخدم غير معروف',
+                    style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
+                Text(user?['role']?.toString() ?? 'موظف',
+                    style: const TextStyle(color: Color(0xFFF59E0B), fontSize: 16)),
                 const SizedBox(height: 8),
-                Text(user?['username'] ?? '', style: const TextStyle(color: Colors.white54, fontSize: 14)),
+                Text(user?['username']?.toString() ?? '',
+                    style: const TextStyle(color: Colors.white54, fontSize: 14)),
               ],
             ),
           ),
           const SizedBox(height: 16),
-          // App Info
+          // App Info — always shown from local data, no API needed
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
@@ -95,17 +62,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   contentPadding: EdgeInsets.zero,
                 ),
                 ListTile(
-                  leading: const Icon(Icons.verified_user_outlined, color: Color(0xFF10B981)),
-                  title: const Text('حالة الاتصال', style: TextStyle(color: Colors.white54)),
-                  trailing: const Text('متصل', style: TextStyle(color: Color(0xFF10B981))),
-                  contentPadding: EdgeInsets.zero,
-                ),
-                ListTile(
                   leading: const Icon(Icons.language, color: Colors.amber),
                   title: const Text('اللغة', style: TextStyle(color: Colors.white54)),
                   trailing: const Text('العربية', style: TextStyle(color: Colors.white)),
                   contentPadding: EdgeInsets.zero,
                 ),
+                ListTile(
+                  leading: const Icon(Icons.cloud_outlined, color: Color(0xFF10B981)),
+                  title: const Text('الخادم', style: TextStyle(color: Colors.white54)),
+                  trailing: const Text('humanity-system.vercel.app', style: TextStyle(color: Colors.white, fontSize: 11)),
+                  contentPadding: EdgeInsets.zero,
+                ),
+                if (user != null) ...[
+                  const Divider(color: Colors.white10, height: 32),
+                  ListTile(
+                    leading: const Icon(Icons.badge_outlined, color: Colors.purpleAccent),
+                    title: const Text('صلاحية الحساب', style: TextStyle(color: Colors.white54)),
+                    trailing: Text(
+                      user['accountStatus']?.toString() ?? 'نشط',
+                      style: const TextStyle(color: Color(0xFF10B981)),
+                    ),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ],
               ],
             ),
           ),

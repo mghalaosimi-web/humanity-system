@@ -18,6 +18,8 @@ import 'add_prisoner_screen.dart';
 import 'add_hospital_service_screen.dart';
 import 'add_treatment_screen.dart';
 import 'add_user_screen.dart';
+import 'add_supply_screen.dart';
+import 'add_food_basket_screen.dart';
 import 'users_list_screen.dart';
 import 'finance_list_screen.dart';
 import 'pharmacy_list_screen.dart';
@@ -40,12 +42,13 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   int _currentIndex = 0;
   late List<Widget> _bottomNavScreens;
+  final GlobalKey<_DashboardHomeState> _homeKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
     _bottomNavScreens = [
-      const _DashboardHome(),
+      _DashboardHome(key: _homeKey),
       const CasesListScreen(),
       const PrisonersListScreen(),
       const _MoreMenuScreen(),
@@ -153,6 +156,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  void _fetchCounts() {
+    _homeKey.currentState?._fetchCounts();
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ApiService().currentUser;
@@ -232,43 +239,43 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   _buildActionSheetItem(context, 'إضافة حالة', Icons.folder_shared, const Color(0xFFF59E0B), () async {
                     print('QUICK_ACTION_CLICKED: إضافة حالة');
                     Navigator.pop(context);
-                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddCaseScreen()));
+                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddCaseScreen()));
                     if (result == true) _fetchCounts();
                   }),
                   _buildActionSheetItem(context, 'إضافة سجين', Icons.person_add, const Color(0xFF00D4FF), () async {
                     print('QUICK_ACTION_CLICKED: إضافة سجين');
                     Navigator.pop(context);
-                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddPrisonerScreen()));
+                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddPrisonerScreen()));
                     if (result == true) _fetchCounts();
                   }),
                   _buildActionSheetItem(context, 'خدمة طبية', Icons.medical_services, const Color(0xFF10B981), () async {
                     print('QUICK_ACTION_CLICKED: خدمة طبية');
                     Navigator.pop(context);
-                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddHospitalServiceScreen()));
+                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddHospitalServiceScreen()));
                     if (result == true) _fetchCounts();
                   }),
                   _buildActionSheetItem(context, 'إضافة مستلزم', Icons.inventory_2, Colors.orangeAccent, () async {
                     print('QUICK_ACTION_CLICKED: إضافة مستلزم');
                     Navigator.pop(context);
-                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddSupplyScreen()));
+                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddSupplyScreen()));
                     if (result == true) _fetchCounts();
                   }),
                   _buildActionSheetItem(context, 'صرف علاج', Icons.medication, Colors.pinkAccent, () async {
                     print('QUICK_ACTION_CLICKED: صرف علاج');
                     Navigator.pop(context);
-                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddTreatmentScreen()));
+                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddTreatmentScreen()));
                     if (result == true) _fetchCounts();
                   }),
                   _buildActionSheetItem(context, 'سلة غذائية', Icons.shopping_basket, Colors.amber, () async {
                     print('QUICK_ACTION_CLICKED: سلة غذائية');
                     Navigator.pop(context);
-                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddFoodBasketScreen()));
+                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddFoodBasketScreen()));
                     if (result == true) _fetchCounts();
                   }),
                   _buildActionSheetItem(context, 'إضافة مستخدم', Icons.person_add_alt_1, Colors.purpleAccent, () async {
                     print('QUICK_ACTION_CLICKED: إضافة مستخدم');
                     Navigator.pop(context);
-                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddUserScreen()));
+                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddUserScreen()));
                     if (result == true) _fetchCounts();
                   }),
                   _buildActionSheetItem(context, 'التقارير', Icons.bar_chart_rounded, Colors.indigoAccent, () async {
@@ -324,7 +331,7 @@ class _MoreMenuScreen extends StatelessWidget {
 }
 
 class _DashboardHome extends StatefulWidget {
-  const _DashboardHome();
+  const _DashboardHome({super.key});
 
   @override
   State<_DashboardHome> createState() => _DashboardHomeState();
