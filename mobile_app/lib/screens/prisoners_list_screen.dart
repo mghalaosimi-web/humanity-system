@@ -6,6 +6,7 @@ import '../components/premium_app_header.dart';
 import '../components/premium_list_card.dart';
 import '../components/premium_empty_state.dart';
 import '../components/premium_error_state.dart';
+import 'add_prisoner_screen.dart';
 
 class PrisonersListScreen extends StatefulWidget {
   const PrisonersListScreen({super.key});
@@ -75,7 +76,12 @@ class _PrisonersListScreenState extends State<PrisonersListScreen> {
     return PremiumScaffold(
       appBar: const PremiumAppHeader(title: 'إدارة السجناء'),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {}, // Navigate to Add Prisoner
+        onPressed: () async {
+          final result = await Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const AddPrisonerScreen()),
+          );
+          if (result == true) _fetchPrisoners();
+        }, // Navigate to Add Prisoner
         backgroundColor: const Color(0xFF00D4FF),
         icon: const Icon(Icons.person_add, color: Colors.white),
         label: const Text('إضافة سجين', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),

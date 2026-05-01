@@ -17,8 +17,7 @@ class PremiumDrawer extends StatelessWidget {
   });
 
   bool _canAccess(String module) {
-    if (module == 'dashboard') return true;
-    return permissions[module] ?? false;
+    return true; // Let the server handle 403s so the UI remains complete
   }
 
   Widget _buildMenuItem(String title, IconData icon, String route, String module) {

@@ -46,6 +46,18 @@ class ApiService {
     }
     
     _initialized = true;
+
+    // Add logging interceptor
+    _dio.interceptors.add(InterceptorsWrapper(
+      onResponse: (response, handler) {
+        print('API_STATUS: ${response.statusCode} | URL: ${response.requestOptions.path}');
+        return handler.next(response);
+      },
+      onError: (DioException e, handler) {
+        print('API_STATUS_ERROR: ${e.response?.statusCode} | URL: ${e.requestOptions.path}');
+        return handler.next(e);
+      },
+    ));
   }
 
   Dio get dio => _dio;

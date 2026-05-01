@@ -12,7 +12,13 @@ import '../components/premium_error_state.dart';
 
 import 'login_screen.dart';
 import 'cases_list_screen.dart';
+import 'add_case_screen.dart';
 import 'prisoners_list_screen.dart';
+import 'add_prisoner_screen.dart';
+import 'add_hospital_service_screen.dart';
+import 'add_treatment_screen.dart';
+import 'add_food_basket_screen.dart';
+import 'add_supply_screen.dart';
 import 'users_list_screen.dart';
 import 'finance_list_screen.dart';
 import 'pharmacy_list_screen.dart';
@@ -55,6 +61,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _onNavigateDrawer(String route) {
+    print('NAVIGATE_TO_SCREEN: $route');
     Navigator.pop(context); // Close Drawer
     if (route == 'dashboard') {
       setState(() => _currentIndex = 0);
@@ -108,7 +115,96 @@ class _DashboardScreenState extends State<DashboardScreen> {
         currentIndex: _currentIndex,
         onTap: (index) => setState(() => _currentIndex = index),
       ),
+      floatingActionButton: _currentIndex == 0 ? FloatingActionButton(
+        onPressed: () {
+          print('ADD_BUTTON_CLICKED: Dashboard FAB');
+          _showQuickActions(context);
+        },
+        backgroundColor: const Color(0xFFF59E0B),
+        child: const Icon(Icons.add, color: Colors.white, size: 28),
+      ) : null,
       body: _bottomNavScreens[_currentIndex],
+    );
+  }
+
+  void _showQuickActions(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return Container(
+          padding: const EdgeInsets.all(24),
+          decoration: const BoxDecoration(
+            color: Color(0xFF111C2E),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))),
+              const SizedBox(height: 24),
+              const Text('إجراءات سريعة', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 24),
+              Wrap(
+                spacing: 16,
+                runSpacing: 16,
+                alignment: WrapAlignment.center,
+                children: [
+                  _buildActionSheetItem(context, 'إضافة حالة', Icons.folder_shared, const Color(0xFFF59E0B), () {
+                    print('QUICK_ACTION_CLICKED: إضافة حالة');
+                    Navigator.pop(context);
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const AddCaseScreen()));
+                  }),
+                  _buildActionSheetItem(context, 'إضافة سجين', Icons.person_add, const Color(0xFF00D4FF), () {
+                    print('QUICK_ACTION_CLICKED: إضافة سجين');
+                    Navigator.pop(context);
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const AddPrisonerScreen()));
+                  }),
+                  _buildActionSheetItem(context, 'خدمة طبية', Icons.medical_services, const Color(0xFF10B981), () {
+                    print('QUICK_ACTION_CLICKED: خدمة طبية');
+                    Navigator.pop(context);
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const AddHospitalServiceScreen()));
+                  }),
+                  _buildActionSheetItem(context, 'إضافة مستلزم', Icons.inventory_2, Colors.orangeAccent, () {
+                    print('QUICK_ACTION_CLICKED: إضافة مستلزم');
+                    Navigator.pop(context);
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const AddSupplyScreen()));
+                  }),
+                  _buildActionSheetItem(context, 'صرف علاج', Icons.medication, Colors.pinkAccent, () {
+                    print('QUICK_ACTION_CLICKED: صرف علاج');
+                    Navigator.pop(context);
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const AddTreatmentScreen()));
+                  }),
+                  _buildActionSheetItem(context, 'سلة غذائية', Icons.shopping_basket, Colors.amber, () {
+                    print('QUICK_ACTION_CLICKED: سلة غذائية');
+                    Navigator.pop(context);
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const AddFoodBasketScreen()));
+                  }),
+                ],
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildActionSheetItem(BuildContext context, String title, IconData icon, Color color, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: color.withOpacity(0.15), shape: BoxShape.circle, border: Border.all(color: color.withOpacity(0.3))),
+            child: Icon(icon, color: color, size: 28),
+          ),
+          const SizedBox(height: 8),
+          Text(title, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+        ],
+      ),
     );
   }
 }
@@ -118,7 +214,11 @@ class _MoreMenuScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(child: Text('المزيد...', style: TextStyle(color: Colors.white)));
+    // Open drawer automatically when 'More' is tapped
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Scaffold.of(context).openDrawer();
+    });
+    return const Center(child: CircularProgressIndicator(color: Color(0xFF10B981)));
   }
 }
 
