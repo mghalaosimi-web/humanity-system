@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import '../services/api_service.dart';
+import '../components/premium_scaffold.dart';
+import '../components/premium_app_header.dart';
+import '../components/premium_list_card.dart';
+import '../components/premium_empty_state.dart';
+import '../components/premium_error_state.dart';
 import 'add_case_screen.dart';
 
 class CasesListScreen extends StatefulWidget {
@@ -31,101 +36,99 @@ class _CasesListScreenState extends State<CasesListScreen> {
       print('CASES_URL: ${dio.options.baseUrl}/cases');
       final response = await dio.get('/cases');
       print('CASES_STATUS: ${response.statusCode}');
-      print('CASES_RESPONSE: ${response.data}');
 
       if (response.statusCode == 200) {
-        setState(() {
-          final data = response.data;
-          if (data is List) {
-             _cases = data;
-          } else if (data is Map && data.containsKey('cases')) {
-             _cases = data['cases'];
-          } else if (data is Map && data.containsKey('data')) {
-             _cases = data['data'];
-          } else {
-             _cases = [];
-          }
-        });
+        if (mounted) {
+          setState(() {
+            final data = response.data;
+            if (data is List) {
+               _cases = data;
+            } else if (data is Map && data.containsKey('cases')) {
+               _cases = data['cases'];
+            } else if (data is Map && data.containsKey('data')) {
+               _cases = data['data'];
+            } else {
+               _cases = [];
+            }
+            _isLoading = false;
+          });
+        }
       }
     } on DioException catch (e) {
       print('CASES_STATUS: ${e.response?.statusCode}');
-      print('CASES_RESPONSE: ${e.response?.data}');
       String errorMessage = 'تعذر تحميل البيانات';
       if (e.response?.statusCode == 401 || e.response?.statusCode == 403) {
         errorMessage = 'الجلسة غير صالحة أو لا توجد صلاحية';
       }
-      setState(() => _error = errorMessage);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorMessage)));
+        setState(() {
+          _error = errorMessage;
+          _isLoading = false;
+        });
       }
     } catch (e) {
       print('Error fetching cases: $e');
-      setState(() => _error = 'تعذر تحميل البيانات');
-    } finally {
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() {
+          _error = 'تعذر تحميل البيانات';
+          _isLoading = false;
+        });
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: _isLoading
-          ? const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('جاري تحميل البيانات'),
-                ],
-              ),
-            )
-          : _error != null
-              ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 16)))
-              : _cases.isEmpty
-                  ? const Center(child: Text('لا توجد بيانات'))
-                  : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _cases.length,
-                  itemBuilder: (context, index) {
-                    final c = _cases[index];
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: const Color(0xFFF59E0B),
-                          child: Text(
-                            c['name']?.substring(0, 1) ?? '?',
-                            style: const TextStyle(color: Colors.white),
-                          ),
-                        ),
-                        title: Text(
-                          c['name'] ?? 'بدون اسم',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        subtitle: Text(c['type'] ?? c['status'] ?? 'لا يوجد بيانات'),
-                        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-                        onTap: () {
-                          // TODO: Navigate to detail
-                        },
-                      ),
-                    );
-                  },
-                ),
-      floatingActionButton: FloatingActionButton(
+    return PremiumScaffold(
+      appBar: const PremiumAppHeader(title: 'إدارة الحالات'),
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
           final result = await Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const AddCaseScreen()),
           );
-          if (result == true) {
-            _fetchCases(); // refresh
-          }
+          if (result == true) _fetchCases();
         },
         backgroundColor: const Color(0xFFF59E0B),
-        child: const Icon(Icons.add, color: Colors.white),
+        icon: const Icon(Icons.add, color: Colors.white),
+        label: const Text('إضافة حالة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
       ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator(color: Color(0xFF10B981)))
+          : _error != null
+              ? PremiumErrorState(subtitle: _error!, onRetry: _fetchCases)
+              : _cases.isEmpty
+                  ? const PremiumEmptyState(
+                      title: 'لا توجد حالات مسجلة',
+                      icon: Icons.folder_open,
+                    )
+                  : RefreshIndicator(
+                      color: const Color(0xFF10B981),
+                      backgroundColor: const Color(0xFF111C2E),
+                      onRefresh: _fetchCases,
+                      child: ListView.builder(
+                        padding: const EdgeInsets.all(16).copyWith(bottom: 100),
+                        itemCount: _cases.length,
+                        itemBuilder: (context, index) {
+                          final c = _cases[index];
+                          final type = c['caseType'] ?? 'غير محدد';
+                          final status = c['beneficiaryStatus'] ?? 'غير محدد';
+                          
+                          Color statusColor = const Color(0xFF10B981);
+                          if (status == 'متوفى') statusColor = Colors.grey;
+                          if (status == 'منتهي') statusColor = Colors.redAccent;
+                          
+                          return PremiumListCard(
+                            title: c['name'] ?? 'بدون اسم',
+                            subtitle: 'النوع: $type | المستشفى: ${c['hospital'] ?? '-'}',
+                            statusText: status,
+                            statusColor: statusColor,
+                            icon: Icons.personal_injury,
+                            iconColor: const Color(0xFFF59E0B),
+                            onTap: () {}, // Navigate to details
+                          );
+                        },
+                      ),
+                    ),
     );
   }
 }

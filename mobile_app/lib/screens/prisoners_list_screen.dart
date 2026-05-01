@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import '../services/api_service.dart';
-import 'add_prisoner_screen.dart';
+import '../components/premium_scaffold.dart';
+import '../components/premium_app_header.dart';
+import '../components/premium_list_card.dart';
+import '../components/premium_empty_state.dart';
+import '../components/premium_error_state.dart';
 
 class PrisonersListScreen extends StatefulWidget {
   const PrisonersListScreen({super.key});
@@ -27,105 +31,87 @@ class _PrisonersListScreenState extends State<PrisonersListScreen> {
       _error = null;
     });
     try {
-      final dio = ApiService().dio;
-      print('PRISONERS_URL: ${dio.options.baseUrl}/prisoners');
-      final response = await dio.get('/prisoners');
-      print('PRISONERS_STATUS: ${response.statusCode}');
-      print('PRISONERS_RESPONSE: ${response.data}');
-
+      final response = await ApiService().dio.get('/prisoners');
       if (response.statusCode == 200) {
-        setState(() {
-          final data = response.data;
-          if (data is List) {
-             _prisoners = data;
-          } else if (data is Map && data.containsKey('prisoners')) {
-             _prisoners = data['prisoners'];
-          } else if (data is Map && data.containsKey('data')) {
-             _prisoners = data['data'];
-          } else {
-             _prisoners = [];
-          }
-        });
+        if (mounted) {
+          setState(() {
+            final data = response.data;
+            if (data is List) {
+               _prisoners = data;
+            } else if (data is Map && data.containsKey('prisoners')) {
+               _prisoners = data['prisoners'];
+            } else if (data is Map && data.containsKey('data')) {
+               _prisoners = data['data'];
+            } else {
+               _prisoners = [];
+            }
+            _isLoading = false;
+          });
+        }
       }
     } on DioException catch (e) {
-      print('PRISONERS_STATUS: ${e.response?.statusCode}');
-      print('PRISONERS_RESPONSE: ${e.response?.data}');
       String errorMessage = 'تعذر تحميل البيانات';
       if (e.response?.statusCode == 401 || e.response?.statusCode == 403) {
         errorMessage = 'الجلسة غير صالحة أو لا توجد صلاحية';
       }
-      setState(() => _error = errorMessage);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorMessage)));
+        setState(() {
+          _error = errorMessage;
+          _isLoading = false;
+        });
       }
     } catch (e) {
-      print('Error fetching prisoners: $e');
-      setState(() => _error = 'تعذر تحميل البيانات');
-    } finally {
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() {
+          _error = 'تعذر تحميل البيانات';
+          _isLoading = false;
+        });
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PremiumScaffold(
+      appBar: const PremiumAppHeader(title: 'إدارة السجناء'),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () {}, // Navigate to Add Prisoner
+        backgroundColor: const Color(0xFF00D4FF),
+        icon: const Icon(Icons.person_add, color: Colors.white),
+        label: const Text('إضافة سجين', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+      ),
       body: _isLoading
-          ? const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('جاري تحميل البيانات'),
-                ],
-              ),
-            )
+          ? const Center(child: CircularProgressIndicator(color: Color(0xFF10B981)))
           : _error != null
-              ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 16)))
+              ? PremiumErrorState(subtitle: _error!, onRetry: _fetchPrisoners)
               : _prisoners.isEmpty
-                  ? const Center(child: Text('لا توجد بيانات'))
-                  : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _prisoners.length,
-                  itemBuilder: (context, index) {
-                    final p = _prisoners[index];
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: const Color(0xFF10B981),
-                          child: Text(
-                            p['name']?.substring(0, 1) ?? '?',
-                            style: const TextStyle(color: Colors.white),
-                          ),
-                        ),
-                        title: Text(
-                          p['name'] ?? 'بدون اسم',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        subtitle: Text(p['charge'] ?? p['prisonName'] ?? 'لا يوجد بيانات'),
-                        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-                        onTap: () {
-                          // TODO: Navigate to detail
+                  ? const PremiumEmptyState(
+                      title: 'لا يوجد سجناء مسجلين',
+                      icon: Icons.people_alt_outlined,
+                    )
+                  : RefreshIndicator(
+                      color: const Color(0xFF10B981),
+                      backgroundColor: const Color(0xFF111C2E),
+                      onRefresh: _fetchPrisoners,
+                      child: ListView.builder(
+                        padding: const EdgeInsets.all(16).copyWith(bottom: 100),
+                        itemCount: _prisoners.length,
+                        itemBuilder: (context, index) {
+                          final p = _prisoners[index];
+                          final isReferred = p['referredToSanaa'] ?? false;
+                          
+                          return PremiumListCard(
+                            title: p['name'] ?? 'بدون اسم',
+                            subtitle: 'السجن: ${p['prisonName'] ?? '-'} | المستشفى: ${p['hospital'] ?? '-'}',
+                            statusText: isReferred ? 'محول لصنعاء' : 'محلي',
+                            statusColor: isReferred ? Colors.amber : const Color(0xFF00D4FF),
+                            icon: Icons.person,
+                            iconColor: const Color(0xFF00D4FF),
+                            onTap: () {}, // Navigate to details
+                          );
                         },
                       ),
-                    );
-                  },
-                ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          final result = await Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const AddPrisonerScreen()),
-          );
-          if (result == true) {
-            _fetchPrisoners(); // refresh
-          }
-        },
-        backgroundColor: const Color(0xFF10B981),
-        child: const Icon(Icons.add, color: Colors.white),
-      ),
+                    ),
     );
   }
 }

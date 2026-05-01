@@ -2,8 +2,13 @@ import 'package:flutter/material.dart';
 
 class PlaceholderScreen extends StatelessWidget {
   final String title;
+  final String? missingEndpoint;
 
-  const PlaceholderScreen({super.key, required this.title});
+  const PlaceholderScreen({
+    super.key,
+    required this.title,
+    this.missingEndpoint,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -12,16 +17,16 @@ class PlaceholderScreen extends StatelessWidget {
         title: Text(title),
         backgroundColor: const Color(0xFF1E293B),
       ),
-      body: const Center(
+      body: Center(
         child: Padding(
-          padding: EdgeInsets.all(24.0),
+          padding: const EdgeInsets.all(24.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.build_circle_outlined, size: 80, color: Colors.grey),
-              SizedBox(height: 24),
-              Text(
-                'هذه الوحدة تحتاج ربط API في المرحلة القادمة',
+              const Icon(Icons.build_circle_outlined, size: 80, color: Colors.grey),
+              const SizedBox(height: 24),
+              const Text(
+                'هذه الوحدة محجوبة حالياً',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 18,
@@ -29,6 +34,25 @@ class PlaceholderScreen extends StatelessWidget {
                   color: Colors.white,
                 ),
               ),
+              if (missingEndpoint != null) ...[
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.black26,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    'Missing Backend API:\n$missingEndpoint',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: Colors.redAccent,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
