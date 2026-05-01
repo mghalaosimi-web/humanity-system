@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
+import 'premium_button.dart';
 
 class PremiumErrorState extends StatelessWidget {
-  final String title;
   final String subtitle;
   final VoidCallback onRetry;
 
   const PremiumErrorState({
     super.key,
-    this.title = 'تعذر الاتصال بالخادم',
     required this.subtitle,
     required this.onRetry,
   });
@@ -23,46 +22,35 @@ class PremiumErrorState extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: Colors.redAccent.withOpacity(0.1),
+                color: Colors.redAccent.withOpacity(0.05),
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.redAccent.withOpacity(0.3)),
               ),
-              child: const Icon(Icons.wifi_off, size: 64, color: Colors.redAccent),
+              child: const Icon(Icons.cloud_off_rounded, size: 64, color: Colors.redAccent),
             ),
             const SizedBox(height: 24),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-              ),
+            const Text(
+              'عذراً، حدث خطأ ما',
+              style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             Text(
               subtitle,
+              style: const TextStyle(color: Colors.white54, fontSize: 14),
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 14,
-                color: Colors.white54,
-                height: 1.5,
-              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'تحقق من اتصال الإنترنت ثم حاول مرة أخرى',
+              style: TextStyle(color: Colors.white38, fontSize: 12),
+              textAlign: TextAlign.center,
             ),
             const SizedBox(height: 32),
-            ElevatedButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh, color: Colors.white),
-              label: const Text('إعادة المحاولة', style: TextStyle(color: Colors.white)),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF111C2E),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: Colors.white.withOpacity(0.1)),
-                ),
-                elevation: 0,
+            SizedBox(
+              width: 180,
+              child: PremiumButton(
+                label: 'إعادة المحاولة',
+                onPressed: onRetry,
+                color: const Color(0xFF111C2E),
               ),
             ),
           ],

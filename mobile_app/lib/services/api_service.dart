@@ -12,6 +12,9 @@ class ApiService {
   late CookieJar _cookieJar;
   bool _initialized = false;
   Map<String, dynamic>? currentUser;
+  
+  // Global navigator key for redirection
+  static final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
   final String baseUrl = 'https://humanity-system.vercel.app/api';
 
@@ -55,9 +58,31 @@ class ApiService {
       },
       onError: (DioException e, handler) {
         print('API_STATUS_ERROR: ${e.response?.statusCode} | URL: ${e.requestOptions.path}');
+        
+        // Handle 401 Unauthorized globally
+        if (e.response?.statusCode == 401 && !e.requestOptions.path.contains('/auth/login')) {
+          _handleSessionExpiry();
+        }
+        
         return handler.next(e);
       },
     ));
+  }
+
+  void _handleSessionExpiry() {
+    currentUser = null;
+    _cookieJar.deleteAll();
+    
+    final context = navigatorKey.currentContext;
+    if (context != null) {
+      Future.delayed(Duration.zero, () {
+        navigatorKey.currentState?.pushNamedAndRemoveUntil(
+          '/login', 
+          (route) => false,
+          arguments: 'session_expired',
+        );
+      });
+    }
   }
 
   Dio get dio => _dio;
@@ -95,12 +120,11 @@ class ApiService {
       if (e.response?.statusCode == 401 || e.response?.statusCode == 400 || e.response?.statusCode == 403) {
         throw 'بيانات الدخول غير صحيحة';
       } else if (e.response?.statusCode != null && e.response!.statusCode! >= 500) {
-        throw 'حدث خطأ في الخادم';
+        throw 'حدث خطأ في الخادم (500)';
       } else if (e.type == DioExceptionType.connectionTimeout || 
                  e.type == DioExceptionType.receiveTimeout || 
-                 e.type == DioExceptionType.connectionError ||
-                 e.type == DioExceptionType.unknown) {
-        throw 'تعذر الاتصال بالخادم';
+                 e.type == DioExceptionType.connectionError) {
+        throw 'لا يوجد اتصال بالإنترنت';
       }
       
       throw 'حدث خطأ في الاتصال بالسيرفر';
@@ -114,12 +138,18 @@ class ApiService {
   Future<bool> checkAuth() async {
     try {
       final response = await _dio.get('/me');
+      print('ME_STATUS: ${response.statusCode}');
+      print('ME_RESPONSE: ${response.data}');
       if (response.statusCode == 200 && response.data != null) {
         currentUser = response.data;
         return true;
       }
       return false;
     } catch (e) {
+      if (e is DioException) {
+        print('ME_STATUS: ${e.response?.statusCode}');
+        print('ME_RESPONSE: ${e.response?.data}');
+      }
       return false;
     }
   }
@@ -132,6 +162,66 @@ class ApiService {
     } finally {
       currentUser = null;
       await _cookieJar.deleteAll();
+    }
+  }
+
+  // --- Attachments ---
+
+  Future<List<dynamic>> getAttachments(String entityType, int entityId) async {
+    try {
+      final response = await _dio.get('/attachments', queryParameters: {
+        'entityType': entityType,
+        'entityId': entityId,
+      });
+      if (response.statusCode == 200) {
+        return response.data as List;
+      }
+      return [];
+    } catch (e) {
+      print('Error fetching attachments: $e');
+      return [];
+    }
+  }
+
+  Future<void> uploadAttachment({
+    required String entityType,
+    required int entityId,
+    required String title,
+    required String fileName,
+    required String mimeType,
+    required String fileKind,
+    required int sizeBytes,
+    required String contentBase64,
+  }) async {
+    try {
+      final response = await _dio.post('/attachments', data: {
+        'entityType': entityType,
+        'entityId': entityId,
+        'title': title,
+        'fileName': fileName,
+        'mimeType': mimeType,
+        'fileKind': fileKind,
+        'sizeBytes': sizeBytes,
+        'content': contentBase64,
+      });
+      if (response.statusCode != 201) {
+        throw 'فشل رفع المرفق';
+      }
+    } catch (e) {
+      print('Error uploading attachment: $e');
+      throw 'حدث خطأ أثناء رفع المرفق';
+    }
+  }
+
+  Future<void> deleteAttachment(int id) async {
+    try {
+      final response = await _dio.delete('/attachments/$id');
+      if (response.statusCode != 200) {
+        throw 'فشل حذف المرفق';
+      }
+    } catch (e) {
+      print('Error deleting attachment: $e');
+      throw 'حدث خطأ أثناء حذف المرفق';
     }
   }
 }

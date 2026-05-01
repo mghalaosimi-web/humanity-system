@@ -17,8 +17,7 @@ import 'prisoners_list_screen.dart';
 import 'add_prisoner_screen.dart';
 import 'add_hospital_service_screen.dart';
 import 'add_treatment_screen.dart';
-import 'add_food_basket_screen.dart';
-import 'add_supply_screen.dart';
+import 'add_user_screen.dart';
 import 'users_list_screen.dart';
 import 'finance_list_screen.dart';
 import 'pharmacy_list_screen.dart';
@@ -29,6 +28,7 @@ import 'audit_logs_screen.dart';
 import 'reports_screen.dart';
 import 'notifications_screen.dart';
 import 'settings_screen.dart';
+import '../services/preference_service.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -53,6 +53,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _logout() async {
+    final bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          backgroundColor: const Color(0xFF111C2E),
+          title: const Text('تسجيل الخروج', style: TextStyle(color: Colors.white)),
+          content: const Text('هل أنت متأكد أنك تريد تسجيل الخروج؟', style: TextStyle(color: Colors.white70)),
+          actions: <Widget>[
+            TextButton(
+              child: const Text('إلغاء', style: TextStyle(color: Colors.white54)),
+              onPressed: () => Navigator.of(context).pop(false),
+            ),
+            TextButton(
+              child: const Text('نعم، خروج', style: TextStyle(color: Colors.redAccent)),
+              onPressed: () => Navigator.of(context).pop(true),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirm != true) return;
+
     await ApiService().logout();
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
@@ -63,32 +86,70 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _onNavigateDrawer(String route) {
     print('NAVIGATE_TO_SCREEN: $route');
     Navigator.pop(context); // Close Drawer
-    if (route == 'dashboard') {
-      setState(() => _currentIndex = 0);
-    } else if (route == 'cases') {
-      setState(() => _currentIndex = 1);
-    } else if (route == 'prisoners') {
-      setState(() => _currentIndex = 2);
-    } else if (route == 'employees') {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const UsersListScreen()));
-    } else if (route == 'finance') {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const FinanceListScreen()));
-    } else if (route == 'pharmacy') {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const PharmacyListScreen()));
-    } else if (route == 'supplies') {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const SuppliesListScreen()));
-    } else if (route == 'foodBaskets') {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const FoodBasketsListScreen()));
-    } else if (route == 'hospitalServices') {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const HospitalServicesListScreen()));
-    } else if (route == 'activity') {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const AuditLogsScreen()));
-    } else if (route == 'reports') {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen()));
-    } else if (route == 'notifications') {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
-    } else if (route == 'settings') {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
+    
+    String? title;
+    Widget? screen;
+
+    switch (route) {
+      case 'dashboard':
+        setState(() => _currentIndex = 0);
+        return;
+      case 'cases':
+        setState(() => _currentIndex = 1);
+        title = 'الحالات';
+        return;
+      case 'prisoners':
+        setState(() => _currentIndex = 2);
+        title = 'السجناء';
+        return;
+      case 'employees':
+        title = 'المستخدمين';
+        screen = const UsersListScreen();
+        break;
+      case 'finance':
+        title = 'المالية';
+        screen = const FinanceListScreen();
+        break;
+      case 'pharmacy':
+        title = 'الصيدلية';
+        screen = const PharmacyListScreen();
+        break;
+      case 'supplies':
+        title = 'المستلزمات';
+        screen = const SuppliesListScreen();
+        break;
+      case 'foodBaskets':
+        title = 'السلات الغذائية';
+        screen = const FoodBasketsListScreen();
+        break;
+      case 'hospitalServices':
+        title = 'الخدمات الطبية';
+        screen = const HospitalServicesListScreen();
+        break;
+      case 'activity':
+        title = 'سجل النشاط';
+        screen = const AuditLogsScreen();
+        break;
+      case 'reports':
+        title = 'التقارير';
+        screen = const ReportsScreen();
+        break;
+      case 'notifications':
+        title = 'الإشعارات';
+        screen = const NotificationsScreen();
+        break;
+      case 'settings':
+        title = 'الإعدادات';
+        screen = const SettingsScreen();
+        break;
+    }
+
+    if (title != null) {
+      PreferenceService.recordAction(title, route);
+    }
+
+    if (screen != null) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => screen!));
     }
   }
 
@@ -127,6 +188,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  IconData _getIconForRoute(String route) {
+    switch (route) {
+      case 'cases': return Icons.folder_shared_rounded;
+      case 'prisoners': return Icons.people_alt_rounded;
+      case 'hospitalServices': return Icons.local_hospital_rounded;
+      case 'pharmacy': return Icons.medication_rounded;
+      case 'supplies': return Icons.inventory_2_rounded;
+      case 'foodBaskets': return Icons.shopping_basket_rounded;
+      case 'employees': return Icons.group_rounded;
+      case 'finance': return Icons.attach_money_rounded;
+      case 'reports': return Icons.bar_chart_rounded;
+      case 'notifications': return Icons.notifications_rounded;
+      case 'activity': return Icons.history_rounded;
+      case 'settings': return Icons.settings_rounded;
+      default: return Icons.apps;
+    }
+  }
+
   void _showQuickActions(BuildContext context) {
     showModalBottomSheet(
       context: context,
@@ -150,35 +229,57 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 runSpacing: 16,
                 alignment: WrapAlignment.center,
                 children: [
-                  _buildActionSheetItem(context, 'إضافة حالة', Icons.folder_shared, const Color(0xFFF59E0B), () {
+                  _buildActionSheetItem(context, 'إضافة حالة', Icons.folder_shared, const Color(0xFFF59E0B), () async {
                     print('QUICK_ACTION_CLICKED: إضافة حالة');
                     Navigator.pop(context);
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const AddCaseScreen()));
+                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddCaseScreen()));
+                    if (result == true) _fetchCounts();
                   }),
-                  _buildActionSheetItem(context, 'إضافة سجين', Icons.person_add, const Color(0xFF00D4FF), () {
+                  _buildActionSheetItem(context, 'إضافة سجين', Icons.person_add, const Color(0xFF00D4FF), () async {
                     print('QUICK_ACTION_CLICKED: إضافة سجين');
                     Navigator.pop(context);
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const AddPrisonerScreen()));
+                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddPrisonerScreen()));
+                    if (result == true) _fetchCounts();
                   }),
-                  _buildActionSheetItem(context, 'خدمة طبية', Icons.medical_services, const Color(0xFF10B981), () {
+                  _buildActionSheetItem(context, 'خدمة طبية', Icons.medical_services, const Color(0xFF10B981), () async {
                     print('QUICK_ACTION_CLICKED: خدمة طبية');
                     Navigator.pop(context);
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const AddHospitalServiceScreen()));
+                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddHospitalServiceScreen()));
+                    if (result == true) _fetchCounts();
                   }),
-                  _buildActionSheetItem(context, 'إضافة مستلزم', Icons.inventory_2, Colors.orangeAccent, () {
+                  _buildActionSheetItem(context, 'إضافة مستلزم', Icons.inventory_2, Colors.orangeAccent, () async {
                     print('QUICK_ACTION_CLICKED: إضافة مستلزم');
                     Navigator.pop(context);
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const AddSupplyScreen()));
+                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddSupplyScreen()));
+                    if (result == true) _fetchCounts();
                   }),
-                  _buildActionSheetItem(context, 'صرف علاج', Icons.medication, Colors.pinkAccent, () {
+                  _buildActionSheetItem(context, 'صرف علاج', Icons.medication, Colors.pinkAccent, () async {
                     print('QUICK_ACTION_CLICKED: صرف علاج');
                     Navigator.pop(context);
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const AddTreatmentScreen()));
+                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddTreatmentScreen()));
+                    if (result == true) _fetchCounts();
                   }),
-                  _buildActionSheetItem(context, 'سلة غذائية', Icons.shopping_basket, Colors.amber, () {
+                  _buildActionSheetItem(context, 'سلة غذائية', Icons.shopping_basket, Colors.amber, () async {
                     print('QUICK_ACTION_CLICKED: سلة غذائية');
                     Navigator.pop(context);
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const AddFoodBasketScreen()));
+                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddFoodBasketScreen()));
+                    if (result == true) _fetchCounts();
+                  }),
+                  _buildActionSheetItem(context, 'إضافة مستخدم', Icons.person_add_alt_1, Colors.purpleAccent, () async {
+                    print('QUICK_ACTION_CLICKED: إضافة مستخدم');
+                    Navigator.pop(context);
+                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddUserScreen()));
+                    if (result == true) _fetchCounts();
+                  }),
+                  _buildActionSheetItem(context, 'التقارير', Icons.bar_chart_rounded, Colors.indigoAccent, () async {
+                    Navigator.pop(context);
+                    PreferenceService.recordAction('التقارير', 'reports');
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen()));
+                  }),
+                  _buildActionSheetItem(context, 'سجل النشاط', Icons.history_rounded, Colors.blueGrey, () async {
+                    Navigator.pop(context);
+                    PreferenceService.recordAction('سجل النشاط', 'activity');
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const AuditLogsScreen()));
                   }),
                 ],
               ),
@@ -231,13 +332,28 @@ class _DashboardHome extends StatefulWidget {
 
 class _DashboardHomeState extends State<_DashboardHome> {
   Map<String, dynamic>? _summary;
+  List<Map<String, String>> _recentActions = [];
   bool _isLoading = true;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _fetchCounts();
+    _fetchData();
+  }
+
+  Future<void> _fetchData() async {
+    await Future.wait([
+      _fetchCounts(),
+      _loadRecentActions(),
+    ]);
+  }
+
+  Future<void> _loadRecentActions() async {
+    final actions = await PreferenceService.getRecentActions();
+    if (mounted) {
+      setState(() => _recentActions = actions);
+    }
   }
 
   Future<void> _fetchCounts() async {
@@ -390,6 +506,53 @@ class _DashboardHomeState extends State<_DashboardHome> {
                   ),
                 ),
                 
+                if (_recentActions.isNotEmpty) ...[
+                  const SizedBox(height: 24),
+                  const Text('آخر ما استخدمته', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    height: 110,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _recentActions.length,
+                      itemBuilder: (context, index) {
+                        final action = _recentActions[index];
+                        return GestureDetector(
+                          onTap: () {
+                            // Trigger navigation via the parent Scaffold if needed, 
+                            // but here we can just push directly as it's a shortcut.
+                            _handleRecentNavigation(action['route']!, action['title']!);
+                          },
+                          child: Container(
+                            width: 100,
+                            margin: const EdgeInsets.only(left: 12),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF111C2E),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: Colors.white.withOpacity(0.05)),
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(_getIconForRoute(action['route']!), color: const Color(0xFF10B981), size: 28),
+                                const SizedBox(height: 8),
+                                Text(
+                                  action['title']!,
+                                  style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.bold),
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+                
                 const SizedBox(height: 24),
                 const Text('نظرة عامة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
                 const SizedBox(height: 16),
@@ -410,25 +573,21 @@ class _DashboardHomeState extends State<_DashboardHome> {
                   ],
                 ),
                 
-                const SizedBox(height: 24),
-                const Text('إجراءات سريعة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
                 const SizedBox(height: 16),
-                
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _buildQuickAction(context, 'إضافة حالة', Icons.add_circle, const Color(0xFFF59E0B), () {
-                        // Navigate to add case
-                      }),
-                      _buildQuickAction(context, 'إضافة سجين', Icons.person_add, const Color(0xFF00D4FF), () {
-                        // Navigate to add prisoner
-                      }),
-                      _buildQuickAction(context, 'الخدمات', Icons.local_hospital, const Color(0xFF10B981), () {
-                        Navigator.push(context, MaterialPageRoute(builder: (_) => const HospitalServicesListScreen()));
-                      }),
-                    ],
-                  ),
+                Row(
+                  children: [
+                    Expanded(child: PremiumKpiCard(title: 'الخدمات الطبية', value: '${_summary?['totalHospitalServices'] ?? 0}', icon: Icons.local_hospital, color: const Color(0xFF10B981))),
+                    const SizedBox(width: 16),
+                    Expanded(child: PremiumKpiCard(title: 'الصيدلية', value: '${_summary?['pharmacyTotal'] ?? 0}', icon: Icons.medication, color: Colors.pinkAccent)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(child: PremiumKpiCard(title: 'المستلزمات', value: '${_summary?['suppliesTotal'] ?? 0}', icon: Icons.inventory_2, color: Colors.orange)),
+                    const SizedBox(width: 16),
+                    const Spacer(),
+                  ],
                 ),
                 const SizedBox(height: 100), // Padding for bottom nav
               ],
@@ -439,31 +598,44 @@ class _DashboardHomeState extends State<_DashboardHome> {
     );
   }
 
-  Widget _buildQuickAction(BuildContext context, String title, IconData icon, Color color, VoidCallback onTap) {
-    return Container(
-      margin: const EdgeInsets.only(left: 12),
-      child: Material(
-        color: const Color(0xFF111C2E),
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            decoration: BoxDecoration(
-              border: Border.all(color: Colors.white.withOpacity(0.05)),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              children: [
-                Icon(icon, color: color, size: 24),
-                const SizedBox(width: 12),
-                Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+  void _handleRecentNavigation(String route, String title) {
+    Widget? screen;
+    switch (route) {
+      case 'cases': screen = const CasesListScreen(); break;
+      case 'prisoners': screen = const PrisonersListScreen(); break;
+      case 'hospitalServices': screen = const HospitalServicesListScreen(); break;
+      case 'pharmacy': screen = const PharmacyListScreen(); break;
+      case 'supplies': screen = const SuppliesListScreen(); break;
+      case 'foodBaskets': screen = const FoodBasketsListScreen(); break;
+      case 'employees': screen = const UsersListScreen(); break;
+      case 'finance': screen = const FinanceListScreen(); break;
+      case 'reports': screen = const ReportsScreen(); break;
+      case 'activity': screen = const AuditLogsScreen(); break;
+      case 'notifications': screen = const NotificationsScreen(); break;
+      case 'settings': screen = const SettingsScreen(); break;
+    }
+
+    if (screen != null) {
+      PreferenceService.recordAction(title, route);
+      Navigator.push(context, MaterialPageRoute(builder: (_) => screen!)).then((_) => _loadRecentActions());
+    }
+  }
+
+  IconData _getIconForRoute(String route) {
+    switch (route) {
+      case 'cases': return Icons.folder_shared_rounded;
+      case 'prisoners': return Icons.people_alt_rounded;
+      case 'hospitalServices': return Icons.local_hospital_rounded;
+      case 'pharmacy': return Icons.medication_rounded;
+      case 'supplies': return Icons.inventory_2_rounded;
+      case 'foodBaskets': return Icons.shopping_basket_rounded;
+      case 'employees': return Icons.group_rounded;
+      case 'finance': return Icons.attach_money_rounded;
+      case 'reports': return Icons.bar_chart_rounded;
+      case 'notifications': return Icons.notifications_rounded;
+      case 'activity': return Icons.history_rounded;
+      case 'settings': return Icons.settings_rounded;
+      default: return Icons.apps;
+    }
   }
 }

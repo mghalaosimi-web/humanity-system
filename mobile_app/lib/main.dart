@@ -42,6 +42,7 @@ class _HumanityMobileAppState extends State<HumanityMobileApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'نظام إنسانية',
+      navigatorKey: ApiService.navigatorKey,
       debugShowCheckedModeBanner: false,
       locale: const Locale('ar', 'AE'),
       supportedLocales: const [
@@ -62,6 +63,10 @@ class _HumanityMobileAppState extends State<HumanityMobileApp> {
       home: _isLoading
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
           : (_isAuthenticated ? const DashboardScreen() : const LoginScreen()),
+      routes: {
+        '/login': (_) => const LoginScreen(),
+        '/dashboard': (_) => const DashboardScreen(),
+      },
     );
   }
 }

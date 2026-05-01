@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
 import '../services/api_service.dart';
+import '../components/premium_scaffold.dart';
+import '../components/premium_app_header.dart';
+import '../components/premium_form_field.dart';
+import '../components/premium_button.dart';
+import '../components/premium_snackbar.dart';
 
 class AddSupplyScreen extends StatefulWidget {
   const AddSupplyScreen({super.key});
@@ -11,41 +17,39 @@ class AddSupplyScreen extends StatefulWidget {
 class _AddSupplyScreenState extends State<AddSupplyScreen> {
   final _formKey = GlobalKey<FormState>();
   final _patientNameController = TextEditingController();
-  final _patientSourceController = TextEditingController();
-  final _supplyTypeController = TextEditingController();
   final _supplyNameController = TextEditingController();
-  final _priceController = TextEditingController(text: '0');
-  final _notesController = TextEditingController();
+  final _priceController = TextEditingController();
 
   bool _isLoading = false;
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+
     setState(() => _isLoading = true);
 
     final payload = {
       'patientName': _patientNameController.text.trim(),
-      'patientSource': _patientSourceController.text.trim().isEmpty ? 'مباشر' : _patientSourceController.text.trim(),
-      'supplyType': _supplyTypeController.text.trim().isEmpty ? 'جهاز' : _supplyTypeController.text.trim(),
       'supplyName': _supplyNameController.text.trim(),
-      'price': double.tryParse(_priceController.text) ?? 0,
-      'notes': _notesController.text.trim(),
+      'price': double.tryParse(_priceController.text.trim()) ?? 0.0,
     };
 
     try {
       final response = await ApiService().dio.post('/supplies', data: payload);
-      if (response.statusCode == 201) {
+      if (response.statusCode == 201 || response.statusCode == 200) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تمت الإضافة بنجاح')),
-        );
+        PremiumSnackbar.showSuccess(context, 'تمت الإضافة بنجاح');
         Navigator.of(context).pop(true);
       }
+    } on DioException catch (e) {
+      if (!mounted) return;
+      String errorMsg = 'حدث خطأ أثناء الإضافة';
+      if (e.response?.data is Map && e.response?.data['error'] != null) {
+        errorMsg = e.response?.data['error'];
+      }
+      PremiumSnackbar.showError(context, errorMsg);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('حدث خطأ أثناء الإضافة')),
-      );
+      PremiumSnackbar.showError(context, 'تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت.');
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -55,76 +59,70 @@ class _AddSupplyScreenState extends State<AddSupplyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('إضافة مستلزم طبي'),
-        backgroundColor: const Color(0xFF1E293B),
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  children: [
-                    TextFormField(
-                      controller: _patientNameController,
-                      decoration: const InputDecoration(labelText: 'اسم المريض'),
-                      validator: (val) => val!.isEmpty ? 'مطلوب' : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _patientSourceController,
-                      decoration: const InputDecoration(labelText: 'مصدر المريض (مثال: مباشر, مستشفى)'),
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _supplyTypeController,
-                      decoration: const InputDecoration(labelText: 'النوع (مثال: جهاز, طرف صناعي)'),
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _supplyNameController,
-                      decoration: const InputDecoration(labelText: 'اسم المستلزم'),
-                      validator: (val) => val!.isEmpty ? 'مطلوب' : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _priceController,
-                      decoration: const InputDecoration(labelText: 'السعر'),
-                      keyboardType: TextInputType.number,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _notesController,
-                      decoration: const InputDecoration(labelText: 'ملاحظات'),
-                      maxLines: 2,
-                    ),
-                    const SizedBox(height: 32),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
-                        onPressed: _submit,
-                        child: const Text('حفظ'),
-                      ),
-                    ),
-                  ],
-                ),
+    return PremiumScaffold(
+      appBar: const PremiumAppHeader(title: 'إضافة مستلزم', showMenu: false),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: const Color(0xFF111C2E),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: Colors.white.withOpacity(0.05)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.3),
+                blurRadius: 20,
+                offset: const Offset(0, 10),
               ),
+            ],
+          ),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('بيانات صرف المستلزم', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 24),
+                PremiumFormField(
+                  controller: _patientNameController,
+                  label: 'اسم المريض *',
+                  icon: Icons.person_outline,
+                  helperText: 'اسم المستلم',
+                ),
+                PremiumFormField(
+                  controller: _supplyNameController,
+                  label: 'اسم المستلزم *',
+                  icon: Icons.inventory_2_outlined,
+                  helperText: 'مثال: كرسي متحرك',
+                ),
+                PremiumFormField(
+                  controller: _priceController,
+                  label: 'السعر / التكلفة *',
+                  icon: Icons.attach_money_outlined,
+                  keyboardType: TextInputType.number,
+                  helperText: 'إجمالي التكلفة',
+                ),
+                const SizedBox(height: 16),
+                PremiumButton(
+                  label: 'حفظ البيانات',
+                  onPressed: _submit,
+                  isLoading: _isLoading,
+                  color: Colors.orangeAccent,
+                ),
+              ],
             ),
+          ),
+        ),
+      ),
     );
   }
 
   @override
   void dispose() {
     _patientNameController.dispose();
-    _patientSourceController.dispose();
-    _supplyTypeController.dispose();
     _supplyNameController.dispose();
     _priceController.dispose();
-    _notesController.dispose();
     super.dispose();
   }
 }

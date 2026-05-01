@@ -6,6 +6,7 @@ import '../components/premium_app_header.dart';
 import '../components/premium_list_card.dart';
 import '../components/premium_empty_state.dart';
 import '../components/premium_error_state.dart';
+import 'prisoner_details_screen.dart';
 import 'add_prisoner_screen.dart';
 
 class PrisonersListScreen extends StatefulWidget {
@@ -16,17 +17,19 @@ class PrisonersListScreen extends StatefulWidget {
 }
 
 class _PrisonersListScreenState extends State<PrisonersListScreen> {
-  List<dynamic> _prisoners = [];
+  List<dynamic> _items = [];
+  List<dynamic> _filteredItems = [];
   bool _isLoading = true;
   String? _error;
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    _fetchPrisoners();
+    _fetchData();
   }
 
-  Future<void> _fetchPrisoners() async {
+  Future<void> _fetchData() async {
     setState(() {
       _isLoading = true;
       _error = null;
@@ -38,86 +41,136 @@ class _PrisonersListScreenState extends State<PrisonersListScreen> {
           setState(() {
             final data = response.data;
             if (data is List) {
-               _prisoners = data;
-            } else if (data is Map && data.containsKey('prisoners')) {
-               _prisoners = data['prisoners'];
+               _items = data;
             } else if (data is Map && data.containsKey('data')) {
-               _prisoners = data['data'];
+               _items = data['data'];
             } else {
-               _prisoners = [];
+               _items = [];
             }
             _isLoading = false;
+            _applyFilters();
           });
         }
       }
     } on DioException catch (e) {
-      String errorMessage = 'تعذر تحميل البيانات';
-      if (e.response?.statusCode == 401 || e.response?.statusCode == 403) {
-        errorMessage = 'الجلسة غير صالحة أو لا توجد صلاحية';
-      }
-      if (mounted) {
-        setState(() {
-          _error = errorMessage;
-          _isLoading = false;
-        });
-      }
+      if (mounted) setState(() {
+        _error = 'تعذر تحميل بيانات السجناء';
+        _isLoading = false;
+      });
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = 'تعذر تحميل البيانات';
-          _isLoading = false;
-        });
-      }
+      if (mounted) setState(() {
+        _error = 'تعذر تحميل بيانات السجناء';
+        _isLoading = false;
+      });
     }
+  }
+
+  void _applyFilters() {
+    setState(() {
+      String query = _searchController.text.toLowerCase();
+      _filteredItems = _items.where((item) {
+        final name = item['name']?.toString().toLowerCase() ?? '';
+        final prison = item['prisonName']?.toString().toLowerCase() ?? '';
+        return name.contains(query) || prison.contains(query);
+      }).toList();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     return PremiumScaffold(
-      appBar: const PremiumAppHeader(title: 'إدارة السجناء'),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          final result = await Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const AddPrisonerScreen()),
-          );
-          if (result == true) _fetchPrisoners();
-        }, // Navigate to Add Prisoner
-        backgroundColor: const Color(0xFF00D4FF),
-        icon: const Icon(Icons.person_add, color: Colors.white),
-        label: const Text('إضافة سجين', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: Color(0xFF10B981)))
-          : _error != null
-              ? PremiumErrorState(subtitle: _error!, onRetry: _fetchPrisoners)
-              : _prisoners.isEmpty
-                  ? const PremiumEmptyState(
-                      title: 'لا يوجد سجناء مسجلين',
-                      icon: Icons.people_alt_outlined,
-                    )
-                  : RefreshIndicator(
-                      color: const Color(0xFF10B981),
-                      backgroundColor: const Color(0xFF111C2E),
-                      onRefresh: _fetchPrisoners,
-                      child: ListView.builder(
-                        padding: const EdgeInsets.all(16).copyWith(bottom: 100),
-                        itemCount: _prisoners.length,
-                        itemBuilder: (context, index) {
-                          final p = _prisoners[index];
-                          final isReferred = p['referredToSanaa'] ?? false;
-                          
-                          return PremiumListCard(
-                            title: p['name'] ?? 'بدون اسم',
-                            subtitle: 'السجن: ${p['prisonName'] ?? '-'} | المستشفى: ${p['hospital'] ?? '-'}',
-                            statusText: isReferred ? 'محول لصنعاء' : 'محلي',
-                            statusColor: isReferred ? Colors.amber : const Color(0xFF00D4FF),
-                            icon: Icons.person,
-                            iconColor: const Color(0xFF00D4FF),
-                            onTap: () {}, // Navigate to details
-                          );
-                        },
-                      ),
+      appBar: const PremiumAppHeader(title: 'السجناء'),
+      body: Column(
+        children: [
+          if (!_isLoading && _error == null && _items.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: _searchController,
+                    onChanged: (_) => _applyFilters(),
+                    style: const TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      hintText: 'البحث باسم السجين أو السجن...',
+                      hintStyle: const TextStyle(color: Colors.white38),
+                      prefixIcon: const Icon(Icons.search, color: Color(0xFF10B981)),
+                      suffixIcon: _searchController.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear, color: Colors.white54),
+                              onPressed: () {
+                                _searchController.clear();
+                                _applyFilters();
+                              },
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: const Color(0xFF111C2E),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                    child: Text(
+                      'تم العثور على ${_filteredItems.length} سجين',
+                      style: const TextStyle(color: Colors.white38, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator(color: Color(0xFF10B981)))
+                : _error != null
+                    ? PremiumErrorState(subtitle: _error!, onRetry: _fetchData)
+                    : _items.isEmpty
+                        ? PremiumEmptyState(
+                            title: 'لا توجد بيانات سجناء مسجلة حالياً',
+                            icon: Icons.people_alt,
+                            actionLabel: 'إضافة سجين جديد',
+                            onAction: () async {
+                              final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddPrisonerScreen()));
+                              if (result == true) _fetchData();
+                            },
+                          )
+                        : RefreshIndicator(
+                            color: const Color(0xFF10B981),
+                            backgroundColor: const Color(0xFF111C2E),
+                            onRefresh: _fetchData,
+                            child: ListView.builder(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                              itemCount: _filteredItems.length,
+                              itemBuilder: (context, index) {
+                                final f = _filteredItems[index];
+                                return PremiumListCard(
+                                  title: f['name'] ?? '',
+                                  subtitle: 'السجن: ${f['prisonName'] ?? ''} | المشفى: ${f['hospital'] ?? ''}',
+                                  icon: Icons.person,
+                                  onTap: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => PrisonerDetailsScreen(prisonerData: f),
+                                      ),
+                                    );
+                                  },
+                                );
+                              },
+                            ),
+                          ),
+          ),
+        ],
+      ),
     );
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 }

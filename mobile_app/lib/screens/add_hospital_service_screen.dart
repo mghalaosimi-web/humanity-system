@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
 import '../services/api_service.dart';
+import '../components/premium_scaffold.dart';
+import '../components/premium_app_header.dart';
+import '../components/premium_form_field.dart';
+import '../components/premium_button.dart';
+import '../components/premium_snackbar.dart';
 
 class AddHospitalServiceScreen extends StatefulWidget {
   const AddHospitalServiceScreen({super.key});
@@ -12,106 +18,104 @@ class _AddHospitalServiceScreenState extends State<AddHospitalServiceScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _departmentController = TextEditingController();
-  final _basePriceController = TextEditingController(text: '0');
-  final _discountPercentController = TextEditingController(text: '0');
+  final _priceController = TextEditingController();
 
   bool _isLoading = false;
-  bool _allowDiscount = true;
-  bool _isActive = true;
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+
     setState(() => _isLoading = true);
 
     final payload = {
       'name': _nameController.text.trim(),
       'department': _departmentController.text.trim(),
-      'basePrice': double.tryParse(_basePriceController.text) ?? 0,
-      'allowDiscount': _allowDiscount,
-      'discountPercent': double.tryParse(_discountPercentController.text) ?? 0,
-      'isActive': _isActive,
+      'basePrice': double.tryParse(_priceController.text.trim()) ?? 0.0,
+      'isActive': true,
     };
 
     try {
       final response = await ApiService().dio.post('/hospital-services', data: payload);
-      if (response.statusCode == 201) {
+      if (response.statusCode == 201 || response.statusCode == 200) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت الإضافة بنجاح')));
+        PremiumSnackbar.showSuccess(context, 'تمت الإضافة بنجاح');
         Navigator.of(context).pop(true);
       }
+    } on DioException catch (e) {
+      if (!mounted) return;
+      String errorMsg = 'حدث خطأ أثناء الإضافة';
+      if (e.response?.data is Map && e.response?.data['error'] != null) {
+        errorMsg = e.response?.data['error'];
+      }
+      PremiumSnackbar.showError(context, errorMsg);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('حدث خطأ أثناء الإضافة')));
+      PremiumSnackbar.showError(context, 'تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت.');
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('إضافة خدمة طبية'),
-        backgroundColor: const Color(0xFF1E293B),
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  children: [
-                    TextFormField(
-                      controller: _nameController,
-                      decoration: const InputDecoration(labelText: 'اسم الخدمة'),
-                      validator: (val) => val!.isEmpty ? 'مطلوب' : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _departmentController,
-                      decoration: const InputDecoration(labelText: 'القسم'),
-                      validator: (val) => val!.isEmpty ? 'مطلوب' : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _basePriceController,
-                      decoration: const InputDecoration(labelText: 'السعر الأساسي'),
-                      keyboardType: TextInputType.number,
-                    ),
-                    const SizedBox(height: 16),
-                    SwitchListTile(
-                      title: const Text('السماح بالخصم؟', style: TextStyle(color: Colors.white)),
-                      value: _allowDiscount,
-                      onChanged: (val) => setState(() => _allowDiscount = val),
-                    ),
-                    if (_allowDiscount) ...[
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _discountPercentController,
-                        decoration: const InputDecoration(labelText: 'نسبة الخصم (%)'),
-                        keyboardType: TextInputType.number,
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    SwitchListTile(
-                      title: const Text('مفعل؟', style: TextStyle(color: Colors.white)),
-                      value: _isActive,
-                      onChanged: (val) => setState(() => _isActive = val),
-                    ),
-                    const SizedBox(height: 32),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: Colors.teal),
-                        onPressed: _submit,
-                        child: const Text('حفظ'),
-                      ),
-                    ),
-                  ],
-                ),
+    return PremiumScaffold(
+      appBar: const PremiumAppHeader(title: 'إضافة خدمة طبية', showMenu: false),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: const Color(0xFF111C2E),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: Colors.white.withOpacity(0.05)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.3),
+                blurRadius: 20,
+                offset: const Offset(0, 10),
               ),
+            ],
+          ),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('بيانات الخدمة الطبية', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 24),
+                PremiumFormField(
+                  controller: _nameController,
+                  label: 'اسم الخدمة *',
+                  icon: Icons.medical_services_outlined,
+                  helperText: 'مثال: فحص دم شامل',
+                ),
+                PremiumFormField(
+                  controller: _departmentController,
+                  label: 'القسم *',
+                  icon: Icons.category_outlined,
+                  helperText: 'القسم الطبي المسؤول',
+                ),
+                PremiumFormField(
+                  controller: _priceController,
+                  label: 'السعر *',
+                  icon: Icons.attach_money_outlined,
+                  keyboardType: TextInputType.number,
+                  helperText: 'السعر الأساسي للخدمة',
+                ),
+                const SizedBox(height: 16),
+                PremiumButton(
+                  label: 'حفظ الخدمة',
+                  onPressed: _submit,
+                  isLoading: _isLoading,
+                  color: const Color(0xFF10B981),
+                ),
+              ],
             ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -119,8 +123,7 @@ class _AddHospitalServiceScreenState extends State<AddHospitalServiceScreen> {
   void dispose() {
     _nameController.dispose();
     _departmentController.dispose();
-    _basePriceController.dispose();
-    _discountPercentController.dispose();
+    _priceController.dispose();
     super.dispose();
   }
 }

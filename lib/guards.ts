@@ -38,6 +38,8 @@ function mapResourceToSection(resource: ApiResource, entityType?: string | null)
     if (entityType === "case") return "cases";
     if (entityType === "prisoner") return "prisoners";
     if (entityType === "employee") return "employees";
+    if (entityType === "beneficiary") return "foodBaskets";
+    if (entityType === "pharmacy") return "pharmacy";
     return null;
   }
 

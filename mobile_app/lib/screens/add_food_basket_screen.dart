@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
 import '../services/api_service.dart';
+import '../components/premium_scaffold.dart';
+import '../components/premium_app_header.dart';
+import '../components/premium_form_field.dart';
+import '../components/premium_button.dart';
+import '../components/premium_snackbar.dart';
 
 class AddFoodBasketScreen extends StatefulWidget {
   const AddFoodBasketScreen({super.key});
@@ -11,39 +17,39 @@ class AddFoodBasketScreen extends StatefulWidget {
 class _AddFoodBasketScreenState extends State<AddFoodBasketScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
-  final _contentsController = TextEditingController();
-  final _quantityController = TextEditingController(text: '1');
-  final _unitPriceController = TextEditingController(text: '0');
-  final _notesController = TextEditingController();
+  final _quantityController = TextEditingController();
+  final _totalPriceController = TextEditingController();
 
   bool _isLoading = false;
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+
     setState(() => _isLoading = true);
 
     final payload = {
       'name': _nameController.text.trim(),
-      'contents': _contentsController.text.trim(),
-      'quantity': int.tryParse(_quantityController.text) ?? 1,
-      'unitPrice': double.tryParse(_unitPriceController.text) ?? 0,
-      'notes': _notesController.text.trim(),
+      'quantity': int.tryParse(_quantityController.text.trim()) ?? 1,
+      'totalPrice': double.tryParse(_totalPriceController.text.trim()) ?? 0.0,
     };
 
     try {
       final response = await ApiService().dio.post('/food-baskets', data: payload);
-      if (response.statusCode == 201) {
+      if (response.statusCode == 201 || response.statusCode == 200) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تمت الإضافة بنجاح')),
-        );
+        PremiumSnackbar.showSuccess(context, 'تمت الإضافة بنجاح');
         Navigator.of(context).pop(true);
       }
+    } on DioException catch (e) {
+      if (!mounted) return;
+      String errorMsg = 'حدث خطأ أثناء الإضافة';
+      if (e.response?.data is Map && e.response?.data['error'] != null) {
+        errorMsg = e.response?.data['error'];
+      }
+      PremiumSnackbar.showError(context, errorMsg);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('حدث خطأ أثناء الإضافة')),
-      );
+      PremiumSnackbar.showError(context, 'تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت.');
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -53,71 +59,68 @@ class _AddFoodBasketScreenState extends State<AddFoodBasketScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('إضافة سلة غذائية'),
-        backgroundColor: const Color(0xFF1E293B),
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  children: [
-                    TextFormField(
-                      controller: _nameController,
-                      decoration: const InputDecoration(labelText: 'اسم السلة (مثال: سلة رمضان)'),
-                      validator: (val) => val!.isEmpty ? 'مطلوب' : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _contentsController,
-                      decoration: const InputDecoration(labelText: 'المحتويات'),
-                      validator: (val) => val!.isEmpty ? 'مطلوب' : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _quantityController,
-                      decoration: const InputDecoration(labelText: 'العدد (الكمية)'),
-                      keyboardType: TextInputType.number,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _unitPriceController,
-                      decoration: const InputDecoration(labelText: 'سعر الوحدة'),
-                      keyboardType: TextInputType.number,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _notesController,
-                      decoration: const InputDecoration(labelText: 'ملاحظات'),
-                      maxLines: 2,
-                    ),
-                    const SizedBox(height: 32),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: Colors.amber),
-                        onPressed: _submit,
-                        child: const Text('حفظ'),
-                      ),
-                    ),
-                  ],
-                ),
+    return PremiumScaffold(
+      appBar: const PremiumAppHeader(title: 'إضافة سلة غذائية', showMenu: false),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: const Color(0xFF111C2E),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: Colors.white.withOpacity(0.05)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.3),
+                blurRadius: 20,
+                offset: const Offset(0, 10),
               ),
+            ],
+          ),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('بيانات السلة الغذائية', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 24),
+                PremiumFormField(
+                  controller: _nameController,
+                  label: 'اسم المستلم أو الجهة',
+                  icon: Icons.person_outline,
+                ),
+                PremiumFormField(
+                  controller: _quantityController,
+                  label: 'الكمية',
+                  icon: Icons.shopping_basket_outlined,
+                  keyboardType: TextInputType.number,
+                ),
+                PremiumFormField(
+                  controller: _totalPriceController,
+                  label: 'إجمالي التكلفة',
+                  icon: Icons.attach_money_outlined,
+                  keyboardType: TextInputType.number,
+                ),
+                const SizedBox(height: 16),
+                PremiumButton(
+                  label: 'حفظ السلة',
+                  onPressed: _submit,
+                  isLoading: _isLoading,
+                  color: Colors.amber,
+                ),
+              ],
             ),
+          ),
+        ),
+      ),
     );
   }
 
   @override
   void dispose() {
     _nameController.dispose();
-    _contentsController.dispose();
     _quantityController.dispose();
-    _unitPriceController.dispose();
-    _notesController.dispose();
+    _totalPriceController.dispose();
     super.dispose();
   }
 }

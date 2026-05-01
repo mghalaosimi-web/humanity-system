@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+import 'premium_button.dart';
 
 class PremiumEmptyState extends StatelessWidget {
   final String title;
-  final String subtitle;
   final IconData icon;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   const PremiumEmptyState({
     super.key,
     required this.title,
-    this.subtitle = 'لم يتم العثور على أي بيانات مسجلة حتى الآن.',
     required this.icon,
+    this.actionLabel,
+    this.onAction,
   });
 
   @override
@@ -23,32 +26,34 @@ class PremiumEmptyState extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: const Color(0xFF111C2E),
+                color: Colors.white.withOpacity(0.03),
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withOpacity(0.05)),
               ),
               child: Icon(icon, size: 64, color: Colors.white24),
             ),
             const SizedBox(height: 24),
             Text(
               title,
+              style: const TextStyle(color: Colors.white70, fontSize: 18, fontWeight: FontWeight.bold),
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-              ),
             ),
-            const SizedBox(height: 12),
-            Text(
-              subtitle,
+            const SizedBox(height: 8),
+            const Text(
+              'لا توجد بيانات لعرضها حالياً. يمكنك البدء بإضافة سجل جديد.',
+              style: TextStyle(color: Colors.white30, fontSize: 14),
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 14,
-                color: Colors.white54,
-                height: 1.5,
-              ),
             ),
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: 32),
+              SizedBox(
+                width: 200,
+                child: PremiumButton(
+                  label: actionLabel!,
+                  onPressed: onAction!,
+                  color: const Color(0xFF10B981),
+                ),
+              ),
+            ],
           ],
         ),
       ),
