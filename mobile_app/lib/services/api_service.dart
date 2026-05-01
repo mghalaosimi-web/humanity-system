@@ -63,57 +63,51 @@ class ApiService {
   Dio get dio => _dio;
 
   Future<void> login(String username, String password) async {
+    print('LOGIN_URL: $baseUrl/auth/login');
     try {
-      print('--- LOGIN DIAGNOSTICS START ---');
-      print('LOGIN_URL: $baseUrl/auth/login');
-      print('LOGIN_METHOD: POST');
-      print('LOGIN_HEADERS: ${_dio.options.headers}');
-      print('LOGIN_PAYLOAD_KEYS: ${['username', 'password']}');
-      
       final response = await _dio.post(
         '/auth/login',
         data: {
           'username': username,
           'password': password,
         },
-        options: Options(
-          headers: {
-            'Content-Type': 'application/json',
-          },
-        ),
       );
       
       print('LOGIN_STATUS: ${response.statusCode}');
       print('LOGIN_RESPONSE: ${response.data}');
-      print('--- LOGIN DIAGNOSTICS END ---');
       
       if (response.statusCode != 200) {
-        throw 'فشل تسجيل الدخول: ${response.data['error'] ?? 'خطأ غير معروف'}';
+        throw DioException(
+          requestOptions: response.requestOptions,
+          response: response,
+          type: DioExceptionType.badResponse,
+        );
       }
       
       // Fetch user data after login
       await checkAuth();
     } on DioException catch (e) {
-      print('DIO_ERROR_TYPE: ${e.type}');
-      print('DIO_ERROR_MESSAGE: ${e.message}');
+      print('LOGIN_ERROR_TYPE: ${e.type}');
       print('LOGIN_STATUS: ${e.response?.statusCode}');
       print('LOGIN_RESPONSE: ${e.response?.data}');
-      print('--- LOGIN DIAGNOSTICS END ---');
+      print('LOGIN_ERROR_MESSAGE: ${e.message}');
 
-      String errorMessage = 'حدث خطأ في الاتصال بالسيرفر';
-      if (e.response?.data != null && e.response?.data is Map) {
-        errorMessage = e.response?.data['error'] ?? errorMessage;
-      } else if (e.type == DioExceptionType.connectionError) {
-        errorMessage = 'لا يمكن الاتصال بالسيرفر. تأكد من اتصالك بالإنترنت أو تحقق من إعدادات CORS.';
-      } else if (kIsWeb && e.response == null) {
-        errorMessage = 'خطأ CORS أو مشكلة في الشبكة على المتصفح.';
+      if (e.response?.statusCode == 401 || e.response?.statusCode == 400 || e.response?.statusCode == 403) {
+        throw 'بيانات الدخول غير صحيحة';
+      } else if (e.response?.statusCode != null && e.response!.statusCode! >= 500) {
+        throw 'حدث خطأ في الخادم';
+      } else if (e.type == DioExceptionType.connectionTimeout || 
+                 e.type == DioExceptionType.receiveTimeout || 
+                 e.type == DioExceptionType.connectionError ||
+                 e.type == DioExceptionType.unknown) {
+        throw 'تعذر الاتصال بالخادم';
       }
       
-      throw errorMessage;
+      throw 'حدث خطأ في الاتصال بالسيرفر';
     } catch (e) {
-      print('UNKNOWN_ERROR: $e');
-      print('--- LOGIN DIAGNOSTICS END ---');
-      throw 'حدث خطأ غير متوقع: $e';
+      print('LOGIN_ERROR_TYPE: Unknown Exception');
+      print('LOGIN_ERROR_MESSAGE: $e');
+      throw 'تعذر الاتصال بالخادم';
     }
   }
 
