@@ -13,6 +13,7 @@ class CasesListScreen extends StatefulWidget {
 class _CasesListScreenState extends State<CasesListScreen> {
   List<dynamic> _cases = [];
   bool _isLoading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -21,16 +22,45 @@ class _CasesListScreenState extends State<CasesListScreen> {
   }
 
   Future<void> _fetchCases() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
     try {
-      final response = await ApiService().dio.get('/cases');
+      final dio = ApiService().dio;
+      print('CASES_URL: ${dio.options.baseUrl}/cases');
+      final response = await dio.get('/cases');
+      print('CASES_STATUS: ${response.statusCode}');
+      print('CASES_RESPONSE: ${response.data}');
+
       if (response.statusCode == 200) {
         setState(() {
-          _cases = response.data;
+          final data = response.data;
+          if (data is List) {
+             _cases = data;
+          } else if (data is Map && data.containsKey('cases')) {
+             _cases = data['cases'];
+          } else if (data is Map && data.containsKey('data')) {
+             _cases = data['data'];
+          } else {
+             _cases = [];
+          }
         });
       }
     } on DioException catch (e) {
+      print('CASES_STATUS: ${e.response?.statusCode}');
+      print('CASES_RESPONSE: ${e.response?.data}');
+      String errorMessage = 'تعذر تحميل البيانات';
+      if (e.response?.statusCode == 401 || e.response?.statusCode == 403) {
+        errorMessage = 'الجلسة غير صالحة أو لا توجد صلاحية';
+      }
+      setState(() => _error = errorMessage);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorMessage)));
+      }
+    } catch (e) {
       print('Error fetching cases: $e');
+      setState(() => _error = 'تعذر تحميل البيانات');
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -42,10 +72,21 @@ class _CasesListScreenState extends State<CasesListScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _cases.isEmpty
-              ? const Center(child: Text('لا يوجد حالات'))
-              : ListView.builder(
+          ? const Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text('جاري تحميل البيانات'),
+                ],
+              ),
+            )
+          : _error != null
+              ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 16)))
+              : _cases.isEmpty
+                  ? const Center(child: Text('لا توجد بيانات'))
+                  : ListView.builder(
                   padding: const EdgeInsets.all(16),
                   itemCount: _cases.length,
                   itemBuilder: (context, index) {

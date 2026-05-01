@@ -13,6 +13,7 @@ class PrisonersListScreen extends StatefulWidget {
 class _PrisonersListScreenState extends State<PrisonersListScreen> {
   List<dynamic> _prisoners = [];
   bool _isLoading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -21,16 +22,45 @@ class _PrisonersListScreenState extends State<PrisonersListScreen> {
   }
 
   Future<void> _fetchPrisoners() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
     try {
-      final response = await ApiService().dio.get('/prisoners');
+      final dio = ApiService().dio;
+      print('PRISONERS_URL: ${dio.options.baseUrl}/prisoners');
+      final response = await dio.get('/prisoners');
+      print('PRISONERS_STATUS: ${response.statusCode}');
+      print('PRISONERS_RESPONSE: ${response.data}');
+
       if (response.statusCode == 200) {
         setState(() {
-          _prisoners = response.data;
+          final data = response.data;
+          if (data is List) {
+             _prisoners = data;
+          } else if (data is Map && data.containsKey('prisoners')) {
+             _prisoners = data['prisoners'];
+          } else if (data is Map && data.containsKey('data')) {
+             _prisoners = data['data'];
+          } else {
+             _prisoners = [];
+          }
         });
       }
     } on DioException catch (e) {
+      print('PRISONERS_STATUS: ${e.response?.statusCode}');
+      print('PRISONERS_RESPONSE: ${e.response?.data}');
+      String errorMessage = 'تعذر تحميل البيانات';
+      if (e.response?.statusCode == 401 || e.response?.statusCode == 403) {
+        errorMessage = 'الجلسة غير صالحة أو لا توجد صلاحية';
+      }
+      setState(() => _error = errorMessage);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorMessage)));
+      }
+    } catch (e) {
       print('Error fetching prisoners: $e');
+      setState(() => _error = 'تعذر تحميل البيانات');
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -42,10 +72,21 @@ class _PrisonersListScreenState extends State<PrisonersListScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _prisoners.isEmpty
-              ? const Center(child: Text('لا يوجد سجناء'))
-              : ListView.builder(
+          ? const Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text('جاري تحميل البيانات'),
+                ],
+              ),
+            )
+          : _error != null
+              ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 16)))
+              : _prisoners.isEmpty
+                  ? const Center(child: Text('لا توجد بيانات'))
+                  : ListView.builder(
                   padding: const EdgeInsets.all(16),
                   itemCount: _prisoners.length,
                   itemBuilder: (context, index) {

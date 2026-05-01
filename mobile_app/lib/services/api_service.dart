@@ -11,6 +11,7 @@ class ApiService {
   late Dio _dio;
   late CookieJar _cookieJar;
   bool _initialized = false;
+  Map<String, dynamic>? currentUser;
 
   final String baseUrl = 'https://humanity-system.vercel.app/api';
 
@@ -77,6 +78,9 @@ class ApiService {
       if (response.statusCode != 200) {
         throw 'فشل تسجيل الدخول: ${response.data['error'] ?? 'خطأ غير معروف'}';
       }
+      
+      // Fetch user data after login
+      await checkAuth();
     } on DioException catch (e) {
       print('DIO_ERROR_TYPE: ${e.type}');
       print('DIO_ERROR_MESSAGE: ${e.message}');
@@ -104,7 +108,11 @@ class ApiService {
   Future<bool> checkAuth() async {
     try {
       final response = await _dio.get('/me');
-      return response.statusCode == 200;
+      if (response.statusCode == 200 && response.data != null) {
+        currentUser = response.data;
+        return true;
+      }
+      return false;
     } catch (e) {
       return false;
     }
@@ -116,6 +124,7 @@ class ApiService {
     } catch (e) {
       print('Logout error: $e');
     } finally {
+      currentUser = null;
       await _cookieJar.deleteAll();
     }
   }
