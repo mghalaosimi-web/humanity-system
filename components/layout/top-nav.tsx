@@ -130,12 +130,19 @@ export default function TopNav({ placement, visible, positionClass }: TopNavProp
                           آخر التنبيهات والعمليات المهمة داخل النظام.
                         </p>
                       </div>
-                      <Link
-                        href="/activity"
-                        className="rounded-xl border border-[var(--border-color)] px-3 py-2 text-xs font-bold text-[var(--text-muted)] transition hover:border-[var(--accent)]/40 hover:text-[var(--accent)]"
-                      >
-                        سجل النشاط
-                      </Link>
+                        <Link
+                          href="/notifications"
+                          className="rounded-xl border border-[var(--border-color)] px-3 py-2 text-xs font-bold text-[var(--text-muted)] transition hover:border-[var(--accent)]/40 hover:text-[var(--accent)]"
+                        >
+                          سجل الإشعارات
+                        </Link>
+                        <Link
+                          href="/activity"
+                          className="rounded-xl border border-[var(--border-color)] px-3 py-2 text-xs font-bold text-[var(--text-muted)] transition hover:border-[var(--accent)]/40 hover:text-[var(--accent)]"
+                        >
+                          سجل النشاط
+                        </Link>
+                      </div>
                     </div>
 
                     <div className="max-h-[28rem] space-y-3 overflow-y-auto pr-1">

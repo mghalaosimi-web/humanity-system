@@ -242,7 +242,7 @@ export default function PatientDetailsPage({ params }: { params: Promise<{ id: s
                     {/* Services */}
                     {c.services && c.services.length > 0 && (
                       <div className="mb-6">
-                        <h4 className="text-sm font-bold text-slate-200 mb-2 border-b border-white/10 pb-1">الخدمات المقدمة والأدوية</h4>
+                        <h4 className="text-sm font-bold text-slate-200 mb-2 border-b border-white/10 pb-1">الخدمات السريرية</h4>
                         <div className="space-y-2">
                           {c.services.map((s: any) => (
                             <div key={s.id} className="flex justify-between text-sm bg-slate-900/50 p-2 rounded-lg">
@@ -251,6 +251,33 @@ export default function PatientDetailsPage({ params }: { params: Promise<{ id: s
                                 <span className="text-xs text-slate-500 mr-2 border border-slate-700 px-1 rounded">{s.source}</span>
                               </span>
                               <span className="text-emerald-400 font-semibold">{s.total} ريال</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Prescriptions */}
+                    {c.prescriptions && c.prescriptions.length > 0 && (
+                      <div className="mb-6">
+                        <h4 className="text-sm font-bold text-sky-400 mb-2 border-b border-white/10 pb-1">الوصفات والعلاجات المصروفة</h4>
+                        <div className="space-y-3">
+                          {c.prescriptions.map((p: any) => (
+                            <div key={p.id} className="bg-slate-900/50 p-3 rounded-lg border-l-2 border-sky-500">
+                              <div className="flex justify-between text-sm mb-2">
+                                <span className="font-bold text-sky-300">وصفة طبية رقم {p.id} {p.doctorName ? `- ${p.doctorName}` : ''}</span>
+                                <span className="text-slate-500 text-xs">الصيدلي: {p.createdBy?.name || '-'} | {new Date(p.createdAt).toLocaleDateString("ar-YE")}</span>
+                              </div>
+                              <div className="space-y-1">
+                                {p.items?.map((item: any) => (
+                                  <div key={item.id} className="flex justify-between text-sm pl-4 border-r border-sky-500/20 mr-2 pr-2">
+                                    <span className="text-slate-300">
+                                      {item.medicineName} <span className="text-xs text-slate-500">({item.quantity} {item.dosage ? ` - الجرعة: ${item.dosage}` : ''})</span>
+                                    </span>
+                                    <span className="text-sky-400 font-semibold">{item.total} ريال</span>
+                                  </div>
+                                ))}
+                              </div>
                             </div>
                           ))}
                         </div>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiAccess } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
+import { createRoleNotification } from "@/lib/services/notifications";
 
 export const runtime = "nodejs";
 
@@ -59,6 +60,18 @@ export async function POST(request: NextRequest) {
     });
 
     // Create an audit log if necessary, or let the client handle it
+
+    await createRoleNotification("admin", {
+      title: "تسجيل مريض جديد",
+      message: `تم تسجيل المريض ${patient.fullName} بنجاح.`,
+      type: "patient",
+      module: "patients",
+      priority: "normal",
+      relatedType: "patient",
+      relatedId: patient.id.toString(),
+      actionUrl: `/patients/${patient.id}`,
+      createdById: actor.id
+    });
 
     return NextResponse.json({ data: patient, message: "تم إضافة المريض بنجاح" }, { status: 201 });
   } catch (error: any) {

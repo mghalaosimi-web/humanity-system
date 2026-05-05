@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiAccess, requireManagerAccess } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
+import { createRoleNotification } from "@/lib/services/notifications";
+import { getSetting } from "@/lib/settings";
 
 export const runtime = "nodejs";
 
@@ -45,10 +47,12 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    if (needsManagerOverride) {
+    const allowNegative = await getSetting("allow_negative_stock", false);
+
+    if (needsManagerOverride && !allowNegative) {
       const isManager = await requireManagerAccess(request).catch(() => null);
       if (isManager instanceof NextResponse) {
-         return NextResponse.json({ error: "كمية الدواء المطلوبة أكبر من المتوفر في المخزون. يتطلب صلاحية مدير." }, { status: 403 });
+         return NextResponse.json({ error: "كمية الدواء المطلوبة أكبر من المتوفر في المخزون. يتطلب صلاحية مدير أو تفعيل السحب بالسالب من الإعدادات." }, { status: 403 });
       }
     }
 
@@ -84,10 +88,24 @@ export async function POST(request: NextRequest) {
 
       // 1. Deduct Stock if internal medicine
       if (item.medicineId) {
-        await prisma.medicine.update({
+        const med = await prisma.medicine.update({
           where: { id: item.medicineId },
           data: { stockQuantity: { decrement: item.quantity } }
         });
+
+        if (med.stockQuantity <= med.minStockAlert) {
+          await createRoleNotification("pharmacist", {
+            title: "تنبيه نقص مخزون",
+            message: `الدواء ${med.name} قارب على النفاد (المتبقي: ${med.stockQuantity}).`,
+            type: "danger",
+            module: "stock",
+            priority: "high",
+            relatedType: "medicine",
+            relatedId: med.id.toString(),
+            actionUrl: "/patients/pharmacy",
+            createdById: actor.id
+          });
+        }
 
         await prisma.pharmacyStockMovement.create({
           data: {
@@ -135,17 +153,41 @@ export async function POST(request: NextRequest) {
     });
 
     // 5. Audit Log
-    await prisma.auditLog.create({
-      data: {
-        action: "صرف علاج",
-        module: "الصيدلية",
-        entityId: prescription.id.toString(),
-        entityName: `وصفة للمريض رقم ${patientId}`,
-        actorId: actor.id,
-        actorName: actor.name,
-        details: `صرف وصفة علاجية بقيمة ${totalPrescriptionCost} للحالة ${caseId}`
-      }
     });
+
+    // Check Case Balance Threshold (Customizable via settings)
+    const updatedCase = await prisma.patientCase.findUnique({ where: { id: caseId } });
+    if (updatedCase && updatedCase.approvedAmount > 0) {
+      const usageRatio = updatedCase.spentAmount / updatedCase.approvedAmount;
+      const warningPercent = await getSetting("warning_percentage", 80);
+      const threshold = warningPercent / 100;
+
+      if (usageRatio >= threshold && usageRatio < 1.0) {
+        await createRoleNotification("manager", {
+          title: "حالة قاربت على انتهاء الاعتماد",
+          message: `الحالة رقم ${caseId} استنفدت ${Math.round(usageRatio * 100)}% من اعتمادها المالي.`,
+          type: "warning",
+          module: "finance",
+          priority: "high",
+          relatedType: "case",
+          relatedId: caseId.toString(),
+          actionUrl: `/patients/${updatedCase.patientId}`,
+          createdById: actor.id
+        });
+      } else if (usageRatio >= 1.0) {
+        await createRoleNotification("manager", {
+          title: "اعتماد مالي منتهٍ",
+          message: `الحالة رقم ${caseId} تجاوزت السقف المالي المعتمد.`,
+          type: "danger",
+          module: "finance",
+          priority: "urgent",
+          relatedType: "case",
+          relatedId: caseId.toString(),
+          actionUrl: `/patients/${updatedCase.patientId}`,
+          createdById: actor.id
+        });
+      }
+    }
 
     return NextResponse.json({ data: prescription, message: "تم صرف الوصفة العلاجية بنجاح" }, { status: 201 });
   } catch (error: any) {

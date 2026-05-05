@@ -48,6 +48,10 @@ type DbAuditLog = {
   actorName: string;
   actorRole: string | null;
   details: string;
+  oldValues: string | null;
+  newValues: string | null;
+  ipAddress: string | null;
+  userAgent: string | null;
   isEmergency: boolean;
   createdAt: Date;
 };
@@ -153,7 +157,18 @@ type DbAttachment = {
   fileKind: string;
   sizeBytes: number;
   content: string;
+  originalName: string | null;
+  fileUrl: string | null;
+  fileType: string | null;
+  module: string | null;
+  entityName: string | null;
+  category: string | null;
+  notes: string | null;
+  isPrimary: boolean;
+  isDeleted: boolean;
+  uploadedById: number | null;
   createdAt: Date;
+  uploadedBy?: { name: string } | null;
 };
 
 type DbCaseApproval = {
@@ -533,6 +548,17 @@ export function mapDbAttachment(attachment: DbAttachment) {
     fileKind: attachment.fileKind,
     sizeBytes: attachment.sizeBytes,
     contentUrl: attachment.content,
+    originalName: attachment.originalName,
+    fileUrl: attachment.fileUrl,
+    fileType: attachment.fileType,
+    module: attachment.module,
+    entityName: attachment.entityName,
+    category: attachment.category,
+    notes: attachment.notes,
+    isPrimary: attachment.isPrimary,
+    isDeleted: attachment.isDeleted,
+    uploadedById: attachment.uploadedById,
+    uploadedByName: attachment.uploadedBy?.name ?? null,
     createdAt: attachment.createdAt.toISOString(),
   };
 }
@@ -547,6 +573,15 @@ export function mapAttachmentPayload(body: Record<string, unknown>) {
     fileKind: String(body.fileKind ?? "other"),
     sizeBytes: Number(body.sizeBytes ?? 0),
     content: String(body.contentUrl ?? body.content ?? ""),
+    originalName: String(body.originalName ?? "").trim() || null,
+    fileUrl: String(body.fileUrl ?? "").trim() || null,
+    fileType: String(body.fileType ?? "").trim() || null,
+    module: String(body.module ?? "cases").trim(),
+    entityName: String(body.entityName ?? "").trim() || null,
+    category: String(body.category ?? "other").trim(),
+    notes: String(body.notes ?? "").trim() || null,
+    isPrimary: Boolean(body.isPrimary),
+    uploadedById: body.uploadedById ? Number(body.uploadedById) : null,
   };
 }
 
@@ -942,6 +977,10 @@ export function mapDbAuditLog(record: DbAuditLog) {
     actorName: record.actorName,
     actorRole: record.actorRole ?? undefined,
     details: record.details,
+    oldValues: record.oldValues,
+    newValues: record.newValues,
+    ipAddress: record.ipAddress,
+    userAgent: record.userAgent,
     isEmergency: record.isEmergency,
     createdAt: record.createdAt.toISOString(),
   };
@@ -961,6 +1000,10 @@ export function mapAuditLogPayload(body: Record<string, unknown>) {
     actorName: String(body.actorName ?? "مستخدم غير معروف").trim(),
     actorRole: String(body.actorRole ?? "").trim() || null,
     details: String(body.details ?? "").trim(),
+    oldValues: body.oldValues ? String(body.oldValues) : null,
+    newValues: body.newValues ? String(body.newValues) : null,
+    ipAddress: body.ipAddress ? String(body.ipAddress) : null,
+    userAgent: body.userAgent ? String(body.userAgent) : null,
     isEmergency: Boolean(body.isEmergency),
   };
 }
@@ -1037,4 +1080,44 @@ function safeParseJson<T>(value: string, fallback: T): T {
   } catch {
     return fallback;
   }
+}
+
+export type DbWorkflowEvent = {
+  id: number;
+  type: string;
+  action: string;
+  status: string;
+  entityId: string | null;
+  entityType: string | null;
+  triggeredById: number | null;
+  escalatedTo: string | null;
+  reason: string;
+  payload: string | null;
+  createdAt: Date;
+  resolvedAt: Date | null;
+  resolvedById: number | null;
+  resolutionNote: string | null;
+  triggeredBy?: { name: string } | null;
+  resolvedBy?: { name: string } | null;
+};
+
+export function mapDbWorkflowEvent(record: DbWorkflowEvent) {
+  return {
+    id: record.id,
+    type: record.type,
+    action: record.action,
+    status: record.status,
+    entityId: record.entityId,
+    entityType: record.entityType,
+    triggeredById: record.triggeredById,
+    triggeredByName: record.triggeredBy?.name ?? null,
+    escalatedTo: record.escalatedTo,
+    reason: record.reason,
+    payload: safeParseJson<any>(record.payload ?? "{}", {}),
+    createdAt: record.createdAt.toISOString(),
+    resolvedAt: record.resolvedAt?.toISOString() ?? null,
+    resolvedById: record.resolvedById,
+    resolvedByName: record.resolvedBy?.name ?? null,
+    resolutionNote: record.resolutionNote,
+  };
 }

@@ -1,329 +1,235 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import LoadingBlock from "@/components/feedback/loading-block";
-import { useToast } from "@/components/feedback/toast-provider";
+import { useState, useEffect } from "react";
+import Link from "next/link";
 import ProtectedPage from "@/components/layout/protected-page";
-import ExportActions from "@/components/shared/export-actions";
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import {
-  useCasesData,
-  useEmployeeAllowancesData,
-  useFoodBasketDistributionsData,
-  useHospitalServicesData,
-  usePharmacyData,
-  usePrisonersData,
-  useSuppliesData,
-  useUsersData,
-} from "@/hooks/use-system-data";
-import { formatCurrency } from "@/lib/cases";
-import { downloadExcelWorkbook, openPdfReport } from "@/lib/export";
 
 export default function ReportsPage() {
-  const toast = useToast();
-  const { records: cases, isReady: casesReady } = useCasesData();
-  const { records: prisoners, isReady: prisonersReady } = usePrisonersData();
-  const { records: pharmacy, isReady: pharmacyReady } = usePharmacyData();
-  const { records: supplies, isReady: suppliesReady } = useSuppliesData();
-  const { records: allowances, isReady: allowancesReady } = useEmployeeAllowancesData();
-  const { records: foodDistributions, isReady: foodReady } = useFoodBasketDistributionsData();
-  const { records: services, isReady: servicesReady } = useHospitalServicesData();
-  const { records: users, isReady: usersReady } = useUsersData();
-  const [search, setSearch] = useState("");
-  const debouncedSearch = useDebouncedValue(search);
+  const [activeTab, setActiveTab] = useState("overview");
+  const [dateRange, setDateRange] = useState({ start: "", end: "" });
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<any[]>([]);
 
-  const isReady =
-    casesReady &&
-    prisonersReady &&
-    pharmacyReady &&
-    suppliesReady &&
-    allowancesReady &&
-    foodReady &&
-    servicesReady &&
-    usersReady;
-
-  const summary = useMemo(() => {
-    const caseApprovals = cases.reduce(
-      (sum, item) => sum + (item.approvals ?? []).reduce((itemSum, approval) => itemSum + (approval.amount ?? 0), 0),
-      0,
-    );
-    const caseExpenses = cases.reduce(
-      (sum, item) => sum + (item.expenses ?? []).reduce((itemSum, expense) => itemSum + expense.amount, 0),
-      0,
-    );
-    const deathExpenses = cases.reduce(
-      (sum, item) => sum + (item.deathExpenses ?? []).reduce((itemSum, expense) => itemSum + expense.amount, 0),
-      0,
-    );
-    const prisonerApproved = prisoners.reduce((sum, item) => sum + item.approvedAmount, 0);
-    const prisonerUsed = prisoners.reduce((sum, item) => sum + item.usedAmount, 0);
-    const pharmacyTotal = pharmacy.reduce((sum, item) => sum + item.price, 0);
-    const suppliesTotal = supplies.reduce((sum, item) => sum + item.price, 0);
-    const allowancesTotal = allowances.reduce((sum, item) => sum + item.amount, 0);
-    const foodTotal = foodDistributions.reduce((sum, item) => sum + item.totalCost, 0);
-    const activeUsers = users.filter((item) => item.accountStatus === "نشط").length;
-    const pendingUsers = users.filter((item) => item.accountStatus === "بانتظار موافقة مدير النظام").length;
-    const deceasedCases = cases.filter((item) => item.beneficiaryStatus === "متوفى").length;
-    const dailyReportsCount = cases.reduce((sum, item) => sum + (item.dailyReports ?? []).length, 0);
-    
-
-    return {
-      totalCases: cases.length,
-      totalPrisoners: prisoners.length,
-      activeUsers,
-      pendingUsers,
-      deceasedCases,
-      totalApproved: caseApprovals + prisonerApproved,
-      totalUsed:
-        caseExpenses +
-        deathExpenses +
-        prisonerUsed +
-        pharmacyTotal +
-        suppliesTotal +
-        allowancesTotal +
-        foodTotal,
-      deathExpenses,
-      pharmacyTotal,
-      suppliesTotal,
-      allowancesTotal,
-      foodTotal,
-      dailyReportsCount,
-      activeHospitalServices: services.filter((item) => item.isActive).length,
-    };
-  }, [allowances, cases, foodDistributions, pharmacy, prisoners, services, supplies, users]);
-
-  const smartHighlights = useMemo(
-    () => [
-      `عدد الحالات المتوفاة المسجلة: ${summary.deceasedCases}`,
-      `إجمالي مصروفات الوفاة: ${formatCurrency(summary.deathExpenses)}`,
-      `عدد الحسابات المعلقة بانتظار الموافقة: ${summary.pendingUsers}`,
-      `إجمالي اعتمادات الموظفين: ${formatCurrency(summary.allowancesTotal)}`,
-      `إجمالي السلات الغذائية الموزعة: ${formatCurrency(summary.foodTotal)}`,
-      `عدد التقارير اليومية للحالات: ${summary.dailyReportsCount}`,
-    ],
-    [summary],
-  );
-
-  const topCostCases = [...cases]
-    .sort(
-      (a, b) =>
-        (b.expenses ?? []).reduce((sum, item) => sum + item.amount, 0) -
-        (a.expenses ?? []).reduce((sum, item) => sum + item.amount, 0),
-    )
-    .slice(0, 6);
-
-  const topFoodAreas = Object.entries(
-    foodDistributions.reduce<Record<string, number>>((acc, item) => {
-      const key = item.beneficiaryName || "غير محدد";
-      acc[key] = (acc[key] ?? 0) + item.totalCost;
-      return acc;
-    }, {}),
-  )
-    .map(([name, total]) => ({ name, total }))
-    .sort((a, b) => b.total - a.total)
-    .slice(0, 6);
-
-  const exportRows = [
-    {
-      label: "إجمالي الحالات",
-      value: summary.totalCases.toString(),
-    },
-    {
-      label: "إجمالي السجناء",
-      value: summary.totalPrisoners.toString(),
-    },
-    {
-      label: "إجمالي الاعتمادات",
-      value: formatCurrency(summary.totalApproved),
-    },
-    {
-      label: "إجمالي المصروف",
-      value: formatCurrency(summary.totalUsed),
-    },
-    {
-      label: "مصروفات الوفاة",
-      value: formatCurrency(summary.deathExpenses),
-    },
-    {
-      label: "الصيدلية",
-      value: formatCurrency(summary.pharmacyTotal),
-    },
-    {
-      label: "المستلزمات",
-      value: formatCurrency(summary.suppliesTotal),
-    },
-    {
-      label: "اعتمادات الموظفين",
-      value: formatCurrency(summary.allowancesTotal),
-    },
-    {
-      label: "السلات الغذائية",
-      value: formatCurrency(summary.foodTotal),
-    },
-  ];
-
-  const handleExportExcel = async () => {
-    await downloadExcelWorkbook("reports-export.xlsx", [
-      {
-        name: "الملخص",
-        rows: exportRows.map((item) => ({
-          البيان: item.label,
-          القيمة: item.value,
-        })),
-      },
-      {
-        name: "الملخص الذكي",
-        rows: smartHighlights.map((item) => ({ الملاحظة: item })),
-      },
-    ]);
-    toast.success("تم تصدير التقارير", "تم إنشاء ملف Excel لملخص التقارير والتحليلات.");
+  const fetchData = async (tab: string) => {
+    setLoading(true);
+    try {
+      const qs = new URLSearchParams();
+      if (dateRange.start) qs.append("startDate", dateRange.start);
+      if (dateRange.end) qs.append("endDate", dateRange.end);
+      
+      const res = await fetch(`/api/reports/${tab === 'overview' ? 'overview' : tab}?${qs.toString()}`);
+      if (res.ok) {
+        const json = await res.json();
+        setData(json.data);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleExportPdf = () => {
-    openPdfReport({
-      title: "التقرير التحليلي الشامل",
-      fileName: "reports-export",
-      filtersLabel: search ? `بحث: ${search}` : "عرض عام شامل",
-      stats: [
-        { label: "إجمالي الحالات", value: summary.totalCases.toString() },
-        { label: "إجمالي السجناء", value: summary.totalPrisoners.toString() },
-        { label: "إجمالي الاعتمادات", value: formatCurrency(summary.totalApproved) },
-        { label: "إجمالي المصروف", value: formatCurrency(summary.totalUsed) },
-        { label: "مصروفات الوفاة", value: formatCurrency(summary.deathExpenses) },
-        { label: "اعتمادات الموظفين", value: formatCurrency(summary.allowancesTotal) },
-      ],
-      columns: [
-        { key: "label", label: "البيان" },
-        { key: "value", label: "القيمة" },
-      ],
-      rows: exportRows,
-      note: "يشمل هذا التقرير الحالات والسجناء والخدمات الداخلية والصيدلية والمستلزمات واعتمادات الموظفين والسلات الغذائية.",
-    });
-    toast.success("تم تجهيز PDF", "تم فتح التقرير التحليلي الجاهز للطباعة.");
+  const handleSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!searchQuery) return;
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/reports/search?q=${searchQuery}`);
+      if (res.ok) {
+        const data = await res.json();
+        setSearchResults(data.data);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab !== "search") fetchData(activeTab);
+  }, [activeTab, dateRange]);
+
+  const handlePrint = () => {
+    window.print();
   };
 
   return (
     <ProtectedPage section="reports">
-      <div className="page-shell space-y-8">
-        <section className="hero-panel p-6 lg:p-8">
-          <p className="text-sm font-bold text-[var(--accent-strong)]">التقارير والتحليلات</p>
-          <h1 className="mt-3 text-3xl font-black md:text-5xl">قراءة تشغيلية ومالية شاملة لكل وحدات النظام</h1>
-          <p className="mt-4 max-w-4xl leading-8 text-[var(--muted)]">
-            تعرض هذه الصفحة مؤشرات الحالات والسجناء والوفاة والخدمات والصيدلية والمستلزمات واعتمادات الموظفين والسلات الغذائية في لوحة تنفيذية موحدة.
-          </p>
-        </section>
-
-        {!isReady ? <LoadingBlock label="جارٍ تحميل التقارير..." /> : null}
-
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-          <MetricCard title="إجمالي الحالات" value={summary.totalCases.toString()} />
-          <MetricCard title="إجمالي السجناء" value={summary.totalPrisoners.toString()} />
-          <MetricCard title="الحالات المتوفاة" value={summary.deceasedCases.toString()} />
-          <MetricCard title="الحسابات النشطة" value={summary.activeUsers.toString()} />
-          <MetricCard title="الخدمات الداخلية النشطة" value={summary.activeHospitalServices.toString()} />
+      <div className="mx-auto max-w-7xl py-8 print:p-0">
+        <div className="flex items-center justify-between mb-8 print:hidden">
+          <div>
+            <h1 className="text-3xl font-black text-white">نظام التقارير المؤسسي</h1>
+            <p className="mt-2 text-slate-400">تحليلات متقدمة، تقارير مالية وطبية، ومحرك بحث ذكي.</p>
+          </div>
+          <div className="flex gap-3">
+            <button onClick={handlePrint} className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm text-white hover:bg-white/10">
+              🖨️ طباعة التقرير
+            </button>
+            <input 
+              type="date" 
+              value={dateRange.start} 
+              onChange={e => setDateRange(prev => ({ ...prev, start: e.target.value }))}
+              className="rounded-xl border border-white/10 bg-slate-900 px-4 py-2 text-white outline-none focus:border-sky-500 text-sm"
+            />
+            <span className="text-slate-500 self-center">إلى</span>
+            <input 
+              type="date" 
+              value={dateRange.end} 
+              onChange={e => setDateRange(prev => ({ ...prev, end: e.target.value }))}
+              className="rounded-xl border border-white/10 bg-slate-900 px-4 py-2 text-white outline-none focus:border-sky-500 text-sm"
+            />
+          </div>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-          <MetricCard title="إجمالي الاعتمادات" value={formatCurrency(summary.totalApproved)} />
-          <MetricCard title="إجمالي المصروف" value={formatCurrency(summary.totalUsed)} />
-          <MetricCard title="الصيدلية" value={formatCurrency(summary.pharmacyTotal)} />
-          <MetricCard title="المستلزمات" value={formatCurrency(summary.suppliesTotal)} />
-          <MetricCard title="السلات الغذائية" value={formatCurrency(summary.foodTotal)} />
+        {/* Tabs */}
+        <div className="flex gap-2 overflow-x-auto pb-4 mb-6 scrollbar-hide print:hidden">
+          {[
+            { id: "overview", label: "نظرة عامة" },
+            { id: "search", label: "محرك البحث" },
+            { id: "finance", label: "التقارير المالية" },
+            { id: "pharmacy", label: "التقارير الصيدلانية" },
+            { id: "services", label: "تحليل الخدمات" },
+            { id: "cases", label: "إحصائيات الحالات" },
+            { id: "transfers", label: "تقارير التحويل" },
+          ].map(tab => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`shrink-0 rounded-2xl px-6 py-3 text-sm font-bold transition-all ${
+                activeTab === tab.id 
+                  ? "bg-sky-500 text-white shadow-lg shadow-sky-500/20" 
+                  : "bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
-        <section className="glass-panel p-6">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <h2 className="text-2xl font-black">ملخص ذكي</h2>
-              <p className="mt-2 text-sm text-[var(--muted)]">
-                استنتاجات تشغيلية سريعة تساعد الإدارة على اتخاذ القرار.
-              </p>
+        {loading && <div className="py-10 text-center text-sky-400">جارٍ جلب البيانات...</div>}
+
+        {!loading && activeTab === "overview" && data && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+              <StatCard label="إجمالي المرضى" value={data.totalPatients} />
+              <StatCard label="إجمالي الحالات" value={data.totalCases} />
+              <StatCard label="الاعتمادات" value={data.totalApproved} isCurrency />
+              <StatCard label="المصروفات" value={data.totalSpent} isCurrency color="rose" />
+              <StatCard label="المتبقي" value={data.totalRemaining} isCurrency color="emerald" />
             </div>
-            <div className="flex w-full flex-col gap-3 lg:max-w-4xl lg:flex-row lg:items-end lg:justify-end">
-              <ExportActions onExportPdf={handleExportPdf} onExportExcel={handleExportExcel} />
+            <div className="grid md:grid-cols-2 gap-6 mt-8">
+               <div className="rounded-3xl border border-white/10 bg-slate-900/50 p-8 min-h-[300px] flex items-center justify-center">
+                 <p className="text-slate-500">رسم بياني لتوزيع المصروفات سيظهر هنا</p>
+               </div>
+               <div className="rounded-3xl border border-white/10 bg-slate-900/50 p-8 min-h-[300px] flex items-center justify-center">
+                 <p className="text-slate-500">رسم بياني لحركة الحالات سيظهر هنا</p>
+               </div>
+            </div>
+          </div>
+        )}
+
+        {!loading && activeTab === "finance" && data && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <StatCard label="متوسط تكلفة الحالة" value={data.averageCostPerCase} isCurrency />
+              <StatCard label="إجمالي الاعتماد" value={data.totalApproved} isCurrency />
+              <StatCard label="إجمالي المنفق" value={data.totalSpent} isCurrency color="rose" />
+              <StatCard label="الفائض" value={data.surplus} isCurrency color="emerald" />
+            </div>
+            <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
+              <h3 className="text-xl font-bold text-white mb-4">أعلى الحالات تكلفة</h3>
+              <div className="space-y-3">
+                {data.topCases.map((c: any) => (
+                  <div key={c.id} className="flex justify-between items-center p-3 rounded-xl bg-slate-800/50 border border-white/5">
+                    <div>
+                      <p className="font-bold text-white">{c.patient.fullName}</p>
+                      <p className="text-xs text-slate-400">{c.hospital} - {c.caseType}</p>
+                    </div>
+                    <p className="font-black text-rose-500">{c.spentAmount.toLocaleString()} ريال</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {!loading && activeTab === "pharmacy" && data && (
+          <div className="space-y-6">
+             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <StatCard label="عدد الوصفات" value={data.totalPrescriptions} />
+                <StatCard label="صرف مباشر" value={data.totalExternalDispenses} />
+                <StatCard label="تكلفة الصرف المباشر" value={data.totalExternalCost} isCurrency />
+                <StatCard label="تكلفة صرف الحالات" value={data.totalInternalCost} isCurrency color="rose" />
+             </div>
+             <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
+               <h3 className="text-xl font-bold text-white mb-4">أكثر الأدوية استخداماً</h3>
+               <div className="space-y-3">
+                 {data.topMedicines.map((m: any) => (
+                   <div key={m.name} className="flex justify-between items-center p-3 rounded-xl bg-slate-800/50 border border-white/5">
+                     <p className="font-bold text-white">{m.name}</p>
+                     <p className="font-black text-sky-400">{m.count} وحدة</p>
+                   </div>
+                 ))}
+               </div>
+             </div>
+          </div>
+        )}
+
+        {!loading && activeTab === "search" && (
+          <div className="space-y-6">
+            <form onSubmit={handleSearch} className="flex gap-4 print:hidden">
               <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="بحث داخل الصفحة"
-                className={`${fieldClass} lg:max-w-sm`}
+                type="text"
+                placeholder="ابحث بالاسم، رقم الهاتف، التشخيص، رقم الحالة..."
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                className="flex-1 rounded-2xl border border-white/10 bg-slate-900 px-6 py-4 text-lg text-white outline-none focus:border-sky-500"
               />
-            </div>
-          </div>
-
-          <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {smartHighlights
-              .filter((item) =>
-                debouncedSearch.trim()
-                  ? item.toLowerCase().includes(debouncedSearch.trim().toLowerCase())
-                  : true,
-              )
-              .map((item) => (
-                <div
-                  key={item}
-                  className="rounded-[1.5rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4 text-sm leading-7 text-[var(--muted)]"
-                >
-                  {item}
-                </div>
-              ))}
-          </div>
-        </section>
-
-        <div className="grid gap-6 xl:grid-cols-2">
-          <section className="glass-panel p-6">
-            <h2 className="text-2xl font-black">أعلى الحالات تكلفة</h2>
-            <div className="table-shell mt-6">
-              <table className="w-full min-w-[860px] text-right">
-                <thead>
-                  <tr>
-                    {["الحالة", "النوع", "المستشفى", "الإجمالي المصروف", "عدد التقارير اليومية"].map((head) => (
-                      <th key={head} className="border-b border-[var(--border-color)] px-4 py-4 text-sm font-bold text-[var(--muted)]">{head}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {topCostCases.map((item) => (
-                    <tr key={item.id}>
-                      <td className="border-b border-[var(--border-color)] px-4 py-4 font-bold">{item.name}</td>
-                      <td className="border-b border-[var(--border-color)] px-4 py-4">{item.caseType}</td>
-                      <td className="border-b border-[var(--border-color)] px-4 py-4">{item.hospital}</td>
-                      <td className="border-b border-[var(--border-color)] px-4 py-4">
-                        {formatCurrency((item.expenses ?? []).reduce((sum, expense) => sum + expense.amount, 0))}
-                      </td>
-                      <td className="border-b border-[var(--border-color)] px-4 py-4">{(item.dailyReports ?? []).length}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          <section className="glass-panel p-6">
-            <h2 className="text-2xl font-black">أهم المستفيدين في السلات الغذائية</h2>
-            <div className="space-y-4 mt-6">
-              {topFoodAreas.map((item) => (
-                <div key={item.name} className="rounded-[1.5rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="font-bold">{item.name}</span>
-                    <span className="text-sm text-[var(--muted)]">{formatCurrency(item.total)}</span>
+              <button type="submit" className="rounded-2xl bg-sky-500 px-8 py-4 font-bold text-white hover:bg-sky-600 transition">
+                بحث
+              </button>
+            </form>
+            <div className="grid gap-4 mt-8">
+              {searchResults.map(result => (
+                <div key={result.id} className="rounded-3xl border border-white/10 bg-white/5 p-6 hover:border-sky-500/50 transition">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <h3 className="text-xl font-bold text-white">{result.patient.fullName}</h3>
+                      <p className="text-slate-400 mt-1">حالة #{result.id} | {result.hospital} | {result.diagnosis}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm text-slate-400">إجمالي الصرف</p>
+                      <p className="text-xl font-black text-rose-500">{result.spentAmount.toLocaleString()} ريال</p>
+                    </div>
+                  </div>
+                  <div className="mt-4 flex gap-2 print:hidden">
+                     <Link href={`/reports/case/${result.id}`} className="rounded-xl border border-sky-500/30 px-4 py-2 text-xs font-bold text-sky-400 hover:bg-sky-500/10">
+                       عرض التقرير التفصيلي
+                     </Link>
                   </div>
                 </div>
               ))}
             </div>
-          </section>
-        </div>
+          </div>
+        )}
       </div>
     </ProtectedPage>
   );
 }
 
-function MetricCard({ title, value }: { title: string; value: string }) {
+function StatCard({ label, value, isCurrency, color }: { label: string; value: any; isCurrency?: boolean; color?: string }) {
+  const textColor = color === 'rose' ? 'text-rose-500' : color === 'emerald' ? 'text-emerald-500' : 'text-white';
+  const valColor = isCurrency ? (color === 'rose' ? 'text-rose-500' : color === 'emerald' ? 'text-emerald-500' : 'text-sky-500') : 'text-white';
+  
   return (
-    <div className="glass-panel p-5">
-      <p className="text-sm text-[var(--muted)]">{title}</p>
-      <h2 className="mt-3 text-3xl font-black">{value}</h2>
+    <div className="rounded-2xl border border-white/10 bg-white/5 p-6">
+      <p className="text-sm text-slate-400 mb-1">{label}</p>
+      <p className={`text-2xl font-black ${valColor}`}>
+        {isCurrency ? value?.toLocaleString() : value} {isCurrency && <span className="text-xs">ريال</span>}
+      </p>
     </div>
   );
 }
-
-const fieldClass =
-  "w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)]/60";

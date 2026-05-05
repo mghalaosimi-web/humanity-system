@@ -52,6 +52,17 @@ model User {
   patientCaseExpenses  PatientCaseExpense[]   @relation("PatientCaseExpenseSpentBy")
   prescriptions        Prescription[]         @relation("PrescriptionCreatedBy")
   stockMovements       PharmacyStockMovement[] @relation("StockMovementCreatedBy")
+  externalDispenses    ExternalTreatmentDispense[] @relation("ExternalDispenseBy")
+  treatmentApprovalsCreated TreatmentApproval[] @relation("TreatmentApprovalCreatedBy")
+  treatmentApprovalsApproved TreatmentApproval[] @relation("TreatmentApprovalApprovedBy")
+  notificationsReceived Notification[] @relation("NotificationToUser")
+  notificationsCreated Notification[] @relation("NotificationCreatedBy")
+  uploadedAttachments Attachment[] @relation("AttachmentUploadedBy")
+  workflowTriggered   WorkflowEvent[] @relation("WorkflowTriggeredBy")
+  workflowResolved    WorkflowEvent[] @relation("WorkflowResolvedBy")
+  conversationsCreated Conversation[] @relation("ConversationCreatedBy")
+  conversationParticipants ConversationParticipant[] @relation("ConversationParticipantUser")
+  messagesSent        Message[] @relation("MessageSender")
 }
 
 model Session {
@@ -142,16 +153,31 @@ model Supply {
 }
 
 model Attachment {
-  id         Int      @id @default(autoincrement())
-  entityType String
-  entityId   Int
-  title      String
-  fileName   String
-  mimeType   String
-  fileKind   String
-  sizeBytes  Int
-  content    String
-  createdAt  DateTime @default(now())
+  id           Int      @id @default(autoincrement())
+  entityType   String
+  entityId     Int
+  title        String
+  fileName     String
+  mimeType     String
+  fileKind     String
+  sizeBytes    Int
+  content      String   @db.Text
+  
+  // New fields for the Advanced Module
+  originalName String?
+  fileUrl      String?
+  fileType     String?
+  module       String?
+  entityName   String?
+  category     String?
+  notes        String?
+  isPrimary    Boolean  @default(false)
+  isDeleted    Boolean  @default(false)
+  uploadedById Int?
+
+  createdAt    DateTime @default(now())
+
+  uploadedBy   User?    @relation("AttachmentUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
 }
 
 model LoginAttempt {
@@ -369,6 +395,10 @@ model AuditLog {
   actorName  String
   actorRole  String?
   details    String
+  oldValues  String?  @db.Text
+  newValues  String?  @db.Text
+  ipAddress  String?
+  userAgent  String?
   isEmergency Boolean @default(false)
   createdAt  DateTime @default(now())
   actor      User?    @relation("AuditLogActor", fields: [actorId], references: [id], onDelete: SetNull)
@@ -466,6 +496,7 @@ model PatientCase {
   expenses        PatientCaseExpense[]
   prescriptions   Prescription[]
   stockMovements  PharmacyStockMovement[]
+  convertedExternalDispenses ExternalTreatmentDispense[]
 }
 
 model CaseService {
@@ -564,6 +595,7 @@ model Medicine {
 
   prescriptionItems PrescriptionItem[]
   stockMovements    PharmacyStockMovement[]
+  externalDispenses ExternalTreatmentDispense[]
 }
 
 model Prescription {
@@ -618,3 +650,156 @@ model PharmacyStockMovement {
   prescription          Prescription? @relation(fields: [relatedPrescriptionId], references: [id], onDelete: SetNull)
   createdBy             User?         @relation("StockMovementCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 }
+
+model TreatmentApproval {
+  id              Int      @id @default(autoincrement())
+  approvalNumber  String   @unique
+  name            String
+  type            String   @default("EXTERNAL_TREATMENT") // EXTERNAL_TREATMENT, GENERAL_SUPPORT
+  amount          Float
+  spentAmount     Float    @default(0)
+  remainingAmount Float
+  startDate       DateTime?
+  endDate         DateTime?
+  status          String   @default("ACTIVE") // ACTIVE, EXHAUSTED, EXPIRED, CANCELLED
+  createdById     Int?
+  approvedById    Int?
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  createdBy       User?    @relation("TreatmentApprovalCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  approvedBy      User?    @relation("TreatmentApprovalApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  dispenses       ExternalTreatmentDispense[]
+}
+
+model ExternalTreatmentDispense {
+  id              Int      @id @default(autoincrement())
+  patientName     String
+  patientPhone    String?
+  age             String?
+  diseaseName     String?
+  diagnosis       String?
+  medicineId      Int?
+  medicineName    String
+  quantity        Float    @default(1)
+  unitPrice       Float    @default(0)
+  total           Float    @default(0)
+  approvalId      Int?
+  dispensedById   Int?
+  dispensedAt     DateTime @default(now())
+  notes           String?
+  isConverted     Boolean  @default(false)
+  convertedCaseId Int?
+
+  medicine        Medicine? @relation(fields: [medicineId], references: [id], onDelete: SetNull)
+  approval        TreatmentApproval? @relation(fields: [approvalId], references: [id], onDelete: SetNull)
+  dispensedBy     User?     @relation("ExternalDispenseBy", fields: [dispensedById], references: [id], onDelete: SetNull)
+  convertedCase   PatientCase? @relation(fields: [convertedCaseId], references: [id], onDelete: SetNull)
+}
+
+model Notification {
+  id          Int      @id @default(autoincrement())
+  title       String
+  message     String
+  type        String   @default("info") // info, success, warning, danger, approval, finance, pharmacy, patient, system
+  module      String   @default("system") // patients, cases, finance, pharmacy, stock, approvals, system
+  priority    String   @default("normal") // low, normal, high, urgent
+  
+  userId      Int?     // If target is a specific user
+  roleTarget  String?  // If target is a role (e.g. "manager", "pharmacist", "accountant")
+
+  relatedType String?  // e.g. "patient", "case", "prescription", "expense", "approval"
+  relatedId   String?  // The ID of the related entity
+  actionUrl   String?  // Clickable URL
+
+  isRead      Boolean  @default(false)
+  readAt      DateTime?
+
+  createdById Int?
+  createdAt   DateTime @default(now())
+
+  user        User?    @relation("NotificationToUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy   User?    @relation("NotificationCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+}
+
+model SystemSetting {
+  id          Int      @id @default(autoincrement())
+  key         String   @unique
+  value       String
+  type        String   @default("string") // string, number, boolean, json
+  group       String   @default("general") // general, finance, pharmacy, system, ui
+  description String?
+  updatedById Int?
+  updatedAt   DateTime @updatedAt
+
+  updatedBy   User?    @relation("SystemSettingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+}
+
+model WorkflowEvent {
+  id            Int      @id @default(autoincrement())
+  type          String   // finance, pharmacy, patient, system
+  action        String   
+  status        String   @default("pending") // pending, escalated, approved, rejected, auto
+  entityId      String?
+  entityType    String?
+  triggeredById Int?
+  escalatedTo   String?  // e.g. "manager"
+  reason        String
+  payload       String?  @db.Text
+  createdAt     DateTime @default(now())
+  resolvedAt    DateTime?
+  resolvedById  Int?
+  resolutionNote String?
+
+  triggeredBy   User?    @relation("WorkflowTriggeredBy", fields: [triggeredById], references: [id], onDelete: SetNull)
+  resolvedBy    User?    @relation("WorkflowResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
+}
+
+model Conversation {
+  id        Int      @id @default(autoincrement())
+  type      String   // direct, group, case
+  name      String?  
+  caseId    Int?
+  createdBy Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  creator   User?    @relation("ConversationCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  case      Case?    @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  
+  participants ConversationParticipant[]
+  messages     Message[]
+}
+
+model ConversationParticipant {
+  id             Int      @id @default(autoincrement())
+  conversationId Int
+  userId         Int
+  joinedAt       DateTime @default(now())
+  lastReadAt     DateTime @default(now())
+
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User         @relation("ConversationParticipantUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+}
+
+model Message {
+  id             Int      @id @default(autoincrement())
+  conversationId Int
+  senderId       Int
+  message        String   @db.Text
+  type           String   @default("text") // text, image, file
+  attachmentId   Int?     // Link to Attachment table
+  fileUrl        String?  // Legacy or quick url
+  createdAt      DateTime @default(now())
+  isRead         Boolean  @default(false)
+
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User         @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+

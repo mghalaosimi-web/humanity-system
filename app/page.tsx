@@ -46,6 +46,9 @@ export default function Home() {
   const { records: attachments, isReady: attachmentsReady } = useAttachmentsData();
   const { entries: auditEntries } = useAuditLog();
   const { latestItems: notifications, unreadCount } = useNotifications();
+  const { records: medicines } = usePharmacyData();
+
+  const lowStockMeds = medicines.filter((m: any) => m.stockQuantity <= m.minStockAlert);
 
   const totalApproved =
     cases.reduce((sum, item) => sum + item.approvedAmount, 0) +
@@ -199,6 +202,54 @@ export default function Home() {
           !attachmentsReady ? (
             <LoadingBlock label="جارٍ تحميل لوحة التحكم الذكية..." />
           ) : null}
+
+          <section className="glass-panel rounded-[2rem] p-6 border-amber-500/30 bg-amber-500/5">
+            <div className="flex items-center gap-3 mb-6">
+              <span className="text-2xl">✨</span>
+              <div>
+                <p className="text-sm font-semibold text-amber-500">الذكاء التشغيلي</p>
+                <h2 className="text-2xl font-bold">تنبيهات تحتاج انتباه</h2>
+              </div>
+            </div>
+            
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {unreadCount > 0 && (
+                <div className="rounded-2xl border border-sky-500/30 bg-sky-500/10 p-4">
+                  <p className="text-xs font-bold text-sky-400 uppercase">إشعارات</p>
+                  <p className="mt-1 font-bold text-white">لديك {unreadCount} تنبيهات غير مقروءة</p>
+                  <Link href="/notifications" className="mt-3 inline-block text-xs font-bold text-sky-400 hover:underline">عرض المركز &rarr;</Link>
+                </div>
+              )}
+              {endingSoonCount > 0 && (
+                <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4">
+                  <p className="text-xs font-bold text-amber-400 uppercase">المالية</p>
+                  <p className="mt-1 font-bold text-white">{endingSoonCount} حالات قاربت على انتهاء الاعتماد</p>
+                  <Link href="/finance" className="mt-3 inline-block text-xs font-bold text-amber-400 hover:underline">مراجعة المالية &rarr;</Link>
+                </div>
+              )}
+              {endedCount > 0 && (
+                <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4">
+                  <p className="text-xs font-bold text-rose-400 uppercase">المالية</p>
+                  <p className="mt-1 font-bold text-white">{endedCount} حالات تجاوزت السقف المالي</p>
+                  <Link href="/finance" className="mt-3 inline-block text-xs font-bold text-rose-400 hover:underline">اتخاذ قرار &rarr;</Link>
+                </div>
+              )}
+              {lowStockMeds.length > 0 && (
+                <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4">
+                  <p className="text-xs font-bold text-rose-400 uppercase">الصيدلية</p>
+                  <p className="mt-1 font-bold text-white">{lowStockMeds.length} أدوية منخفضة المخزون</p>
+                  <Link href="/patients/pharmacy" className="mt-3 inline-block text-xs font-bold text-rose-400 hover:underline">طلب توريد &rarr;</Link>
+                </div>
+              )}
+              {cases.filter(c => !c.profileImageUrl).length > 0 && (
+                <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                  <p className="text-xs font-bold text-slate-400 uppercase">البيانات</p>
+                  <p className="mt-1 font-bold text-white">يوجد حالات بدون صور تعريفية</p>
+                  <Link href="/cases" className="mt-3 inline-block text-xs font-bold text-slate-400 hover:underline">تحديث البيانات &rarr;</Link>
+                </div>
+              )}
+            </div>
+          </section>
 
           <section className="glass-panel rounded-[2rem] p-6">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAuditLog, listAuditLogs } from "@/lib/audit-server";
 import { getAuthenticatedUser, requireApiAccess } from "@/lib/guards";
+import { getSetting } from "@/lib/settings";
 
 export const runtime = "nodejs";
 
@@ -15,6 +16,11 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const isEnabled = await getSetting("enable_audit_log", true);
+  if (!isEnabled) {
+    return NextResponse.json({ message: "Audit logging is disabled" }, { status: 200 });
+  }
+
   const actor = await getAuthenticatedUser(request, { allowPending: true });
   if (actor instanceof NextResponse) {
     return actor;
