@@ -112,11 +112,32 @@ export const navigationGroups: NavigationGroup[] = [
     title: "الخدمات العلاجية",
     items: [
       {
+        section: "cases",
+        label: "المرضى والحالات",
+        href: "/patients",
+        icon: sectionIcons.cases,
+        shortLabel: "المرضى",
+      },
+      {
         section: "hospitalServices",
-        label: "الخدمات",
-        href: SECTION_PATHS.hospitalServices,
+        label: "دليل الخدمات",
+        href: "/services",
         icon: sectionIcons.hospitalServices,
         shortLabel: "الخدمات",
+      },
+      {
+        section: "pharmacy",
+        label: "صيدلية المرضى",
+        href: "/patients/pharmacy",
+        icon: sectionIcons.pharmacy,
+        shortLabel: "الصيدلية (جديد)",
+      },
+      {
+        section: "hospitalServices",
+        label: "الخدمات الداخلية",
+        href: SECTION_PATHS.hospitalServices,
+        icon: sectionIcons.hospitalServices,
+        shortLabel: "داخلي",
       },
       {
         section: "supplies",
@@ -127,7 +148,7 @@ export const navigationGroups: NavigationGroup[] = [
       },
       {
         section: "pharmacy",
-        label: "الصيدلية",
+        label: "الصيدلية القديمة",
         href: SECTION_PATHS.pharmacy,
         icon: sectionIcons.pharmacy,
         shortLabel: "الصيدلية",
@@ -153,10 +174,17 @@ export const navigationGroups: NavigationGroup[] = [
     items: [
       {
         section: "finance",
-        label: "المصروفات",
+        label: "مالية النظام القديم",
         href: SECTION_PATHS.finance,
         icon: sectionIcons.finance,
-        shortLabel: "المالية",
+        shortLabel: "المالية القديمة",
+      },
+      {
+        section: "finance",
+        label: "مالية الحالات (جديد)",
+        href: "/patients/finance",
+        icon: sectionIcons.finance,
+        shortLabel: "مالية المرضى",
       },
       {
         section: "reports",

@@ -1,0 +1,39 @@
+import { NextRequest, NextResponse } from "next/server";
+import { requireApiAccess } from "@/lib/guards";
+import { prisma } from "@/lib/prisma";
+
+export const runtime = "nodejs";
+
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const resolvedParams = await params;
+  const actor = await requireApiAccess(request, "cases", "read");
+  if (actor instanceof NextResponse) return actor;
+
+  try {
+    const patientId = parseInt(resolvedParams.id);
+    const patient = await prisma.patient.findUnique({
+      where: { id: patientId },
+      include: {
+        cases: {
+          include: {
+            timelines: { orderBy: { createdAt: 'desc' } },
+            services: { include: { service: true }, orderBy: { date: 'desc' } },
+            approvals: { orderBy: { createdAt: 'desc' } },
+            expenses: { orderBy: { createdAt: 'desc' } },
+            prescriptions: { include: { items: true, createdBy: { select: { name: true } } }, orderBy: { createdAt: 'desc' } }
+          },
+          orderBy: { createdAt: 'desc' }
+        },
+      }
+    });
+
+    if (!patient) {
+      return NextResponse.json({ error: "Patient not found" }, { status: 404 });
+    }
+
+    return NextResponse.json({ data: patient });
+  } catch (error: any) {
+    console.error("Error fetching patient:", error);
+    return NextResponse.json({ error: error.message || "Failed to fetch patient" }, { status: 500 });
+  }
+}

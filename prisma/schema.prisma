@@ -42,6 +42,16 @@ model User {
   settlements         CaseDeathSettlement[]   @relation("DeathSettlementCreatedBy")
   auditLogs           AuditLog[]              @relation("AuditLogActor")
   emergencySettings   SystemSettings[]        @relation("SystemSettingsEmergencyActivatedBy")
+
+  // New Patient Module Relations
+  createdPatients     Patient[]               @relation("PatientCreatedBy")
+  createdPatientCases PatientCase[]           @relation("PatientCaseCreatedBy")
+  addedCaseServices   CaseService[]           @relation("CaseServiceAddedBy")
+  createdTimelines    Timeline[]              @relation("TimelineCreatedBy")
+  patientCaseApprovals PatientCaseApproval[]  @relation("PatientCaseApprovalApprovedBy")
+  patientCaseExpenses  PatientCaseExpense[]   @relation("PatientCaseExpenseSpentBy")
+  prescriptions        Prescription[]         @relation("PrescriptionCreatedBy")
+  stockMovements       PharmacyStockMovement[] @relation("StockMovementCreatedBy")
 }
 
 model Session {
@@ -384,4 +394,227 @@ model SystemSettings {
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
   emergencyActivatedBy   User?    @relation("SystemSettingsEmergencyActivatedBy", fields: [emergencyActivatedById], references: [id], onDelete: SetNull)
+}
+
+model Patient {
+  id              Int      @id @default(autoincrement())
+  fullName        String
+  phone           String?
+  age             Int?
+  gender          String?
+  city            String?
+  companionName   String?
+  companionPhone  String?
+  notes           String?
+  createdById     Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  createdBy       User?    @relation("PatientCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  cases           PatientCase[]
+  prescriptions   Prescription[]
+}
+
+model Disease {
+  id          Int      @id @default(autoincrement())
+  name        String
+  category    String?
+  defaultCost Float    @default(0)
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  cases       PatientCase[]
+}
+
+model Service {
+  id           Int      @id @default(autoincrement())
+  name         String
+  category     String
+  defaultPrice Float    @default(0)
+  providerType String
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  caseServices CaseService[]
+}
+
+model PatientCase {
+  id              Int      @id @default(autoincrement())
+  patientId       Int
+  diseaseId       Int?
+  hospital        String?
+  doctor          String?
+  caseType        String   @default("علاج")
+  status          String   @default("جديد")
+  estimatedCost   Float    @default(0)
+  approvedAmount  Float    @default(0)
+  spentAmount     Float    @default(0)
+  remainingAmount Float    @default(0)
+  sponsor         String?
+  createdById     Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  patient         Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  disease         Disease? @relation(fields: [diseaseId], references: [id], onDelete: SetNull)
+  createdBy       User?    @relation("PatientCaseCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  services        CaseService[]
+  timelines       Timeline[]
+  approvals       PatientCaseApproval[]
+  expenses        PatientCaseExpense[]
+  prescriptions   Prescription[]
+  stockMovements  PharmacyStockMovement[]
+}
+
+model CaseService {
+  id           Int      @id @default(autoincrement())
+  caseId       Int
+  serviceId    Int
+  customName   String?
+  quantity     Float    @default(1)
+  unitPrice    Float    @default(0)
+  discount     Float    @default(0)
+  total        Float    @default(0)
+  source       String   @default("internal")
+  status       String   @default("مكتمل")
+  addedById    Int?
+  date         DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  patientCase  PatientCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  service      Service     @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  addedBy      User?       @relation("CaseServiceAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+}
+
+model Timeline {
+  id           Int      @id @default(autoincrement())
+  caseId       Int
+  action       String
+  description  String?
+  createdById  Int?
+  createdAt    DateTime @default(now())
+
+  patientCase  PatientCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  createdBy    User?       @relation("TimelineCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+}
+
+model PatientCaseApproval {
+  id               Int      @id @default(autoincrement())
+  caseId           Int
+  approvalNumber   String   @unique
+  type             String   // كلي، سقف مالي، جزئي، يومي، مؤقت، مفتوح، إضافي
+  amount           Float    @default(0)
+  hasLimit         Boolean  @default(true)
+  dayLimit         Int?
+  includedServices String?
+  reason           String?
+  notes            String?
+  status           String   @default("نشط")
+  approvedById     Int?
+  approvedAt       DateTime @default(now())
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  patientCase      PatientCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  approvedBy       User?       @relation("PatientCaseApprovalApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  expenses         PatientCaseExpense[]
+}
+
+model PatientCaseExpense {
+  id           Int      @id @default(autoincrement())
+  caseId       Int
+  approvalId   Int?
+  serviceId    Int?
+  category     String   // Lab, Radiology, Medication, Surgery, Companion, Transport, etc.
+  description  String?
+  amount       Float    @default(0)
+  quantity     Float    @default(1)
+  total        Float    @default(0)
+  source       String   @default("internal")
+  paidTo       String?
+  spentById    Int?
+  spentAt      DateTime @default(now())
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  patientCase  PatientCase          @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  approval     PatientCaseApproval? @relation(fields: [approvalId], references: [id], onDelete: SetNull)
+  service      Service?             @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  spentBy      User?                @relation("PatientCaseExpenseSpentBy", fields: [spentById], references: [id], onDelete: SetNull)
+}
+
+model Medicine {
+  id              Int      @id @default(autoincrement())
+  name            String
+  category        String?
+  unit            String?
+  defaultPrice    Float    @default(0)
+  stockQuantity   Float    @default(0)
+  minStockAlert   Float    @default(10)
+  expiryDate      DateTime?
+  supplier        String?
+  notes           String?
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  prescriptionItems PrescriptionItem[]
+  stockMovements    PharmacyStockMovement[]
+}
+
+model Prescription {
+  id          Int      @id @default(autoincrement())
+  caseId      Int
+  patientId   Int
+  doctorName  String?
+  diagnosis   String?
+  notes       String?
+  createdById Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  patientCase PatientCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  patient     Patient     @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  createdBy   User?       @relation("PrescriptionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  items       PrescriptionItem[]
+  stockMovements PharmacyStockMovement[]
+}
+
+model PrescriptionItem {
+  id             Int      @id @default(autoincrement())
+  prescriptionId Int
+  medicineId     Int?
+  medicineName   String
+  quantity       Float    @default(1)
+  unitPrice      Float    @default(0)
+  total          Float    @default(0)
+  dosage         String?
+  duration       String?
+  instructions   String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  prescription   Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  medicine       Medicine?    @relation(fields: [medicineId], references: [id], onDelete: SetNull)
+}
+
+model PharmacyStockMovement {
+  id                    Int      @id @default(autoincrement())
+  medicineId            Int
+  type                  String   // IN, OUT, ADJUSTMENT
+  quantity              Float
+  reason                String?
+  relatedCaseId         Int?
+  relatedPrescriptionId Int?
+  createdById           Int?
+  createdAt             DateTime @default(now())
+
+  medicine              Medicine      @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+  patientCase           PatientCase?  @relation(fields: [relatedCaseId], references: [id], onDelete: SetNull)
+  prescription          Prescription? @relation(fields: [relatedPrescriptionId], references: [id], onDelete: SetNull)
+  createdBy             User?         @relation("StockMovementCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 }
