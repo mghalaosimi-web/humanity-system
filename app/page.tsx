@@ -490,11 +490,11 @@ export default function Home() {
   );
 }
 
-function HeroCard({ title, value }: { title: string; value: string }) {
+function HeroCard({ title, value }: { title: string; value?: string | number | null }) {
   return (
     <div className="hover-lift rounded-[1.5rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
       <p className="text-sm text-[var(--text-muted)]">{title}</p>
-      <h2 className="mt-2 text-lg font-bold">{value}</h2>
+      <h2 className="mt-2 text-lg font-bold">{String(value ?? "")}</h2>
     </div>
   );
 }

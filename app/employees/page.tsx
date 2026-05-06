@@ -66,7 +66,8 @@ export default function EmployeesPage() {
   const employeesPagination = usePagination(filteredEmployees, 10);
 
   const attachmentCounts = useMemo(() => {
-    return employeeAttachments.reduce<Record<number, number>>((accumulator, attachment) => {
+    const attachments = Array.isArray(employeeAttachments) ? employeeAttachments : [];
+    return attachments.reduce<Record<number, number>>((accumulator, attachment) => {
       accumulator[attachment.entityId] = (accumulator[attachment.entityId] ?? 0) + 1;
       return accumulator;
     }, {});

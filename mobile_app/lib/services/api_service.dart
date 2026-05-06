@@ -151,8 +151,10 @@ class ApiService {
         );
       }
       
-      // Fetch user data after login
-      await checkAuth();
+      final meOk = await checkAuth();
+      if (!meOk) {
+        throw 'تم تسجيل الدخول لكن تعذر تحميل بيانات الجلسة من /api/me';
+      }
     } on DioException catch (e) {
       print('LOGIN_ERROR_TYPE: ${e.type}');
       print('LOGIN_STATUS: ${e.response?.statusCode}');
@@ -193,7 +195,7 @@ class ApiService {
       print('ME_STATUS: ${response.statusCode}');
       print('ME_RESPONSE: ${response.data}');
       if (response.statusCode == 200 && response.data != null) {
-        currentUser = response.data;
+        currentUser = _normalizeSession(response.data);
         return true;
       }
       return false;
@@ -214,7 +216,34 @@ class ApiService {
     } finally {
       currentUser = null;
       await _cookieJar.deleteAll();
+      const storage = FlutterSecureStorage();
+      await storage.delete(key: 'auth_token');
     }
+  }
+
+  Map<String, dynamic> _normalizeSession(dynamic data) {
+    final raw = Map<String, dynamic>.from(data as Map);
+    final rawPermissions = raw['permissions'] is List ? raw['permissions'] as List : const [];
+    final permissions = rawPermissions
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList();
+    return {
+      ...raw,
+      'user': raw['user'] ?? raw,
+      'name': raw['name'] ?? raw['user']?['name'],
+      'role': raw['role'] ?? raw['user']?['role'],
+      'jobTitle': raw['jobTitle'] ?? raw['user']?['jobTitle'],
+      'permissions': permissions,
+      'allowedModules': raw['allowedModules'] is List
+          ? List<String>.from(raw['allowedModules'])
+          : permissions
+              .where((permission) => permission['canRead'] == true && permission['module'] != null)
+              .map((permission) => permission['module'].toString())
+              .toList(),
+      'mobilePermissions': raw['mobilePermissions'] is List
+          ? List<String>.from(raw['mobilePermissions'])
+          : <String>[],
+    };
   }
 
   // --- Attachments ---

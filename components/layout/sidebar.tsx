@@ -131,10 +131,11 @@ function SidebarGroup({
       <div className="mt-2 space-y-2">
         {group.items.map((item) => {
           const active = isActivePath(pathname, item.href);
+          const itemKey = `${item.section}-${item.href}`;
 
           return (
             <Link
-              key={item.section}
+              key={itemKey}
               href={item.href}
               onClick={onNavigate}
               className={`group relative flex items-center gap-[10px] overflow-visible rounded-[1.35rem] border-r-[3px] px-3 py-3 transition ${

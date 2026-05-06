@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import '../../core/auth/auth_manager.dart';
+import '../../services/api_service.dart';
 import '../../main.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -29,6 +30,7 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() => _isLoading = false);
 
       if (success && mounted) {
+        ApiService().currentUser = AuthManager.instance.currentUser;
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => const InitialRouteHandler()),

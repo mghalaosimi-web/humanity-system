@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/auth/auth_manager.dart';
 import '../services/api_service.dart';
 import 'dashboard_screen.dart';
 import '../components/premium_snackbar.dart';
@@ -36,10 +37,14 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isLoading = true);
 
     try {
-      await ApiService().login(
+      final success = await AuthManager.instance.login(
         _usernameController.text,
         _passwordController.text,
       );
+      if (!success) {
+        throw Exception('فشل تسجيل الدخول. تأكد من اسم المستخدم وكلمة المرور.');
+      }
+      ApiService().currentUser = AuthManager.instance.currentUser;
       
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
@@ -47,7 +52,11 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      PremiumSnackbar.showError(context, e.toString());
+      var message = e.toString();
+      if (message.startsWith('Exception: ')) {
+        message = message.substring(11);
+      }
+      PremiumSnackbar.showError(context, message);
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);

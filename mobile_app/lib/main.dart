@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'core/api/api_client.dart';
 import 'core/auth/auth_manager.dart';
 import 'features/auth/login_screen.dart';
 import 'features/dashboard/manager_dashboard.dart';
@@ -14,6 +15,7 @@ import 'screens/dashboard_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
+  await ApiClient.instance.init();
   // Initialize ApiService
   await ApiService().init();
   
@@ -31,6 +33,7 @@ class HumanityERPApp extends StatelessWidget {
     return MaterialApp(
       title: 'M.GH.AL ERP',
       debugShowCheckedModeBanner: false,
+      navigatorKey: ApiService.navigatorKey,
       themeMode: ThemeMode.dark, // Enforcing modern dark theme
       darkTheme: ThemeData(
         brightness: Brightness.dark,
@@ -73,23 +76,19 @@ class _InitialRouteHandlerState extends State<InitialRouteHandler> {
   }
 
   Future<void> _checkAuth() async {
-    // 1. Ensure ApiService is initialized
+    // 1. Ensure clients are initialized
+    await ApiClient.instance.init();
     await ApiService().init();
-    
-    // 2. Check auth with ApiService (reads from CookieJar)
-    final hasApiSession = await ApiService().checkAuth();
-    
-    // 3. Check auth with AuthManager (reads from secure storage)
-    final token = await AuthManager.instance.storage.read(key: 'auth_token');
-    if (token != null) {
-      await AuthManager.instance.fetchCurrentUser();
-    }
-    
-    // 4. Synchronize sessions between the two managers
-    if (hasApiSession && ApiService().currentUser != null) {
-      AuthManager.instance.currentUser = ApiService().currentUser;
-    } else if (AuthManager.instance.isLoggedIn && AuthManager.instance.currentUser != null) {
+
+    // 2. Restore session through the unified auth manager, then sync ApiService user state.
+    final restored = await AuthManager.instance.restoreSession();
+    if (restored && AuthManager.instance.currentUser != null) {
       ApiService().currentUser = AuthManager.instance.currentUser;
+    } else {
+      final hasApiSession = await ApiService().checkAuth();
+      if (hasApiSession && ApiService().currentUser != null) {
+        AuthManager.instance.currentUser = ApiService().currentUser;
+      }
     }
     
     setState(() {

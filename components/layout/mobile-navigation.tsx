@@ -31,7 +31,7 @@ export function MobileBottomNav({ user }: { user: AuthSession | null }) {
       <div className="mx-auto flex max-w-xl items-center justify-around gap-2">
         {items.map((item) => (
           <Link
-            key={item!.section}
+            key={`${item!.section}-${item!.href}`}
             href={item!.href}
             className={`flex min-w-[4.5rem] flex-col items-center gap-1 rounded-2xl px-3 py-2 text-xs font-black transition ${
               isActivePath(pathname, item!.href)

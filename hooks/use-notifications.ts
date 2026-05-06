@@ -29,13 +29,14 @@ export function useNotifications() {
     try {
       const response = await fetch("/api/notifications", { cache: "no-store" });
       if (!response.ok) {
+        setItems([]);
         return;
       }
 
       const payload = (await response.json()) as { data?: NotificationItem[] };
-      setItems(payload.data ?? []);
+      setItems(Array.isArray(payload.data) ? payload.data : []);
     } catch (error) {
-      console.error(error);
+      setItems([]);
     } finally {
       setLoading(false);
     }

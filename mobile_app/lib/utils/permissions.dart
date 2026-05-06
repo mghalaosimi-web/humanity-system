@@ -1,9 +1,9 @@
 class Permissions {
-  static const String ownerRole = "مالك النظام";
-  static const String managerRole = "مدير النظام";
+  static const String ownerRole = "ظ…ط§ظ„ظƒ ط§ظ„ظ†ط¸ط§ظ…";
+  static const String managerRole = "ظ…ط¯ظٹط± ط§ظ„ظ†ط¸ط§ظ…";
 
   static final Map<String, Map<String, bool>> rolePermissionMatrix = {
-    "مالك النظام": {
+    "ظ…ط§ظ„ظƒ ط§ظ„ظ†ط¸ط§ظ…": {
       "dashboard": true,
       "cases": true,
       "prisoners": true,
@@ -18,7 +18,7 @@ class Permissions {
       "hospitalServices": true,
       "settings": true,
     },
-    "مدير النظام": {
+    "ظ…ط¯ظٹط± ط§ظ„ظ†ط¸ط§ظ…": {
       "dashboard": true,
       "cases": true,
       "prisoners": true,
@@ -33,7 +33,7 @@ class Permissions {
       "hospitalServices": true,
       "settings": true,
     },
-    "نائب المدير": {
+    "ظ†ط§ط¦ط¨ ط§ظ„ظ…ط¯ظٹط±": {
       "dashboard": true,
       "cases": true,
       "prisoners": true,
@@ -48,7 +48,7 @@ class Permissions {
       "hospitalServices": false,
       "settings": false,
     },
-    "محاسب": {
+    "ظ…ط­ط§ط³ط¨": {
       "dashboard": true,
       "cases": false,
       "prisoners": false,
@@ -63,7 +63,7 @@ class Permissions {
       "hospitalServices": false,
       "settings": false,
     },
-    "صيدلي": {
+    "طµظٹط¯ظ„ظٹ": {
       "dashboard": true,
       "cases": true,
       "prisoners": false,
@@ -78,7 +78,7 @@ class Permissions {
       "hospitalServices": false,
       "settings": false,
     },
-    "إداري": {
+    "ط¥ط¯ط§ط±ظٹ": {
       "dashboard": true,
       "cases": true,
       "prisoners": true,
@@ -97,27 +97,27 @@ class Permissions {
 
   static bool canAccessSection(Map<String, dynamic>? user, String section) {
     if (user == null) return false;
-    if (section == 'dashboard') return true;
-    
-    final role = user['role'] as String?;
-    if (role == null) return false;
-    
-    if (role == ownerRole) return true;
+    if (section == 'dashboard' || section == 'notifications') return true;
 
-    // Default permission
-    final defaults = rolePermissionMatrix[role] ?? rolePermissionMatrix['إداري']!;
-    bool canRead = defaults[section] ?? false;
-
-    // Overrides
-    final permissions = user['permissions'] as List?;
-    if (permissions != null) {
-      for (var p in permissions) {
-        if (p is Map && p['module'] == section) {
-          canRead = p['canRead'] == true;
-        }
-      }
+    final allowedModules = user['allowedModules'] as List?;
+    if (allowedModules != null && allowedModules.isNotEmpty) {
+      return allowedModules.map((module) => module.toString()).contains(section);
     }
 
-    return canRead;
+    final permissions = user['permissions'] as List?;
+    if (permissions != null && permissions.isNotEmpty) {
+      for (final permission in permissions) {
+        if (permission is Map && permission['module'] == section) {
+          return permission['canRead'] == true;
+        }
+      }
+      return false;
+    }
+
+    final role = user['role'] as String?;
+    if (role == null) return false;
+
+    final defaults = rolePermissionMatrix[role] ?? rolePermissionMatrix['ط¥ط¯ط§ط±ظٹ']!;
+    return defaults[section] ?? false;
   }
 }

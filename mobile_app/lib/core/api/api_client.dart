@@ -1,15 +1,23 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
+import 'package:dio_cookie_manager/dio_cookie_manager.dart';
+import 'package:cookie_jar/cookie_jar.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path_provider/path_provider.dart';
 import '../storage/database_helper.dart';
 
 class ApiClient {
   static final ApiClient instance = ApiClient._init();
   late Dio _dio;
   final storage = const FlutterSecureStorage();
+  CookieJar? _cookieJar;
+  bool _initialized = false;
   
-  // Replace with your actual backend URL or use flutter run --dart-define=BASE_URL=...
-  final String baseUrl = 'https://humanity-system.vercel.app'; 
+  final String baseUrl = const String.fromEnvironment(
+    'BASE_URL',
+    defaultValue: 'https://humanity-system.vercel.app',
+  );
 
   ApiClient._init() {
     _dio = Dio(BaseOptions(
@@ -22,13 +30,21 @@ class ApiClient {
       },
     ));
 
+    if (kIsWeb) {
+      _dio.options.extra['withCredentials'] = true;
+    }
+
     _dio.interceptors.add(InterceptorsWrapper(
       onRequest: (options, handler) async {
         final token = await storage.read(key: 'auth_token');
         if (token != null) {
           options.headers['Authorization'] = 'Bearer $token';
-          // Nextjs expects cookie containing session token
-          options.headers['Cookie'] = 'humanity-system.session=$token'; 
+          final existingCookie = options.headers['Cookie']?.toString();
+          if (existingCookie == null || existingCookie.isEmpty) {
+            options.headers['Cookie'] = 'humanity-system.session=$token';
+          } else if (!existingCookie.contains('humanity-system.session=')) {
+            options.headers['Cookie'] = '$existingCookie; humanity-system.session=$token';
+          }
         }
         return handler.next(options);
       },
@@ -53,14 +69,29 @@ class ApiClient {
         return handler.next(response);
       },
       onError: (DioException e, handler) {
-        // Global error handling
         print('API Error: ${e.message}');
         return handler.next(e);
       },
     ));
   }
 
+  Future<void> init() async {
+    if (_initialized) return;
+
+    if (!kIsWeb) {
+      final dir = await getApplicationDocumentsDirectory();
+      _cookieJar = PersistCookieJar(
+        ignoreExpires: true,
+        storage: FileStorage('${dir.path}/.cookies/'),
+      );
+      _dio.interceptors.add(CookieManager(_cookieJar!));
+    }
+
+    _initialized = true;
+  }
+
   Future<dynamic> get(String path, {Map<String, dynamic>? queryParameters, bool forceRefresh = false}) async {
+    await init();
     final cacheKey = '\$path?\${jsonEncode(queryParameters)}';
 
     if (!forceRefresh) {
@@ -91,7 +122,15 @@ class ApiClient {
   }
 
   Future<dynamic> post(String path, {dynamic data}) async {
+    await init();
     final response = await _dio.post(path, data: data);
     return response.data;
+  }
+
+  Future<void> clearSession() async {
+    await storage.delete(key: 'auth_token');
+    if (_cookieJar != null) {
+      await _cookieJar!.deleteAll();
+    }
   }
 }

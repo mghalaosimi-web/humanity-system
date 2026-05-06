@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
+import '../core/auth/auth_manager.dart';
 import '../services/api_service.dart';
 import '../utils/permissions.dart';
 
@@ -79,7 +80,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     if (confirm != true) return;
 
-    await ApiService().logout();
+    await AuthManager.instance.logout();
+    ApiService().currentUser = null;
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
@@ -162,7 +164,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = ApiService().currentUser;
+    final user = ApiService().currentUser ?? AuthManager.instance.currentUser;
     final permissions = (user?['permissions'] as List?)?.fold<Map<String, bool>>(
       {},
       (map, p) {

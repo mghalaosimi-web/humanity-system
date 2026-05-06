@@ -473,10 +473,16 @@ export async function fetchAttachments(entityType?: string, entityId?: number) {
     search.set("entityId", String(entityId));
   }
 
-  return requestJson<AttachmentRecord[]>(
+  const payload = await requestJson<{ data?: AttachmentRecord[] } | AttachmentRecord[]>(
     `/api/attachments${search.toString() ? `?${search.toString()}` : ""}`,
     { method: "GET" },
   );
+
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+
+  return Array.isArray(payload.data) ? payload.data : [];
 }
 
 export async function createAttachment(attachment: Omit<AttachmentRecord, "id" | "createdAt">) {
