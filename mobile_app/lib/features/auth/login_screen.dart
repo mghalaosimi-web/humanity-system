@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
 import '../../core/auth/auth_manager.dart';
 import '../../main.dart';
 
@@ -19,22 +20,54 @@ class _LoginScreenState extends State<LoginScreen> {
 
     setState(() => _isLoading = true);
     
-    final success = await AuthManager.instance.login(
-      _usernameController.text,
-      _passwordController.text,
-    );
-
-    setState(() => _isLoading = false);
-
-    if (success && mounted) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const InitialRouteHandler()),
+    try {
+      final success = await AuthManager.instance.login(
+        _usernameController.text,
+        _passwordController.text,
       );
-    } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('فشل تسجيل الدخول. تأكد من البيانات أو الاتصال.')),
-      );
+
+      setState(() => _isLoading = false);
+
+      if (success && mounted) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const InitialRouteHandler()),
+        );
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('فشل تسجيل الدخول. تأكد من البيانات أو الاتصال.')),
+        );
+      }
+    } catch (e) {
+      setState(() => _isLoading = false);
+      if (mounted) {
+        String errorMsg = e.toString();
+        if (e is DioException) {
+          if (e.response?.data != null) {
+            final data = e.response!.data;
+            if (data is Map && data['error'] != null) {
+              errorMsg = data['error'].toString();
+            } else if (data is Map && data['message'] != null) {
+              errorMsg = data['message'].toString();
+            } else {
+              errorMsg = e.response?.statusMessage ?? e.message ?? e.toString();
+            }
+          } else {
+            errorMsg = e.message ?? 'فشل الاتصال بالخادم. تأكد من الإنترنت.';
+          }
+        } else {
+          if (errorMsg.startsWith('Exception: ')) {
+            errorMsg = errorMsg.substring(11);
+          }
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(errorMsg),
+            backgroundColor: Colors.redAccent,
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      }
     }
   }
 

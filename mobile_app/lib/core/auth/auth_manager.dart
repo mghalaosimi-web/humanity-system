@@ -16,10 +16,10 @@ class AuthManager {
         'password': password,
       });
 
-      if (response['success'] == true) {
-        // Assume API returns a token in response or sets a cookie
-        // For JWT based:
-        if (response['token'] != null) {
+      if (response != null && response is Map && (response['token'] != null || response['id'] != null)) {
+        // If our response interceptor didn't save the cookie, fallback to saving the token
+        final savedToken = await storage.read(key: 'auth_token');
+        if (savedToken == null && response['token'] != null) {
           await storage.write(key: 'auth_token', value: response['token']);
         }
         await fetchCurrentUser();
@@ -28,7 +28,7 @@ class AuthManager {
       return false;
     } catch (e) {
       print('Login error: $e');
-      return false;
+      rethrow;
     }
   }
 

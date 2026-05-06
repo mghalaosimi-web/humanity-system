@@ -564,37 +564,53 @@ class _DashboardHomeState extends State<_DashboardHome> {
                 const Text('نظرة عامة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
                 const SizedBox(height: 16),
                 
-                Row(
-                  children: [
-                    Expanded(child: PremiumKpiCard(title: 'السجناء', value: '$prisonersCount', icon: Icons.people_alt, color: const Color(0xFF00D4FF))),
-                    const SizedBox(width: 16),
-                    Expanded(child: PremiumKpiCard(title: 'الحالات', value: '$casesCount', icon: Icons.folder_shared, color: const Color(0xFFF59E0B))),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(child: PremiumKpiCard(title: 'المستخدمين', value: '$activeUsers', icon: Icons.group, color: const Color(0xFF10B981))),
-                    const SizedBox(width: 16),
-                    Expanded(child: PremiumKpiCard(title: 'المنصرف', value: '$totalUsed', icon: Icons.account_balance_wallet, color: Colors.redAccent)),
-                  ],
-                ),
-                
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(child: PremiumKpiCard(title: 'الخدمات الطبية', value: '${_summary?['totalHospitalServices'] ?? 0}', icon: Icons.local_hospital, color: const Color(0xFF10B981))),
-                    const SizedBox(width: 16),
-                    Expanded(child: PremiumKpiCard(title: 'الصيدلية', value: '${_summary?['pharmacyTotal'] ?? 0}', icon: Icons.medication, color: Colors.pinkAccent)),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(child: PremiumKpiCard(title: 'المستلزمات', value: '${_summary?['suppliesTotal'] ?? 0}', icon: Icons.inventory_2, color: Colors.orange)),
-                    const SizedBox(width: 16),
-                    const Spacer(),
-                  ],
+                Builder(
+                  builder: (context) {
+                    final List<Widget> kpiCards = [];
+                    if (Permissions.canAccessSection(user, 'prisoners')) {
+                      kpiCards.add(PremiumKpiCard(title: 'السجناء', value: '$prisonersCount', icon: Icons.people_alt, color: const Color(0xFF00D4FF)));
+                    }
+                    if (Permissions.canAccessSection(user, 'cases')) {
+                      kpiCards.add(PremiumKpiCard(title: 'الحالات', value: '$casesCount', icon: Icons.folder_shared, color: const Color(0xFFF59E0B)));
+                    }
+                    if (Permissions.canAccessSection(user, 'employees')) {
+                      kpiCards.add(PremiumKpiCard(title: 'المستخدمين', value: '$activeUsers', icon: Icons.group, color: const Color(0xFF10B981)));
+                    }
+                    if (Permissions.canAccessSection(user, 'finance')) {
+                      kpiCards.add(PremiumKpiCard(title: 'المنصرف', value: '$totalUsed', icon: Icons.account_balance_wallet, color: Colors.redAccent));
+                    }
+                    if (Permissions.canAccessSection(user, 'hospitalServices')) {
+                      kpiCards.add(PremiumKpiCard(title: 'الخدمات الطبية', value: '${_summary?['totalHospitalServices'] ?? 0}', icon: Icons.local_hospital, color: const Color(0xFF10B981)));
+                    }
+                    if (Permissions.canAccessSection(user, 'pharmacy')) {
+                      kpiCards.add(PremiumKpiCard(title: 'الصيدلية', value: '${_summary?['pharmacyTotal'] ?? 0}', icon: Icons.medication, color: Colors.pinkAccent));
+                    }
+                    if (Permissions.canAccessSection(user, 'supplies')) {
+                      kpiCards.add(PremiumKpiCard(title: 'المستلزمات', value: '${_summary?['suppliesTotal'] ?? 0}', icon: Icons.inventory_2, color: Colors.orange));
+                    }
+
+                    if (kpiCards.isEmpty) {
+                      return const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(24.0),
+                          child: Text('لا توجد صلاحيات لعرض الإحصائيات', style: TextStyle(color: Colors.white54)),
+                        ),
+                      );
+                    }
+
+                    return GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 16,
+                        mainAxisSpacing: 16,
+                        childAspectRatio: 1.5,
+                      ),
+                      itemCount: kpiCards.length,
+                      itemBuilder: (context, index) => kpiCards[index],
+                    );
+                  },
                 ),
                 const SizedBox(height: 100), // Padding for bottom nav
               ],

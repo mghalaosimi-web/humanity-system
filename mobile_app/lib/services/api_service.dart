@@ -4,6 +4,7 @@ import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class ApiService {
   static final ApiService _instance = ApiService._internal();
@@ -33,6 +34,26 @@ class ApiService {
       // Enable cross-origin credentials for Web
       _dio.options.extra['withCredentials'] = true;
     }
+
+    // Interceptor to inject cookie and authorization header from secure storage
+    _dio.interceptors.add(InterceptorsWrapper(
+      onRequest: (options, handler) async {
+        const storage = FlutterSecureStorage();
+        final token = await storage.read(key: 'auth_token');
+        if (token != null) {
+          options.headers['Authorization'] = 'Bearer $token';
+          if (options.headers['Cookie'] == null) {
+            options.headers['Cookie'] = 'humanity-system.session=$token';
+          } else {
+            String existingCookie = options.headers['Cookie'].toString();
+            if (!existingCookie.contains('humanity-system.session=')) {
+              options.headers['Cookie'] = '$existingCookie; humanity-system.session=$token';
+            }
+          }
+        }
+        return handler.next(options);
+      },
+    ));
   }
 
   Future<void> init() async {
@@ -51,10 +72,30 @@ class ApiService {
     
     _initialized = true;
 
-    // Add logging interceptor
+    // Add logging and cookie capturing interceptor
     _dio.interceptors.add(InterceptorsWrapper(
-      onResponse: (response, handler) {
+      onResponse: (response, handler) async {
         print('API_STATUS: ${response.statusCode} | URL: ${response.requestOptions.path}');
+        
+        // Synchronize cookie extraction to secure storage upon login
+        if (response.requestOptions.path.contains('/auth/login')) {
+          final setCookies = response.headers['set-cookie'];
+          if (setCookies != null && setCookies.isNotEmpty) {
+            for (var cookie in setCookies) {
+              if (cookie.startsWith('humanity-system.session=')) {
+                final startIdx = 'humanity-system.session='.length;
+                final endIdx = cookie.indexOf(';');
+                final cookieValue = endIdx == -1 
+                    ? cookie.substring(startIdx) 
+                    : cookie.substring(startIdx, endIdx);
+                
+                const storage = FlutterSecureStorage();
+                await storage.write(key: 'auth_token', value: cookieValue);
+                break;
+              }
+            }
+          }
+        }
         return handler.next(response);
       },
       onError: (DioException e, handler) {
@@ -118,17 +159,27 @@ class ApiService {
       print('LOGIN_RESPONSE: ${e.response?.data}');
       print('LOGIN_ERROR_MESSAGE: ${e.message}');
 
-      if (e.response?.statusCode == 401 || e.response?.statusCode == 400 || e.response?.statusCode == 403) {
-        throw 'بيانات الدخول غير صحيحة';
+      String errorMessage = 'حدث خطأ في الاتصال بالسيرفر';
+      if (e.response?.data != null) {
+        final data = e.response!.data;
+        if (data is Map && data['error'] != null) {
+          errorMessage = data['error'].toString();
+        } else if (data is Map && data['message'] != null) {
+          errorMessage = data['message'].toString();
+        } else if (data is String) {
+          errorMessage = data;
+        }
+      } else if (e.response?.statusCode == 401 || e.response?.statusCode == 400 || e.response?.statusCode == 403) {
+        errorMessage = 'بيانات الدخول غير صحيحة';
       } else if (e.response?.statusCode != null && e.response!.statusCode! >= 500) {
-        throw 'حدث خطأ في الخادم (500)';
+        errorMessage = 'حدث خطأ في الخادم (500)';
       } else if (e.type == DioExceptionType.connectionTimeout || 
                  e.type == DioExceptionType.receiveTimeout || 
                  e.type == DioExceptionType.connectionError) {
-        throw 'لا يوجد اتصال بالإنترنت';
+        errorMessage = 'لا يوجد اتصال بالإنترنت';
       }
       
-      throw 'حدث خطأ في الاتصال بالسيرفر';
+      throw errorMessage;
     } catch (e) {
       print('LOGIN_ERROR_TYPE: Unknown Exception');
       print('LOGIN_ERROR_MESSAGE: $e');

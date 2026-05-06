@@ -8,9 +8,14 @@ import 'features/dashboard/pharmacist_dashboard.dart';
 import 'features/dashboard/accountant_dashboard.dart';
 import 'features/dashboard/admin_dashboard.dart';
 import 'core/sync/sync_manager.dart';
+import 'services/api_service.dart';
+import 'screens/dashboard_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  
+  // Initialize ApiService
+  await ApiService().init();
   
   // Initialize Sync Manager
   SyncManager.instance;
@@ -68,10 +73,25 @@ class _InitialRouteHandlerState extends State<InitialRouteHandler> {
   }
 
   Future<void> _checkAuth() async {
+    // 1. Ensure ApiService is initialized
+    await ApiService().init();
+    
+    // 2. Check auth with ApiService (reads from CookieJar)
+    final hasApiSession = await ApiService().checkAuth();
+    
+    // 3. Check auth with AuthManager (reads from secure storage)
     final token = await AuthManager.instance.storage.read(key: 'auth_token');
     if (token != null) {
       await AuthManager.instance.fetchCurrentUser();
     }
+    
+    // 4. Synchronize sessions between the two managers
+    if (hasApiSession && ApiService().currentUser != null) {
+      AuthManager.instance.currentUser = ApiService().currentUser;
+    } else if (AuthManager.instance.isLoggedIn && AuthManager.instance.currentUser != null) {
+      ApiService().currentUser = AuthManager.instance.currentUser;
+    }
+    
     setState(() {
       _isLoading = false;
     });
@@ -85,20 +105,11 @@ class _InitialRouteHandlerState extends State<InitialRouteHandler> {
       );
     }
 
-    if (!AuthManager.instance.isLoggedIn) {
+    if (!AuthManager.instance.isLoggedIn && ApiService().currentUser == null) {
       return const LoginScreen();
     }
 
-    // Role-based routing
-    final role = AuthManager.instance.userRole;
-    if (role == 'صيدلي') {
-      return const PharmacistDashboard();
-    } else if (role == 'محاسب') {
-      return const AccountantDashboard();
-    } else if (role == 'مدير النظام' || role == 'نائب المدير') {
-      return const ManagerDashboard();
-    } else {
-      return const AdminDashboard(); // Default administrative dashboard
-    }
+    // Dynamic, permission-based premium dashboard
+    return const DashboardScreen();
   }
 }

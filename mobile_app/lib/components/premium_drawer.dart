@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/permissions.dart';
 
 class PremiumDrawer extends StatelessWidget {
   final Map<String, dynamic>? user;
@@ -17,7 +18,7 @@ class PremiumDrawer extends StatelessWidget {
   });
 
   bool _canAccess(String module) {
-    return true; // Let the server handle 403s so the UI remains complete
+    return Permissions.canAccessSection(user, module);
   }
 
   Widget _buildMenuItem(String title, IconData icon, String route, String module) {

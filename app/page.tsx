@@ -151,14 +151,14 @@ export default function Home() {
               </p>
 
               <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <HeroCard title="الحالات المسجلة" value={cases.length.toString()} />
-                <HeroCard title="السجناء" value={prisoners.length.toString()} />
-                <HeroCard title="الحالات الحرجة" value={criticalCases.length.toString()} />
-                <HeroCard title="تحويلات صنعاء" value={sanaaTransfers.length.toString()} />
+                <HeroCard title="الحالات المسجلة" value={(cases?.length ?? 0).toString()} />
+                <HeroCard title="السجناء" value={(prisoners?.length ?? 0).toString()} />
+                <HeroCard title="الحالات الحرجة" value={(criticalCases?.length ?? 0).toString()} />
+                <HeroCard title="تحويلات صنعاء" value={(sanaaTransfers?.length ?? 0).toString()} />
                 <HeroCard title="إجمالي الاعتماد" value={formatCurrency(totalApproved)} />
                 <HeroCard title="إجمالي المصروف" value={formatCurrency(totalUsed)} />
-                <HeroCard title="قارب على الانتهاء" value={endingSoonCount.toString()} />
-                <HeroCard title="منتهي الاعتماد" value={endedCount.toString()} />
+                <HeroCard title="قارب على الانتهاء" value={(endingSoonCount ?? 0).toString()} />
+                <HeroCard title="منتهي الاعتماد" value={(endedCount ?? 0).toString()} />
                 <HeroCard
                   title="تكلفة الصيدلية"
                   value={formatCurrency(
@@ -171,8 +171,8 @@ export default function Home() {
                     supplies.reduce((sum, item) => sum + item.price, 0),
                   )}
                 />
-                <HeroCard title="إشعارات جديدة" value={unreadCount.toString()} />
-                <HeroCard title="المرفقات الطبية" value={attachments.length.toString()} />
+                <HeroCard title="إشعارات جديدة" value={(unreadCount ?? 0).toString()} />
+                <HeroCard title="المرفقات الطبية" value={(attachments?.length ?? 0).toString()} />
               </div>
             </div>
 

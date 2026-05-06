@@ -9,13 +9,13 @@ class ApiClient {
   final storage = const FlutterSecureStorage();
   
   // Replace with your actual backend URL or use flutter run --dart-define=BASE_URL=...
-  final String baseUrl = 'http://10.0.2.2:3000'; 
+  final String baseUrl = 'https://humanity-system.vercel.app'; 
 
   ApiClient._init() {
     _dio = Dio(BaseOptions(
       baseUrl: baseUrl,
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 10),
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 15),
       headers: {
         'Accept': 'application/json',
         'Content-Type': 'application/json',
@@ -27,14 +27,34 @@ class ApiClient {
         final token = await storage.read(key: 'auth_token');
         if (token != null) {
           options.headers['Authorization'] = 'Bearer $token';
-          // Nextjs expects cookie or bearer, depending on your auth setup
-          options.headers['Cookie'] = 'session=$token'; 
+          // Nextjs expects cookie containing session token
+          options.headers['Cookie'] = 'humanity-system.session=$token'; 
         }
         return handler.next(options);
       },
+      onResponse: (response, handler) async {
+        if (response.requestOptions.path.contains('/api/auth/login')) {
+          final setCookies = response.headers['set-cookie'];
+          if (setCookies != null && setCookies.isNotEmpty) {
+            for (var cookie in setCookies) {
+              if (cookie.startsWith('humanity-system.session=')) {
+                final startIdx = 'humanity-system.session='.length;
+                final endIdx = cookie.indexOf(';');
+                final cookieValue = endIdx == -1 
+                    ? cookie.substring(startIdx) 
+                    : cookie.substring(startIdx, endIdx);
+                
+                await storage.write(key: 'auth_token', value: cookieValue);
+                break;
+              }
+            }
+          }
+        }
+        return handler.next(response);
+      },
       onError: (DioException e, handler) {
         // Global error handling
-        print('API Error: \${e.message}');
+        print('API Error: ${e.message}');
         return handler.next(e);
       },
     ));
