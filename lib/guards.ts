@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
 import { buildPermissionOverrides, canUserPerform, isSystemManager } from "@/lib/permissions";
 import { SESSION_COOKIE_NAME, verifyDatabaseSession } from "@/lib/session";
 import { isEmergencyModeActiveForOwner } from "@/lib/system-settings-server";
@@ -80,12 +79,16 @@ export async function getAuthenticatedUser(request: NextRequest, options: GuardO
       canDelete: permission.canDelete,
       canApprove: permission.canApprove,
       canExport: permission.canExport,
-      createdAt: new Date(permission.createdAt),
-      updatedAt: new Date(permission.updatedAt),
+      createdAt: new Date(permission.createdAt).toISOString(),
+      updatedAt: new Date(permission.updatedAt).toISOString(),
     }));
   }
 
   return user;
+}
+
+export async function requireAuth(request: NextRequest, options: GuardOptions = {}) {
+  return getAuthenticatedUser(request, options);
 }
 
 export async function requireApiAccess(
@@ -149,3 +152,4 @@ export async function requireAttachmentAccess(
 
   return user;
 }
+

@@ -57,11 +57,12 @@ export async function createAuditLog(options: AuditLogOptions) {
         entityName: options.entityName,
         oldValues: oldValuesJson,
         newValues: newValuesJson,
-        description: options.description,
-        userId: options.userId,
-        userName: options.userName,
+        details: options.description ?? "",
+        actorId: options.userId,
+        actorName: options.userName ?? "النظام",
         ipAddress: options.ipAddress,
-        userAgent: options.userAgent
+        userAgent: options.userAgent,
+        isEmergency: options.action === "EMERGENCY_ACCESS",
       }
     });
 

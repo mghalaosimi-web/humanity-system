@@ -1,5 +1,5 @@
 import { formatCurrency } from "@/lib/cases";
-import { getPrisonerStatusBadge } from "@/lib/prisoners";
+import { getPrisonerFinancialStatus, getPrisonerStatusBadge } from "@/lib/prisoners";
 import type { PrisonerRecord } from "@/types/prisoner";
 
 interface PrisonerDetailHeaderProps {
@@ -9,6 +9,7 @@ interface PrisonerDetailHeaderProps {
 export default function PrisonerDetailHeader({ prisoner }: PrisonerDetailHeaderProps) {
   const remaining = Math.max(prisoner.totalRequiredAmount - prisoner.totalPaidAmount, 0);
   const photo = prisoner.photo || prisoner.profileImageUrl;
+  const status = prisoner.status ?? getPrisonerFinancialStatus(prisoner);
 
   return (
     <section className="glass-panel rounded-[2rem] p-6">
@@ -33,8 +34,8 @@ export default function PrisonerDetailHeader({ prisoner }: PrisonerDetailHeaderP
         <div className="flex-1 text-center md:text-right">
           <h1 className="text-3xl font-black">{prisoner.name}</h1>
           <div className="mt-3 flex flex-wrap items-center justify-center gap-3 md:justify-start">
-            <span className={`inline-flex rounded-full border px-4 py-1.5 text-sm font-black ${getPrisonerStatusBadge(prisoner.status)}`}>
-              {prisoner.status}
+            <span className={`inline-flex rounded-full border px-4 py-1.5 text-sm font-black ${getPrisonerStatusBadge(status)}`}>
+              {status}
             </span>
             {prisoner.caseNumber ? (
               <span className="rounded-full border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-1.5 text-sm font-bold text-[var(--text-muted)]">

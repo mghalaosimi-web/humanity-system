@@ -20,19 +20,29 @@ export default function PrisonerSupportersTab({ contributions, supporters, onAdd
   const [notes, setNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const fc = "w-full rounded-xl border border-[var(--border-color)] bg-[var(--surface-1)] px-3 py-2.5 text-sm outline-none transition focus:border-[var(--accent)]/60";
+  const getCommittedAmount = (contribution: SupporterContributionRecord) =>
+    contribution.amountCommitted ?? contribution.amount;
+  const getPaidAmount = (contribution: SupporterContributionRecord) =>
+    contribution.amountPaid ?? contribution.amount;
+  const getRemainingAmount = (contribution: SupporterContributionRecord) =>
+    contribution.remaining ?? Math.max(getCommittedAmount(contribution) - getPaidAmount(contribution), 0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!supporterId || !amountCommitted) return;
     setIsSubmitting(true);
     try {
-      await onAddContribution({ supporterId: Number(supporterId), amountCommitted: Number(amountCommitted), amountPaid: Number(amountPaid || 0), notes });
+      await onAddContribution({
+        supporterId: Number(supporterId),
+        amount: Number(amountPaid || amountCommitted),
+        notes,
+      });
       setSupporterId(""); setAmountCommitted(""); setAmountPaid(""); setNotes(""); setShowForm(false);
     } finally { setIsSubmitting(false); }
   };
 
-  const totalCommitted = contributions.reduce((s, c) => s + c.amountCommitted, 0);
-  const totalPaid = contributions.reduce((s, c) => s + c.amountPaid, 0);
+  const totalCommitted = contributions.reduce((s, c) => s + getCommittedAmount(c), 0);
+  const totalPaid = contributions.reduce((s, c) => s + getPaidAmount(c), 0);
 
   return (
     <div className="space-y-4">
@@ -88,9 +98,9 @@ export default function PrisonerSupportersTab({ contributions, supporters, onAdd
                   {c.notes ? <p className="mt-1 text-xs text-[var(--text-muted)]">{c.notes}</p> : null}
                 </div>
                 <div className="flex gap-4 text-sm">
-                  <div className="text-center"><p className="text-xs text-[var(--text-muted)]">ملتزم</p><p className="font-black">{formatCurrency(c.amountCommitted)}</p></div>
-                  <div className="text-center"><p className="text-xs text-[var(--text-muted)]">مدفوع</p><p className="font-black text-emerald-400">{formatCurrency(c.amountPaid)}</p></div>
-                  <div className="text-center"><p className="text-xs text-[var(--accent)]">متبقي</p><p className="font-black text-[var(--accent)]">{formatCurrency(c.remaining)}</p></div>
+                  <div className="text-center"><p className="text-xs text-[var(--text-muted)]">ملتزم</p><p className="font-black">{formatCurrency(getCommittedAmount(c))}</p></div>
+                  <div className="text-center"><p className="text-xs text-[var(--text-muted)]">مدفوع</p><p className="font-black text-emerald-400">{formatCurrency(getPaidAmount(c))}</p></div>
+                  <div className="text-center"><p className="text-xs text-[var(--accent)]">متبقي</p><p className="font-black text-[var(--accent)]">{formatCurrency(getRemainingAmount(c))}</p></div>
                 </div>
               </div>
             </article>

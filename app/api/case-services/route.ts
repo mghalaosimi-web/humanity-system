@@ -25,8 +25,8 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { caseId, serviceId, customName, quantity, unitPrice, discount, source } = body;
 
-    if (!caseId || (!serviceId && !customName)) {
-      return NextResponse.json({ error: "Case ID and Service ID (or Custom Name) are required" }, { status: 400 });
+    if (!caseId || !serviceId) {
+      return NextResponse.json({ error: "Case ID and Service ID are required" }, { status: 400 });
     }
 
     const qty = quantity ? parseFloat(quantity.toString()) : 1;
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
     const caseService = await prisma.caseService.create({
       data: {
         caseId: parseInt(caseId.toString()),
-        serviceId: serviceId ? parseInt(serviceId.toString()) : undefined,
+        serviceId: parseInt(serviceId.toString()),
         customName,
         quantity: qty,
         unitPrice: price,

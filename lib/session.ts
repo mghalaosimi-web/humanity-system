@@ -1,5 +1,5 @@
 import type { NextResponse } from "next/server";
-import type { AccountStatus, AppUser, AuthSession, UserRole } from "@/types/auth";
+import type { AccountStatus, AppUser, AuthSession, EmployeePermissionRecord, UserRole } from "@/types/auth";
 import { createSessionToken } from "@/lib/security";
 import { prisma } from "@/lib/prisma";
 
@@ -138,7 +138,26 @@ export async function verifyDatabaseSession(cookieValue?: string | null) {
     return null;
   }
 
-  return session.user;
+  return toAuthSession(
+    {
+      ...session.user,
+      lastLoginAt: session.user.lastLoginAt?.toISOString() ?? null,
+      permissions: session.user.permissions.map((permission) => ({
+        id: permission.id,
+        userId: permission.userId,
+        module: permission.module as EmployeePermissionRecord["module"],
+        canRead: permission.canRead,
+        canCreate: permission.canCreate,
+        canUpdate: permission.canUpdate,
+        canDelete: permission.canDelete,
+        canApprove: permission.canApprove,
+        canExport: permission.canExport,
+        createdAt: permission.createdAt.toISOString(),
+        updatedAt: permission.updatedAt.toISOString(),
+      })),
+    },
+    claims,
+  );
 }
 
 type SessionUserInput = {

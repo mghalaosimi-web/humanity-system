@@ -6,6 +6,7 @@ import * as z from "zod";
 export const runtime = "nodejs";
 
 const costCenterSchema = z.object({
+  code: z.string().min(1).optional(),
   name: z.string().min(2),
   isActive: z.boolean().default(true),
 });
@@ -32,15 +33,27 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const data = costCenterSchema.parse(body);
+    const code =
+      data.code?.trim() ||
+      data.name
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, "-")
+        .replace(/[^a-z0-9\-_]/g, "")
+        .slice(0, 32) ||
+      `cc-${Date.now()}`;
 
     const costCenter = await prisma.costCenter.create({
-      data,
+      data: {
+        ...data,
+        code,
+      },
     });
 
     return NextResponse.json({ data: costCenter }, { status: 201 });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: "Invalid data", details: error.errors }, { status: 400 });
+      return NextResponse.json({ error: "Invalid data", details: error.issues }, { status: 400 });
     }
     console.error("POST costCenter error:", error);
     return NextResponse.json({ error: "Failed to create cost center" }, { status: 500 });

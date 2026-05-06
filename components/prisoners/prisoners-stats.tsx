@@ -1,37 +1,43 @@
-import {
-  getPrisonerFinancialStatus,
-} from "@/lib/prisoners";
-import { PrisonerRecord } from "@/types/prisoner";
+﻿import { PrisonerRecord } from "@/types/prisoner";
 
 interface PrisonersStatsProps {
   prisoners: PrisonerRecord[];
 }
 
 export default function PrisonersStats({ prisoners }: PrisonersStatsProps) {
+  const isEndingSoon = (approvedAmount: number, usedAmount: number, approvedType: string) =>
+    !approvedType.includes("ط§ط¹طھظ…ط§ط¯ ظ…ظپطھظˆط­") &&
+    approvedAmount > 0 &&
+    usedAmount < approvedAmount &&
+    usedAmount >= approvedAmount * 0.8;
+  const isEnded = (approvedAmount: number, usedAmount: number, approvedType: string) =>
+    !approvedType.includes("ط§ط¹طھظ…ط§ط¯ ظ…ظپطھظˆط­") &&
+    approvedAmount > 0 &&
+    usedAmount >= approvedAmount;
   const stats = [
     {
-      title: "إجمالي السجناء",
+      title: "ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ط³ط¬ظ†ط§ط،",
       value: prisoners.length.toString(),
-      hint: "كل السجناء الخارجين للعلاج",
+      hint: "ظƒظ„ ط§ظ„ط³ط¬ظ†ط§ط، ط§ظ„ط®ط§ط±ط¬ظٹظ† ظ„ظ„ط¹ظ„ط§ط¬",
     },
     {
-      title: "المحولون إلى صنعاء",
+      title: "ط§ظ„ظ…ط­ظˆظ„ظˆظ† ط¥ظ„ظ‰ طµظ†ط¹ط§ط،",
       value: prisoners.filter((item) => item.referredToSanaa).length.toString(),
-      hint: "حالات تحويل خاصة غالبًا أعلى تكلفة",
+      hint: "ط­ط§ظ„ط§طھ طھط­ظˆظٹظ„ ط®ط§طµط© ط؛ط§ظ„ط¨ظ‹ط§ ط£ط¹ظ„ظ‰ طھظƒظ„ظپط©",
     },
     {
-      title: "قارب على الانتهاء",
+      title: "ظ‚ط§ط±ط¨ ط¹ظ„ظ‰ ط§ظ„ط§ظ†طھظ‡ط§ط،",
       value: prisoners
-        .filter((item) => getPrisonerFinancialStatus(item) === "قارب على الانتهاء")
+        .filter((item) => isEndingSoon(item.approvedAmount, item.usedAmount, item.approvedType))
         .length.toString(),
-      hint: "استهلاك 80% أو أكثر من الاعتماد",
+      hint: "ط§ط³طھظ‡ظ„ط§ظƒ 80% ط£ظˆ ط£ظƒط«ط± ظ…ظ† ط§ظ„ط§ط¹طھظ…ط§ط¯",
     },
     {
-      title: "اعتمادات منتهية",
+      title: "ط§ط¹طھظ…ط§ط¯ط§طھ ظ…ظ†طھظ‡ظٹط©",
       value: prisoners
-        .filter((item) => getPrisonerFinancialStatus(item) === "منتهي")
+        .filter((item) => isEnded(item.approvedAmount, item.usedAmount, item.approvedType))
         .length.toString(),
-      hint: "تحتاج قرار تمديد أو إغلاق",
+      hint: "طھط­طھط§ط¬ ظ‚ط±ط§ط± طھظ…ط¯ظٹط¯ ط£ظˆ ط¥ط؛ظ„ط§ظ‚",
     },
   ];
 
@@ -49,3 +55,4 @@ export default function PrisonersStats({ prisoners }: PrisonersStatsProps) {
     </div>
   );
 }
+

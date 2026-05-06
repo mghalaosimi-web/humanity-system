@@ -27,11 +27,13 @@ const API_PUBLIC_PATHS = [
 
 const protectedPaths = [
   "/cases",
+  "/chat",
   "/prisoners",
   "/finance",
   "/pharmacy",
   "/supplies",
   "/employees",
+  "/notifications",
   "/reports",
   "/settings",
   "/ai",

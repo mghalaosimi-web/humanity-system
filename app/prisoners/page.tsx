@@ -58,6 +58,15 @@ export default function PrisonersPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeDeleteId, setActiveDeleteId] = useState<number | null>(null);
   const debouncedSearch = useDebouncedValue(search);
+  const isEndingSoon = (approvedAmount: number, usedAmount: number, approvedType: string) =>
+    !approvedType.includes("اعتماد مفتوح") &&
+    approvedAmount > 0 &&
+    usedAmount < approvedAmount &&
+    usedAmount >= approvedAmount * 0.8;
+  const isEnded = (approvedAmount: number, usedAmount: number, approvedType: string) =>
+    !approvedType.includes("اعتماد مفتوح") &&
+    approvedAmount > 0 &&
+    usedAmount >= approvedAmount;
 
   const attachmentCounts = useMemo(() => {
     return prisonerAttachments.reduce<Record<number, number>>((accumulator, attachment) => {
@@ -79,17 +88,15 @@ export default function PrisonersPage() {
         item.hospital,
       ].some((value) => value.toLowerCase().includes(query));
 
-    const status = getPrisonerFinancialStatus(item);
     const matchesFilter =
       filter === "all" ||
       (filter === "sanaa" && item.referredToSanaa) ||
-      (filter === "soon" && status === "قارب على الانتهاء") ||
-      (filter === "ended" && status === "منتهي");
+      (filter === "soon" && isEndingSoon(item.approvedAmount, item.usedAmount, item.approvedType)) ||
+      (filter === "ended" && isEnded(item.approvedAmount, item.usedAmount, item.approvedType));
 
     return matchesSearch && matchesFilter;
   }), [debouncedSearch, filter, prisoners]);
   const prisonersPagination = usePagination(filteredPrisoners, 8);
-
   const exportRows = filteredPrisoners.map((item) => ({
     name: item.name,
     prisonName: item.prisonName,
@@ -204,6 +211,14 @@ export default function PrisonersPage() {
       usedAmount: Number(form.usedAmount || 0),
       notes: form.notes.trim(),
       profileImageUrl: form.profileImageUrl || null,
+      totalRequiredAmount:
+        editingId !== null
+          ? prisoners.find((item) => item.id === editingId)?.totalRequiredAmount ?? 0
+          : 0,
+      totalPaidAmount:
+        editingId !== null
+          ? prisoners.find((item) => item.id === editingId)?.totalPaidAmount ?? 0
+          : 0,
       createdAt:
         editingId !== null
           ? prisoners.find((item) => item.id === editingId)?.createdAt ??

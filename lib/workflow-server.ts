@@ -1,8 +1,22 @@
-import { prisma } from "@/lib/prisma";
+﻿import { prisma } from "@/lib/prisma";
 import { createRoleNotification } from "@/lib/services/notifications";
 import { createAuditLog } from "@/lib/audit-server";
 import { AuthSession } from "@/types/auth";
 import { DbWorkflowEvent, mapDbWorkflowEvent } from "@/lib/db-mappers";
+
+function toNotificationModule(type: string): "patients" | "cases" | "finance" | "pharmacy" | "stock" | "approvals" | "system" {
+  switch (type) {
+    case "patients":
+    case "cases":
+    case "finance":
+    case "pharmacy":
+    case "stock":
+    case "approvals":
+      return type;
+    default:
+      return "system";
+  }
+}
 
 export type EscalateInput = {
   type: string; // finance, pharmacy, patient, system
@@ -12,11 +26,11 @@ export type EscalateInput = {
   reason: string;
   payload?: any;
   user: AuthSession;
-  escalatedTo?: string; // default "مدير النظام"
+  escalatedTo?: string; // default "ظ…ط¯ظٹط± ط§ظ„ظ†ط¸ط§ظ…"
 };
 
 export async function escalateToManager(input: EscalateInput) {
-  const escalatedTo = input.escalatedTo || "مدير النظام";
+  const escalatedTo = input.escalatedTo || "ظ…ط¯ظٹط± ط§ظ„ظ†ط¸ط§ظ…";
 
   // 1. Create Workflow Event
   const workflowEvent = await prisma.workflowEvent.create({
@@ -39,21 +53,21 @@ export async function escalateToManager(input: EscalateInput) {
   // 2. Audit Log
   await createAuditLog({
     action: "UPDATE", // or EXCEPTION
-    module: input.type,
+    module: toNotificationModule(input.type),
     entityId: input.entityId || workflowEvent.id.toString(),
     entityName: input.action,
     actor: { id: input.user.id, name: input.user.name, role: input.user.role },
-    details: `محاولة تجاوز الصلاحيات: ${input.action}. السبب: ${input.reason}. تم التصعيد إلى ${escalatedTo}`,
+    details: `ظ…ط­ط§ظˆظ„ط© طھط¬ط§ظˆط² ط§ظ„طµظ„ط§ط­ظٹط§طھ: ${input.action}. ط§ظ„ط³ط¨ط¨: ${input.reason}. طھظ… ط§ظ„طھطµط¹ظٹط¯ ط¥ظ„ظ‰ ${escalatedTo}`,
     isEmergency: false,
   });
 
   // 3. Notification to Manager
   try {
     await createRoleNotification(escalatedTo, {
-      title: "طلب موافقة مستعجل",
-      message: `الموظف ${input.user.name} يطلب الموافقة على: ${input.action}. السبب: ${input.reason}`,
+      title: "ط·ظ„ط¨ ظ…ظˆط§ظپظ‚ط© ظ…ط³طھط¹ط¬ظ„",
+      message: `ط§ظ„ظ…ظˆط¸ظپ ${input.user.name} ظٹط·ظ„ط¨ ط§ظ„ظ…ظˆط§ظپظ‚ط© ط¹ظ„ظ‰: ${input.action}. ط§ظ„ط³ط¨ط¨: ${input.reason}`,
       type: "warning",
-      module: input.type,
+      module: toNotificationModule(input.type),
       priority: "high",
       createdById: input.user.id,
       actionUrl: "/workflow"
@@ -99,7 +113,7 @@ export async function resolveWorkflow(
     entityId: workflowId.toString(),
     entityName: event.action,
     actor: { id: user.id, name: user.name, role: user.role },
-    details: `تم ${status === 'approved' ? 'قبول' : 'رفض'} طلب ${event.action} بواسطة ${user.name}. ملاحظات: ${resolutionNote || 'لا يوجد'}`,
+    details: `طھظ… ${status === 'approved' ? 'ظ‚ط¨ظˆظ„' : 'ط±ظپط¶'} ط·ظ„ط¨ ${event.action} ط¨ظˆط§ط³ط·ط© ${user.name}. ظ…ظ„ط§ط­ط¸ط§طھ: ${resolutionNote || 'ظ„ط§ ظٹظˆط¬ط¯'}`,
     isEmergency: false,
   });
 
@@ -108,10 +122,10 @@ export async function resolveWorkflow(
     try {
       await prisma.notification.create({
         data: {
-          title: `تم ${status === 'approved' ? 'قبول' : 'رفض'} طلبك`,
-          message: `رد الإدارة على طلب (${event.action}): ${resolutionNote || 'لا يوجد ملاحظات'}`,
+          title: `طھظ… ${status === 'approved' ? 'ظ‚ط¨ظˆظ„' : 'ط±ظپط¶'} ط·ظ„ط¨ظƒ`,
+          message: `ط±ط¯ ط§ظ„ط¥ط¯ط§ط±ط© ط¹ظ„ظ‰ ط·ظ„ط¨ (${event.action}): ${resolutionNote || 'ظ„ط§ ظٹظˆط¬ط¯ ظ…ظ„ط§ط­ط¸ط§طھ'}`,
           type: status === "approved" ? "success" : "danger",
-          module: event.type,
+          module: toNotificationModule(event.type),
           priority: "normal",
           userId: event.triggeredById,
           createdById: user.id,

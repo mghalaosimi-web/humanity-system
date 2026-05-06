@@ -22,7 +22,11 @@ export async function GET(request: NextRequest) {
     const totalCases = await prisma.patientCase.count({ where: createdAtFilter });
     
     const caseApprovals = await prisma.patientCaseApproval.aggregate({
-      _sum: { amount: true, spentAmount: true, remainingAmount: true },
+      _sum: { amount: true },
+      where: createdAtFilter
+    });
+    const caseTotals = await prisma.patientCase.aggregate({
+      _sum: { spentAmount: true, remainingAmount: true },
       where: createdAtFilter
     });
     
@@ -32,8 +36,8 @@ export async function GET(request: NextRequest) {
     });
 
     const totalApproved = (caseApprovals._sum.amount || 0) + (treatmentApprovals._sum.amount || 0);
-    const totalSpent = (caseApprovals._sum.spentAmount || 0) + (treatmentApprovals._sum.spentAmount || 0);
-    const totalRemaining = (caseApprovals._sum.remainingAmount || 0) + (treatmentApprovals._sum.remainingAmount || 0);
+    const totalSpent = (caseTotals._sum.spentAmount || 0) + (treatmentApprovals._sum.spentAmount || 0);
+    const totalRemaining = (caseTotals._sum.remainingAmount || 0) + (treatmentApprovals._sum.remainingAmount || 0);
 
     return NextResponse.json({
       data: {

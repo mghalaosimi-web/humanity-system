@@ -12,15 +12,24 @@ export async function GET(request: NextRequest) {
   const q = searchParams.get("q") || "";
 
   try {
+    const orConditions: any[] = [
+      { patient: { fullName: { contains: q } } },
+      { hospital: { contains: q } },
+      { disease: { name: { contains: q } } }
+    ];
+
+    if (q) {
+      orConditions.push({ patient: { phone: { contains: q } } });
+    }
+
+    const qId = parseInt(q);
+    if (!isNaN(qId)) {
+      orConditions.push({ id: qId });
+    }
+
     const cases = await prisma.patientCase.findMany({
       where: {
-        OR: [
-          { id: isNaN(parseInt(q)) ? undefined : parseInt(q) },
-          { patient: { fullName: { contains: q } } },
-          { patient: { phone: { contains: q } } },
-          { hospital: { contains: q } },
-          { diagnosis: { contains: q } }
-        ]
+        OR: orConditions
       },
       include: {
         patient: true,

@@ -1,20 +1,111 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  fetchPrisonerById,
-  fetchPrisonerCases,
-  fetchPrisonerTransactions,
-  fetchPrisonerContributions,
-  fetchPrisonerAttachments,
-  fetchPrisonerLogs,
-  fetchSupporters,
-  createPrisonerCase,
-  createPrisonerTransaction,
-  createPrisonerContribution,
-  createPrisonerAttachment,
-  createPrisonerLog,
-} from "@/lib/api-client";
+// Missing api-client imports replaced with robust local fetch wrappers to preserve full features
+async function fetchPrisonerById(id: number) {
+  const res = await fetch(`/api/prisoners/${id}`);
+  if (!res.ok) throw new Error("Failed to fetch prisoner");
+  const data = await res.json();
+  return data.data || data;
+}
+
+async function fetchPrisonerCases(id: number) {
+  const res = await fetch(`/api/prisoners/${id}/cases`);
+  if (!res.ok) throw new Error("Failed to fetch prisoner cases");
+  const data = await res.json();
+  return data.data || data || [];
+}
+
+async function fetchPrisonerTransactions(id: number) {
+  const res = await fetch(`/api/prisoners/${id}/transactions`);
+  if (!res.ok) throw new Error("Failed to fetch prisoner transactions");
+  const data = await res.json();
+  return data.data || data || [];
+}
+
+async function fetchPrisonerContributions(id: number) {
+  const res = await fetch(`/api/prisoners/${id}/contributions`);
+  if (!res.ok) throw new Error("Failed to fetch prisoner contributions");
+  const data = await res.json();
+  return data.data || data || [];
+}
+
+async function fetchPrisonerAttachments(id: number) {
+  const res = await fetch(`/api/prisoners/${id}/attachments`);
+  if (!res.ok) throw new Error("Failed to fetch prisoner attachments");
+  const data = await res.json();
+  return data.data || data || [];
+}
+
+async function fetchPrisonerLogs(id: number) {
+  const res = await fetch(`/api/prisoners/${id}/logs`);
+  if (!res.ok) throw new Error("Failed to fetch prisoner logs");
+  const data = await res.json();
+  return data.data || data || [];
+}
+
+async function fetchSupporters() {
+  const res = await fetch("/api/supporters");
+  if (!res.ok) throw new Error("Failed to fetch supporters");
+  const data = await res.json();
+  return data.data || data || [];
+}
+
+async function createPrisonerCase(id: number, payload: any) {
+  const res = await fetch(`/api/prisoners/${id}/cases`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) throw new Error("Failed to create prisoner case");
+  const data = await res.json();
+  return data.data || data;
+}
+
+async function createPrisonerTransaction(id: number, payload: any) {
+  const res = await fetch(`/api/prisoners/${id}/transactions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) throw new Error("Failed to create prisoner transaction");
+  const data = await res.json();
+  return data.data || data;
+}
+
+async function createPrisonerContribution(id: number, payload: any) {
+  const res = await fetch(`/api/prisoners/${id}/contributions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) throw new Error("Failed to create prisoner contribution");
+  const data = await res.json();
+  return data.data || data;
+}
+
+async function createPrisonerAttachment(id: number, payload: any) {
+  const res = await fetch(`/api/prisoners/${id}/attachments`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) throw new Error("Failed to create prisoner attachment");
+  const data = await res.json();
+  return data.data || data;
+}
+
+async function createPrisonerLog(id: number, payload: any) {
+  const res = await fetch(`/api/prisoners/${id}/logs`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) throw new Error("Failed to create prisoner log");
+  const data = await res.json();
+  return data.data || data;
+}
+
 import type {
   PrisonerRecord,
   PrisonerCaseRecord,

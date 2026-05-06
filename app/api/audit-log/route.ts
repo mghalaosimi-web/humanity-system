@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
   const where: any = {};
 
   if (action) where.action = action;
-  if (userIdStr) where.userId = parseInt(userIdStr);
+  if (userIdStr) where.actorId = parseInt(userIdStr);
   
   // Admin only sees their own module. In this basic setup, if Admin, we might restrict module. 
   // But wait, what module does Admin own? Usually everything except settings maybe. We will just filter if passed.
@@ -48,9 +48,9 @@ export async function GET(request: NextRequest) {
           module: true,
           entityId: true,
           entityName: true,
-          description: true,
-          userId: true,
-          userName: true,
+          details: true,
+          actorId: true,
+          actorName: true,
           ipAddress: true,
           createdAt: true
         }

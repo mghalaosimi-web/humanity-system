@@ -25,8 +25,8 @@ export async function GET(request: NextRequest) {
     phoneVerified: user.phoneVerified,
     firstLoginCompleted: user.firstLoginCompleted,
     mustChangePassword: user.mustChangePassword,
-    lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
-    permissions: user.permissions.map((permission) => ({
+    lastLoginAt: user.lastLoginAt ?? null,
+    permissions: (user.permissions ?? []).map((permission) => ({
       id: permission.id,
       userId: permission.userId,
       module: permission.module as AppSection,
@@ -36,10 +36,34 @@ export async function GET(request: NextRequest) {
       canDelete: permission.canDelete,
       canApprove: permission.canApprove,
       canExport: permission.canExport,
-      createdAt: permission.createdAt.toISOString(),
-      updatedAt: permission.updatedAt.toISOString(),
+      createdAt: permission.createdAt,
+      updatedAt: permission.updatedAt,
     })),
   });
 
-  return NextResponse.json(session);
+  // Dynamically calculate allowedModules and flat permissions for external clients (like Flutter app)
+  const allowedModules = (user.permissions ?? [])
+    .filter(p => p.canRead)
+    .map(p => p.module);
+  
+  const flatPermissions: string[] = [];
+  (user.permissions ?? []).forEach(p => {
+    if (p.canRead) flatPermissions.push(`${p.module}.view`);
+    if (p.canCreate) flatPermissions.push(`${p.module}.create`);
+    if (p.canUpdate) flatPermissions.push(`${p.module}.edit`);
+    if (p.canDelete) flatPermissions.push(`${p.module}.delete`);
+    if (p.canApprove) flatPermissions.push(`${p.module}.approve`);
+    if (p.canExport) flatPermissions.push(`${p.module}.export`);
+    // Example for dispensing/distribute depending on module
+    if (p.module === 'pharmacy' && p.canCreate) flatPermissions.push('pharmacy.dispense');
+  });
+
+  // Attach them directly to the response object for Mobile App compatibility
+  const responseData = {
+    ...session,
+    allowedModules,
+    mobilePermissions: flatPermissions, // Use mobilePermissions to not conflict with AuthSession.permissions array
+  };
+
+  return NextResponse.json(responseData);
 }

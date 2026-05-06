@@ -16,6 +16,7 @@ export async function GET(request: NextRequest) {
   if (startDate) dateFilter.gte = new Date(startDate);
   if (endDate) dateFilter.lte = new Date(endDate);
   const createdAtFilter = Object.keys(dateFilter).length > 0 ? { createdAt: dateFilter } : {};
+  const dispensedAtFilter = Object.keys(dateFilter).length > 0 ? { dispensedAt: dateFilter } : {};
 
   try {
     const [prescriptions, externalDispenses, topMeds] = await Promise.all([
@@ -24,9 +25,9 @@ export async function GET(request: NextRequest) {
         _count: { _all: true }
       }),
       prisma.externalTreatmentDispense.aggregate({
-        where: createdAtFilter,
+        where: dispensedAtFilter,
         _count: { _all: true },
-        _sum: { totalCost: true }
+        _sum: { total: true }
       }),
       prisma.prescriptionItem.groupBy({
         by: ['medicineName'],
@@ -45,7 +46,7 @@ export async function GET(request: NextRequest) {
       data: {
         totalPrescriptions: prescriptions._count._all,
         totalExternalDispenses: externalDispenses._count._all,
-        totalExternalCost: externalDispenses._sum.totalCost || 0,
+        totalExternalCost: externalDispenses._sum.total || 0,
         totalInternalCost: totalInternalCost._sum.total || 0,
         topMedicines: topMeds.map(m => ({ name: m.medicineName, count: m._sum.quantity }))
       }

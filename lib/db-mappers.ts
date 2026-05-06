@@ -1121,3 +1121,137 @@ export function mapDbWorkflowEvent(record: DbWorkflowEvent) {
     resolutionNote: record.resolutionNote,
   };
 }
+
+export function mapDbPrisonerCase(record: any) {
+  return {
+    id: record.id,
+    prisonerId: record.prisonerId,
+    description: record.description,
+    courtName: record.courtName || null,
+    lawyerName: record.lawyerName || null,
+    status: record.status || "نشط",
+    lastUpdateDate: record.lastUpdateDate?.toISOString() ?? record.createdAt?.toISOString() ?? new Date().toISOString(),
+  };
+}
+
+export function mapPrisonerCasePayload(body: Record<string, unknown>, prisonerId: number) {
+  return {
+    prisonerId,
+    description: String(body.description ?? "").trim(),
+    courtName: body.courtName ? String(body.courtName).trim() : null,
+    lawyerName: body.lawyerName ? String(body.lawyerName).trim() : null,
+    status: String(body.status ?? "نشط").trim(),
+  };
+}
+
+export function mapDbPrisonerTransaction(record: any) {
+  return {
+    id: record.id,
+    prisonerId: record.prisonerId,
+    date: record.date.toISOString(),
+    type: record.type,
+    amount: record.amount,
+    accountId: record.accountId || null,
+    accountName: record.account?.name || null,
+    costCenterId: record.costCenterId || null,
+    costCenterName: record.costCenter?.name || null,
+    notes: record.notes || "",
+  };
+}
+
+export function mapPrisonerTransactionPayload(body: Record<string, unknown>, prisonerId: number) {
+  return {
+    prisonerId,
+    date: body.date ? new Date(String(body.date)) : new Date(),
+    type: String(body.type ?? "EXPENSE").trim(),
+    amount: Number(body.amount ?? 0),
+    accountId: body.accountId ? Number(body.accountId) : null,
+    costCenterId: body.costCenterId ? Number(body.costCenterId) : null,
+    notes: String(body.notes ?? "").trim(),
+  };
+}
+
+export function mapDbSupporterContribution(record: any) {
+  return {
+    id: record.id,
+    prisonerId: record.prisonerId,
+    supporterId: record.supporterId,
+    supporterName: record.supporter?.name || "داعم غير معروف",
+    amount: record.amount,
+    notes: record.notes || "",
+    createdAt: record.createdAt.toISOString(),
+  };
+}
+
+export function mapSupporterContributionPayload(body: Record<string, unknown>, prisonerId: number) {
+  return {
+    prisonerId,
+    supporterId: Number(body.supporterId ?? 0),
+    amount: Number(body.amount ?? 0),
+    notes: String(body.notes ?? "").trim(),
+  };
+}
+
+export function mapDbPrisonerAttachment(record: any) {
+  return {
+    id: record.id,
+    prisonerId: record.prisonerId,
+    fileUrl: record.fileUrl,
+    type: record.type,
+    fileName: record.fileName,
+    mimeType: record.mimeType,
+    sizeBytes: record.sizeBytes,
+    createdAt: record.createdAt.toISOString(),
+  };
+}
+
+export function mapPrisonerAttachmentPayload(body: Record<string, unknown>, prisonerId: number) {
+  return {
+    prisonerId,
+    fileUrl: String(body.fileUrl ?? "").trim(),
+    type: String(body.type ?? "أخرى").trim(),
+    fileName: String(body.fileName ?? "attachment").trim(),
+    mimeType: String(body.mimeType ?? "application/octet-stream").trim(),
+    sizeBytes: Number(body.sizeBytes ?? 0),
+  };
+}
+
+export function mapDbPrisonerLog(record: any) {
+  return {
+    id: record.id,
+    prisonerId: record.prisonerId,
+    action: record.action,
+    details: record.details || "",
+    createdAt: record.date?.toISOString() ?? record.createdAt?.toISOString() ?? new Date().toISOString(),
+  };
+}
+
+export function mapPrisonerLogPayload(body: Record<string, unknown>, prisonerId: number) {
+  return {
+    prisonerId,
+    action: String(body.action ?? "").trim(),
+    details: String(body.details ?? "").trim(),
+    date: body.date ? new Date(String(body.date)) : new Date(),
+  };
+}
+
+export function mapDbSupporter(record: any) {
+  return {
+    id: record.id,
+    name: record.name,
+    type: record.type || "فرد",
+    contactInfo: record.contactInfo || record.phone || "",
+    phone: record.phone || "",
+    createdAt: record.createdAt.toISOString(),
+  };
+}
+
+export function mapSupporterPayload(body: Record<string, unknown>) {
+  return {
+    name: String(body.name ?? "").trim(),
+    type: String(body.type ?? "فرد").trim(),
+    contactInfo: String(body.contactInfo ?? body.phone ?? "").trim(),
+    phone: String(body.phone ?? body.contactInfo ?? "").trim(),
+  };
+}
+

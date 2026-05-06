@@ -40,9 +40,12 @@ export const APP_SECTIONS = [
   "foodBaskets",
   "reports",
   "activity",
+  "chat",
   "ai",
   "hospitalServices",
   "settings",
+  "attachments",
+  "workflow",
 ] as const;
 
 export type AppSection = (typeof APP_SECTIONS)[number];

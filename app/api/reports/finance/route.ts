@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
   const createdAtFilter = Object.keys(dateFilter).length > 0 ? { createdAt: dateFilter } : {};
 
   try {
-    const [topCases, averageCost, totals] = await Promise.all([
+    const [topCases, averageCost, totals, caseTotals] = await Promise.all([
       prisma.patientCase.findMany({
         where: createdAtFilter,
         orderBy: { spentAmount: 'desc' },
@@ -32,7 +32,11 @@ export async function GET(request: NextRequest) {
       }),
       prisma.patientCaseApproval.aggregate({
         where: createdAtFilter,
-        _sum: { amount: true, spentAmount: true }
+        _sum: { amount: true }
+      }),
+      prisma.patientCase.aggregate({
+        where: createdAtFilter,
+        _sum: { spentAmount: true }
       })
     ]);
 
@@ -42,8 +46,8 @@ export async function GET(request: NextRequest) {
         averageCostPerCase: averageCost._avg.spentAmount || 0,
         totalCases: averageCost._count._all,
         totalApproved: totals._sum.amount || 0,
-        totalSpent: totals._sum.spentAmount || 0,
-        surplus: (totals._sum.amount || 0) - (totals._sum.spentAmount || 0)
+        totalSpent: caseTotals._sum.spentAmount || 0,
+        surplus: (totals._sum.amount || 0) - (caseTotals._sum.spentAmount || 0)
       }
     });
   } catch (error: any) {

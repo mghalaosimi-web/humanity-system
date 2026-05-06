@@ -41,9 +41,12 @@ export const sectionIcons: Record<AppSection, NavIconName> = {
   pharmacy: "pharmacy",
   supplies: "boxes",
   foodBaskets: "boxes",
+  attachments: "boxes",
   finance: "finance",
   reports: "reports",
+  chat: "users",
   ai: "assistant",
+  workflow: "logs",
 };
 
 export const navigationGroups: NavigationGroup[] = [

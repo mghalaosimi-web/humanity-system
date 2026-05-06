@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ data: account }, { status: 201 });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: "Invalid data", details: error.errors }, { status: 400 });
+      return NextResponse.json({ error: "Invalid data", details: error.issues }, { status: 400 });
     }
     console.error("POST account error:", error);
     return NextResponse.json({ error: "Failed to create account" }, { status: 500 });

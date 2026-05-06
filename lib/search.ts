@@ -1,5 +1,5 @@
-import { prisma } from "@/lib/prisma";
-import { AuthSession } from "@/types/auth";
+﻿import { prisma } from "@/lib/prisma";
+import { AuthSession, USER_ROLES } from "@/types/auth";
 
 export interface SearchResult {
   id: string;
@@ -41,12 +41,12 @@ export class GlobalSearchService {
 
     const { text, filters } = this.parseQuery(query);
     const results: SearchResult[] = [];
-    const isManager = user.role === "مدير النظام" || user.role === "مالك النظام" || user.role === "نائب المدير";
+    const isManager = user.role === USER_ROLES[1] || user.role === USER_ROLES[0] || user.role === USER_ROLES[2];
 
     const canReadPatients = isManager || true; // Adjust according to real permissions
     const canReadCases = isManager || true;
-    const canReadFinance = isManager || user.role === "محاسب";
-    const canReadPharmacy = isManager || user.role === "صيدلي";
+    const canReadFinance = isManager || user.role === USER_ROLES[3];
+    const canReadPharmacy = isManager || user.role === USER_ROLES[4];
 
     const promises: Promise<void>[] = [];
 
@@ -54,19 +54,19 @@ export class GlobalSearchService {
     if (canReadPatients && (!Object.keys(filters).length || filters.patient || filters.phone)) {
       promises.push((async () => {
         const where: any = {};
-        if (filters.patient) where.name = { contains: filters.patient, mode: "insensitive" };
+        if (filters.patient) where.fullName = { contains: filters.patient, mode: "insensitive" };
         if (filters.phone) where.phone = { contains: filters.phone };
         if (text) {
           where.OR = [
-            { name: { contains: text, mode: "insensitive" } },
+            { fullName: { contains: text, mode: "insensitive" } },
             { phone: { contains: text } },
-            { governorate: { contains: text, mode: "insensitive" } }
+            { city: { contains: text, mode: "insensitive" } }
           ];
         }
 
         const patients = await prisma.patient.findMany({
           where,
-          select: { id: true, name: true, phone: true, governorate: true },
+          select: { id: true, fullName: true, phone: true, city: true },
           take: limit
         });
 
@@ -74,8 +74,8 @@ export class GlobalSearchService {
           results.push({
             id: `p-${p.id}`,
             type: "patient",
-            title: p.name,
-            description: `هاتف: ${p.phone || 'لا يوجد'} | محافظة: ${p.governorate || 'غير محدد'}`,
+            title: p.fullName,
+            description: `ظ‡ط§طھظپ: ${p.phone || 'ظ„ط§ ظٹظˆط¬ط¯'} | ظ…ط¯ظٹظ†ط©: ${p.city || 'ط؛ظٹط± ظ…ط­ط¯ط¯'}`,
             actionUrl: `/patients/${p.id}`
           });
         }
@@ -88,19 +88,19 @@ export class GlobalSearchService {
         const where: any = {};
         if (filters.case) where.caseNumber = { contains: filters.case, mode: "insensitive" };
         if (filters.hospital) where.hospital = { contains: filters.hospital, mode: "insensitive" };
-        if (filters.disease) where.disease = { contains: filters.disease, mode: "insensitive" };
+        if (filters.disease) where.diagnosis = { contains: filters.disease, mode: "insensitive" };
         if (text) {
           where.OR = [
             { caseNumber: { contains: text, mode: "insensitive" } },
-            { disease: { contains: text, mode: "insensitive" } },
+            { diagnosis: { contains: text, mode: "insensitive" } },
             { hospital: { contains: text, mode: "insensitive" } },
-            { doctor: { contains: text, mode: "insensitive" } },
+            { name: { contains: text, mode: "insensitive" } },
           ];
         }
 
         const cases = await prisma.case.findMany({
           where,
-          select: { id: true, caseNumber: true, disease: true, hospital: true, patient: { select: { name: true } } },
+          select: { id: true, caseNumber: true, diagnosis: true, hospital: true, name: true },
           take: limit
         });
 
@@ -108,8 +108,8 @@ export class GlobalSearchService {
           results.push({
             id: `c-${c.id}`,
             type: "case",
-            title: `حالة: ${c.caseNumber} - ${c.patient?.name || 'مجهول'}`,
-            description: `تشخيص: ${c.disease || 'غير محدد'} | مستشفى: ${c.hospital || 'غير محدد'}`,
+            title: `ط­ط§ظ„ط©: ${c.caseNumber} - ${c.name || 'ظ…ط¬ظ‡ظˆظ„'}`,
+            description: `طھط´ط®ظٹطµ: ${c.diagnosis || 'ط؛ظٹط± ظ…ط­ط¯ط¯'} | ظ…ط³طھط´ظپظ‰: ${c.hospital || 'ط؛ظٹط± ظ…ط­ط¯ط¯'}`,
             actionUrl: `/cases/${c.id}`
           });
         }
@@ -138,8 +138,8 @@ export class GlobalSearchService {
           results.push({
             id: `f-${app.id}`,
             type: "finance",
-            title: `اعتماد: ${app.approvalNumber}`,
-            description: `نوع: ${app.approvalType} | مبلغ: ${app.amount} | حالة: ${app.case?.caseNumber}`,
+            title: `ط§ط¹طھظ…ط§ط¯: ${app.approvalNumber}`,
+            description: `ظ†ظˆط¹: ${app.approvalType} | ظ…ط¨ظ„ط؛: ${app.amount} | ط­ط§ظ„ط©: ${app.case?.caseNumber}`,
             actionUrl: `/finance/approvals/${app.id}`
           });
         }
@@ -168,8 +168,8 @@ export class GlobalSearchService {
           results.push({
             id: `ph-${r.id}`,
             type: "pharmacy",
-            title: `دواء: ${r.medicine}`,
-            description: `مريض: ${r.patient} | كمية: ${r.quantity}`,
+            title: `ط¯ظˆط§ط،: ${r.medicine}`,
+            description: `ظ…ط±ظٹط¶: ${r.patient} | ظƒظ…ظٹط©: ${r.quantity}`,
             actionUrl: r.caseId ? `/cases/${r.caseId}` : `/pharmacy`
           });
         }

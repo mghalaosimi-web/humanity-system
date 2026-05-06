@@ -6,12 +6,14 @@ export const runtime = "nodejs";
 
 export async function PATCH(request: NextRequest) {
   const user = await requireAuth(request).catch(() => null);
-  if (user instanceof NextResponse || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (user instanceof NextResponse || !user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
   try {
     await markAllAsRead(user.id, user.role);
     return NextResponse.json({ message: "All notifications marked as read" });
-  } catch (error: any) {
+  } catch {
     return NextResponse.json({ error: "Failed to mark all as read" }, { status: 500 });
   }
 }

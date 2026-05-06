@@ -53,6 +53,7 @@ model User {
   prescriptions        Prescription[]         @relation("PrescriptionCreatedBy")
   stockMovements       PharmacyStockMovement[] @relation("StockMovementCreatedBy")
   externalDispenses    ExternalTreatmentDispense[] @relation("ExternalDispenseBy")
+  directDispenses      DirectPharmacyDispense[] @relation("DirectDispenseBy")
   treatmentApprovalsCreated TreatmentApproval[] @relation("TreatmentApprovalCreatedBy")
   treatmentApprovalsApproved TreatmentApproval[] @relation("TreatmentApprovalApprovedBy")
   notificationsReceived Notification[] @relation("NotificationToUser")
@@ -60,9 +61,14 @@ model User {
   uploadedAttachments Attachment[] @relation("AttachmentUploadedBy")
   workflowTriggered   WorkflowEvent[] @relation("WorkflowTriggeredBy")
   workflowResolved    WorkflowEvent[] @relation("WorkflowResolvedBy")
+  systemSettingsUpdated SystemSetting[] @relation("SystemSettingUpdatedBy")
   conversationsCreated Conversation[] @relation("ConversationCreatedBy")
   conversationParticipants ConversationParticipant[] @relation("ConversationParticipantUser")
   messagesSent        Message[] @relation("MessageSender")
+  assistantQueries    AssistantQuery[] @relation("UserAssistantQueries")
+  createdFinancialTransactions FinancialTransaction[] @relation("FinancialTransactionCreatedBy")
+  approvalRequestsCreated ApprovalRequest[] @relation("ApprovalRequestRequester")
+  approvalRequestsReviewed ApprovalRequest[] @relation("ApprovalRequestApprovedBy")
 }
 
 model Session {
@@ -105,6 +111,7 @@ model Case {
   dailyReports        DailyCaseReport[]
   settlements         CaseDeathSettlement[] @relation("DeathSettlementSourceCase")
   receivedSettlements CaseDeathSettlement[] @relation("DeathSettlementTargetCase")
+  conversations       Conversation[]
 }
 
 model Prisoner {
@@ -124,6 +131,12 @@ model Prisoner {
   usedAmount      Float    @default(0)
   notes           String   @default("")
   createdAt       DateTime @default(now())
+
+  cases           PrisonerCase[]
+  transactions    PrisonerTransaction[]
+  attachments     PrisonerAttachment[]
+  logs            PrisonerLog[]
+  contributions   SupporterContribution[]
 }
 
 model PharmacyRecord {
@@ -468,6 +481,7 @@ model Service {
   updatedAt    DateTime @updatedAt
 
   caseServices CaseService[]
+  patientCaseExpenses PatientCaseExpense[]
 }
 
 model PatientCase {
@@ -497,6 +511,7 @@ model PatientCase {
   prescriptions   Prescription[]
   stockMovements  PharmacyStockMovement[]
   convertedExternalDispenses ExternalTreatmentDispense[]
+  convertedDirectDispenses DirectPharmacyDispense[]
 }
 
 model CaseService {
@@ -596,6 +611,7 @@ model Medicine {
   prescriptionItems PrescriptionItem[]
   stockMovements    PharmacyStockMovement[]
   externalDispenses ExternalTreatmentDispense[]
+  directDispenses   DirectPharmacyDispense[]
 }
 
 model Prescription {
@@ -698,6 +714,30 @@ model ExternalTreatmentDispense {
   convertedCase   PatientCase? @relation(fields: [convertedCaseId], references: [id], onDelete: SetNull)
 }
 
+model DirectPharmacyDispense {
+  id              Int      @id @default(autoincrement())
+  patientName     String
+  patientPhone    String?
+  age             String?
+  diagnosis       String?
+  medicineId      Int?
+  medicineName    String
+  quantity        Float    @default(1)
+  unitPrice       Float    @default(0)
+  total           Float    @default(0)
+  notes           String?
+  isConverted     Boolean  @default(false)
+  convertedCaseId Int?
+  dispensedById   Int?
+  dispensedAt     DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  medicine        Medicine?    @relation(fields: [medicineId], references: [id], onDelete: SetNull)
+  dispensedBy     User?        @relation("DirectDispenseBy", fields: [dispensedById], references: [id], onDelete: SetNull)
+  convertedCase   PatientCase? @relation(fields: [convertedCaseId], references: [id], onDelete: SetNull)
+}
+
 model Notification {
   id          Int      @id @default(autoincrement())
   title       String
@@ -748,6 +788,8 @@ model WorkflowEvent {
   reason        String
   payload       String?  @db.Text
   createdAt     DateTime @default(now())
+
+
   resolvedAt    DateTime?
   resolvedById  Int?
   resolutionNote String?
@@ -802,4 +844,186 @@ model Message {
   @@index([conversationId, createdAt])
 }
 
+model AssistantQuery {
+  id             Int      @id @default(autoincrement())
+  userId         Int
+  question       String   @db.Text
+  answerSummary  String   @db.Text
+  createdAt      DateTime @default(now())
 
+  user           User     @relation("UserAssistantQueries", fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ApprovalRequest {
+  id          Int      @id @default(autoincrement())
+  requesterId Int
+  approvedById Int?
+  actionType  String
+  entityType  String
+  entityId    Int?
+  payload     String?  @db.Text
+  amount      Float    @default(0)
+  status      String
+  notes       String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  requester   User     @relation("ApprovalRequestRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  approvedBy  User?    @relation("ApprovalRequestApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  @@index([requesterId])
+  @@index([approvedById])
+  @@index([status])
+}
+
+model Account {
+  id          Int        @id @default(autoincrement())
+  code        String     @unique
+  name        String
+  type        String
+  parentId    Int?
+  isActive    Boolean    @default(true)
+  isLeaf      Boolean    @default(true)
+  level       Int        @default(1)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  parent      Account?   @relation("AccountHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Account[]  @relation("AccountHierarchy")
+  transactions FinancialTransaction[]
+  prisonerTransactions PrisonerTransaction[]
+
+  @@index([parentId])
+  @@index([type])
+}
+
+model CostCenter {
+  id           Int        @id @default(autoincrement())
+  code         String     @unique
+  name         String
+  description  String     @default("")
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  transactions FinancialTransaction[]
+  prisonerTransactions PrisonerTransaction[]
+}
+
+model FinancialTransaction {
+  id              Int         @id @default(autoincrement())
+  transactionType String
+  amount          Float
+  date            DateTime    @default(now())
+  notes           String      @default("")
+  accountId       Int
+  costCenterId    Int?
+  entityType      String?
+  entityId        Int?
+  createdById     Int?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  account         Account     @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  costCenter      CostCenter? @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
+  createdBy       User?       @relation("FinancialTransactionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([accountId])
+  @@index([costCenterId])
+  @@index([date])
+}
+
+model PrisonerCase {
+  id             Int      @id @default(autoincrement())
+  prisonerId     Int
+  description    String
+  courtName      String?
+  lawyerName     String?
+  status         String   @default("ظ†ط´ط·")
+  lastUpdateDate DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  prisoner       Prisoner @relation(fields: [prisonerId], references: [id], onDelete: Cascade)
+
+  @@index([prisonerId])
+}
+
+model PrisonerTransaction {
+  id           Int        @id @default(autoincrement())
+  prisonerId   Int
+  date         DateTime   @default(now())
+  type         String
+  amount       Float
+  accountId    Int?
+  costCenterId Int?
+  notes        String     @default("")
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  prisoner     Prisoner   @relation(fields: [prisonerId], references: [id], onDelete: Cascade)
+  account      Account?   @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  costCenter   CostCenter? @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
+
+  @@index([prisonerId])
+  @@index([accountId])
+  @@index([costCenterId])
+}
+
+model PrisonerAttachment {
+  id          Int      @id @default(autoincrement())
+  prisonerId  Int
+  fileUrl     String
+  type        String   @default("ط£ط®ط±ظ‰")
+  fileName    String
+  mimeType    String
+  sizeBytes   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  prisoner    Prisoner @relation(fields: [prisonerId], references: [id], onDelete: Cascade)
+
+  @@index([prisonerId])
+}
+
+model PrisonerLog {
+  id          Int      @id @default(autoincrement())
+  prisonerId  Int
+  action      String
+  details     String   @default("")
+  date        DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  prisoner    Prisoner @relation(fields: [prisonerId], references: [id], onDelete: Cascade)
+
+  @@index([prisonerId])
+}
+
+model Supporter {
+  id            Int      @id @default(autoincrement())
+  name          String
+  type          String   @default("ظپط±ط¯")
+  contactInfo   String   @default("")
+  phone         String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  contributions SupporterContribution[]
+}
+
+model SupporterContribution {
+  id           Int      @id @default(autoincrement())
+  prisonerId   Int
+  supporterId  Int
+  amount       Float    @default(0)
+  notes        String   @default("")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  prisoner     Prisoner  @relation(fields: [prisonerId], references: [id], onDelete: Cascade)
+  supporter    Supporter @relation(fields: [supporterId], references: [id], onDelete: Cascade)
+
+  @@index([prisonerId])
+  @@index([supporterId])
+}

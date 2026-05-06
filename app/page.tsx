@@ -47,6 +47,15 @@ export default function Home() {
   const { entries: auditEntries } = useAuditLog();
   const { latestItems: notifications, unreadCount } = useNotifications();
   const { records: medicines } = usePharmacyData();
+  const isEndingSoon = (approvedAmount: number, usedAmount: number, approvedType?: string) =>
+    !approvedType?.includes("ظ…ظپطھظˆط­") &&
+    approvedAmount > 0 &&
+    usedAmount < approvedAmount &&
+    usedAmount >= approvedAmount * 0.8;
+  const isEnded = (approvedAmount: number, usedAmount: number, approvedType?: string) =>
+    !approvedType?.includes("ظ…ظپطھظˆط­") &&
+    approvedAmount > 0 &&
+    usedAmount >= approvedAmount;
 
   const lowStockMeds = medicines.filter((m: any) => m.stockQuantity <= m.minStockAlert);
 
@@ -64,19 +73,17 @@ export default function Home() {
     ...prisoners.filter((item) => item.referredToSanaa),
   ];
   const endingSoonCount =
-    cases.filter((item) => getCaseFinancialStatus(item) === "قارب على الانتهاء")
+    cases.filter((item) => isEndingSoon(item.approvedAmount, item.usedAmount, item.approvedType))
       .length +
-    prisoners.filter(
-      (item) => getPrisonerFinancialStatus(item) === "قارب على الانتهاء",
-    ).length;
+    prisoners.filter((item) => isEndingSoon(item.approvedAmount, item.usedAmount, item.approvedType)).length;
   const endedCount =
-    cases.filter((item) => getCaseFinancialStatus(item) === "منتهي").length +
-    prisoners.filter((item) => getPrisonerFinancialStatus(item) === "منتهي").length;
+    cases.filter((item) => isEnded(item.approvedAmount, item.usedAmount, item.approvedType)).length +
+    prisoners.filter((item) => isEnded(item.approvedAmount, item.usedAmount, item.approvedType)).length;
   const urgentCases = cases.filter(
     (item) =>
       item.caseType === "حالة حرجة" ||
-      getCaseFinancialStatus(item) === "قارب على الانتهاء" ||
-      getCaseFinancialStatus(item) === "منتهي",
+      isEndingSoon(item.approvedAmount, item.usedAmount, item.approvedType) ||
+      isEnded(item.approvedAmount, item.usedAmount, item.approvedType),
   );
   const quickSections: AppSection[] = user
     ? getAllowedSections(user.role)

@@ -153,7 +153,6 @@ export async function POST(request: NextRequest) {
     });
 
     // 5. Audit Log
-    });
 
     // Check Case Balance Threshold (Customizable via settings)
     const updatedCase = await prisma.patientCase.findUnique({ where: { id: caseId } });

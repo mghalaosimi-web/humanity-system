@@ -1,10 +1,10 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getSystemSettings } from "@/lib/services/system-settings";
 import { requireAuth } from "@/lib/guards";
 
 export const runtime = "nodejs";
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   const user = await requireAuth(request).catch(() => null);
   if (!user || user instanceof NextResponse) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

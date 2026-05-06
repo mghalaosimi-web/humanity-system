@@ -62,7 +62,11 @@ export function CurrentUserProvider({
 
     try {
       const session = await tryFetch();
-      setStoredUser(session);
+      if (session) {
+        setStoredUser(session);
+      } else {
+        clearStoredUser();
+      }
       return session;
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {

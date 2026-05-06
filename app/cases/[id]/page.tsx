@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import CaseChatPanel from "@/components/chat/case-chat-panel";
 import LoadingBlock from "@/components/feedback/loading-block";
 import { useToast } from "@/components/feedback/toast-provider";
 import ProtectedPage from "@/components/layout/protected-page";
@@ -82,12 +83,20 @@ const emptyDailyReportForm: DailyCaseReportFormValues = {
   notes: "",
 };
 
+const CASE_TABS = [
+  { key: "details", label: "تفاصيل الحالة" },
+  { key: "chat", label: "الدردشة" },
+] as const;
+
+type CaseTabKey = (typeof CASE_TABS)[number]["key"];
+
 export default function CaseDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const toast = useToast();
   const { user } = useCurrentUser();
   const [caseId, setCaseId] = useState<number | null>(null);
   const [record, setRecord] = useState<CaseRecord | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<CaseTabKey>("details");
   const [approvalForm, setApprovalForm] = useState(emptyApprovalForm);
   const [expenseForm, setExpenseForm] = useState(emptyExpenseForm);
   const [deathForm, setDeathForm] = useState(emptyDeathForm);
@@ -270,6 +279,25 @@ export default function CaseDetailsPage({ params }: { params: Promise<{ id: stri
           <MetricCard title="الفائض / العجز" value={formatCurrency(deathSurplus || deathDeficit)} />
         </section>
 
+        <section className="flex flex-wrap gap-3">
+          {CASE_TABS.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveTab(tab.key)}
+              className={`rounded-2xl px-4 py-3 text-sm font-black transition ${
+                activeTab === tab.key
+                  ? "bg-[var(--accent)] text-slate-950 shadow-[0_10px_30px_var(--accent-ring)]"
+                  : "border border-[var(--border-color)] bg-[var(--surface-2)] text-[var(--text-muted)] hover:border-[var(--accent)]/40 hover:text-[var(--accent)]"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </section>
+
+        {activeTab === "details" ? (
+          <>
         <section className="grid gap-6 xl:grid-cols-2">
           <Panel title="إضافة اعتماد جديد">
             <div className="grid gap-4 md:grid-cols-2">
@@ -579,6 +607,16 @@ export default function CaseDetailsPage({ params }: { params: Promise<{ id: stri
             />
           </Panel>
         </section>
+          </>
+        ) : null}
+
+        {activeTab === "chat" ? (
+          <section>
+            <Panel title="الدردشة">
+              <CaseChatPanel caseId={caseId} />
+            </Panel>
+          </section>
+        ) : null}
       </div>
     </ProtectedPage>
   );

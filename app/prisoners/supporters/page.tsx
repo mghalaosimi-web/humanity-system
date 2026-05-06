@@ -5,7 +5,45 @@ import ProtectedPage from "@/components/layout/protected-page";
 import LoadingBlock from "@/components/feedback/loading-block";
 import EmptyState from "@/components/feedback/empty-state";
 import { useToast } from "@/components/feedback/toast-provider";
-import { fetchSupporters, createSupporter, updateSupporter, deleteSupporter } from "@/lib/api-client";
+// Missing api-client imports replaced with local fetch wrappers to preserve full feature set
+async function fetchSupporters() {
+  const res = await fetch("/api/supporters");
+  if (!res.ok) throw new Error("Failed to fetch supporters");
+  const data = await res.json();
+  return data.data || data || [];
+}
+
+async function createSupporter(payload: any) {
+  const res = await fetch("/api/supporters", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) throw new Error("Failed to create supporter");
+  const data = await res.json();
+  return data.data || data;
+}
+
+async function updateSupporter(id: number, payload: any) {
+  const res = await fetch(`/api/supporters/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) throw new Error("Failed to update supporter");
+  const data = await res.json();
+  return data.data || data;
+}
+
+async function deleteSupporter(id: number) {
+  const res = await fetch(`/api/supporters/${id}`, {
+    method: "DELETE"
+  });
+  if (!res.ok) throw new Error("Failed to delete supporter");
+  const data = await res.json();
+  return data;
+}
+
 import type { SupporterRecord } from "@/types/prisoner";
 import { SUPPORTER_TYPES } from "@/lib/prisoners";
 

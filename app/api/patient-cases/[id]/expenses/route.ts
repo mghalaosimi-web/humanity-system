@@ -33,6 +33,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
      actor = await requireApiAccess(request, "cases", "create");
      if (actor instanceof NextResponse) return actor;
   }
+  if (!actor || actor instanceof NextResponse) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
   try {
     const caseId = parseInt(resolvedParams.id);

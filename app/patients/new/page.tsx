@@ -13,7 +13,7 @@ export default function NewPatientPage() {
     fullName: "",
     phone: "",
     age: "",
-    gender: "ذكر",
+    gender: "ط°ظƒط±",
     city: "",
     companionName: "",
     companionPhone: "",
@@ -23,7 +23,7 @@ export default function NewPatientPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.fullName) {
-      setError("الاسم الكامل مطلوب");
+      setError("ط§ظ„ط§ط³ظ… ط§ظ„ظƒط§ظ…ظ„ ظ…ط·ظ„ظˆط¨");
       return;
     }
 
@@ -38,11 +38,12 @@ export default function NewPatientPage() {
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "فشل في حفظ المريض");
+      if (!res.ok) throw new Error(data.error || "ظپط´ظ„ ظپظٹ ط­ظپط¸ ط§ظ„ظ…ط±ظٹط¶");
 
-      router.push(\`/patients/\${data.data.id}\`);
+      router.push(`/patients/${data.data.id}`);
     } catch (err: any) {
       setError(err.message);
+    } finally {
       setLoading(false);
     }
   };
@@ -52,14 +53,14 @@ export default function NewPatientPage() {
       <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="mb-8 flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-black text-white">إضافة مريض جديد</h1>
-            <p className="mt-2 text-slate-400">سجل بيانات المريض الأساسية لفتح ملف علاجي.</p>
+            <h1 className="text-3xl font-black text-white">ط¥ط¶ط§ظپط© ظ…ط±ظٹط¶ ط¬ط¯ظٹط¯</h1>
+            <p className="mt-2 text-slate-400">ط³ط¬ظ„ ط¨ظٹط§ظ†ط§طھ ط§ظ„ظ…ط±ظٹط¶ ط§ظ„ط£ط³ط§ط³ظٹط© ظ„ظپطھط­ ظ…ظ„ظپ ط¹ظ„ط§ط¬ظٹ.</p>
           </div>
           <Link
             href="/patients"
             className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-slate-300 hover:bg-white/10 transition"
           >
-            العودة للقائمة
+            ط§ظ„ط¹ظˆط¯ط© ظ„ظ„ظ‚ط§ط¦ظ…ط©
           </Link>
         </div>
 
@@ -72,7 +73,7 @@ export default function NewPatientPage() {
         <form onSubmit={handleSubmit} className="space-y-6 rounded-[2rem] border border-white/10 bg-white/5 p-8">
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
             <div>
-              <label className="mb-2 block text-sm font-semibold text-slate-300">الاسم الكامل *</label>
+              <label className="mb-2 block text-sm font-semibold text-slate-300">ط§ظ„ط§ط³ظ… ط§ظ„ظƒط§ظ…ظ„ *</label>
               <input
                 required
                 type="text"
@@ -82,7 +83,7 @@ export default function NewPatientPage() {
               />
             </div>
             <div>
-              <label className="mb-2 block text-sm font-semibold text-slate-300">رقم الهاتف</label>
+              <label className="mb-2 block text-sm font-semibold text-slate-300">ط±ظ‚ظ… ط§ظ„ظ‡ط§طھظپ</label>
               <input
                 type="tel"
                 value={form.phone}
@@ -91,7 +92,7 @@ export default function NewPatientPage() {
               />
             </div>
             <div>
-              <label className="mb-2 block text-sm font-semibold text-slate-300">العمر</label>
+              <label className="mb-2 block text-sm font-semibold text-slate-300">ط§ظ„ط¹ظ…ط±</label>
               <input
                 type="number"
                 value={form.age}
@@ -100,18 +101,18 @@ export default function NewPatientPage() {
               />
             </div>
             <div>
-              <label className="mb-2 block text-sm font-semibold text-slate-300">الجنس</label>
+              <label className="mb-2 block text-sm font-semibold text-slate-300">ط§ظ„ط¬ظ†ط³</label>
               <select
                 value={form.gender}
                 onChange={(e) => setForm({ ...form, gender: e.target.value })}
                 className="w-full rounded-xl border border-white/10 bg-slate-950/50 px-4 py-3 text-white outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
               >
-                <option value="ذكر">ذكر</option>
-                <option value="أنثى">أنثى</option>
+                <option value="ط°ظƒط±">ط°ظƒط±</option>
+                <option value="ط£ظ†ط«ظ‰">ط£ظ†ط«ظ‰</option>
               </select>
             </div>
             <div>
-              <label className="mb-2 block text-sm font-semibold text-slate-300">المدينة / المحافظة</label>
+              <label className="mb-2 block text-sm font-semibold text-slate-300">ط§ظ„ظ…ط¯ظٹظ†ط© / ط§ظ„ظ…ط­ط§ظپط¸ط©</label>
               <input
                 type="text"
                 value={form.city}
@@ -122,11 +123,11 @@ export default function NewPatientPage() {
           </div>
 
           <hr className="border-white/5" />
-          
-          <h3 className="text-lg font-bold text-white">بيانات المرافق</h3>
+
+          <h3 className="text-lg font-bold text-white">ط¨ظٹط§ظ†ط§طھ ط§ظ„ظ…ط±ط§ظپظ‚</h3>
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
             <div>
-              <label className="mb-2 block text-sm font-semibold text-slate-300">اسم المرافق</label>
+              <label className="mb-2 block text-sm font-semibold text-slate-300">ط§ط³ظ… ط§ظ„ظ…ط±ط§ظپظ‚</label>
               <input
                 type="text"
                 value={form.companionName}
@@ -135,7 +136,7 @@ export default function NewPatientPage() {
               />
             </div>
             <div>
-              <label className="mb-2 block text-sm font-semibold text-slate-300">رقم هاتف المرافق</label>
+              <label className="mb-2 block text-sm font-semibold text-slate-300">ط±ظ‚ظ… ظ‡ط§طھظپ ط§ظ„ظ…ط±ط§ظپظ‚</label>
               <input
                 type="tel"
                 value={form.companionPhone}
@@ -148,7 +149,7 @@ export default function NewPatientPage() {
           <hr className="border-white/5" />
 
           <div>
-            <label className="mb-2 block text-sm font-semibold text-slate-300">ملاحظات إضافية</label>
+            <label className="mb-2 block text-sm font-semibold text-slate-300">ظ…ظ„ط§ط­ط¸ط§طھ ط¥ط¶ط§ظپظٹط©</label>
             <textarea
               rows={3}
               value={form.notes}
@@ -163,7 +164,7 @@ export default function NewPatientPage() {
               disabled={loading}
               className="rounded-xl bg-emerald-500 px-8 py-3 font-bold text-white transition hover:bg-emerald-600 disabled:opacity-50"
             >
-              {loading ? "جارٍ الحفظ..." : "حفظ بيانات المريض"}
+              {loading ? "ط¬ط§ط±ظچ ط§ظ„ط­ظپط¸..." : "ط­ظپط¸ ط¨ظٹط§ظ†ط§طھ ط§ظ„ظ…ط±ظٹط¶"}
             </button>
           </div>
         </form>

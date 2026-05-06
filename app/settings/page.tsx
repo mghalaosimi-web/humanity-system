@@ -82,7 +82,7 @@ export default function SettingsPage() {
   const isOwner = user?.role === "مالك النظام";
   const isManager = user?.role === "مدير النظام";
   const isAdmin = user?.role === "نائب المدير";
-  
+
   const canEdit = isManager || isAdmin;
 
   useEffect(() => {
@@ -155,11 +155,10 @@ export default function SettingsPage() {
             <button
               key={group.id}
               onClick={() => setActiveTab(group.id)}
-              className={`shrink-0 rounded-2xl px-6 py-3 text-sm font-bold transition-all ${
-                activeTab === group.id 
-                  ? "bg-sky-500 text-white shadow-lg shadow-sky-500/20" 
-                  : "bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white"
-              }`}
+              className={`shrink-0 rounded-2xl px-6 py-3 text-sm font-bold transition-all ${activeTab === group.id
+                ? "bg-sky-500 text-white shadow-lg shadow-sky-500/20"
+                : "bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white"
+                }`}
             >
               {group.label}
             </button>
@@ -182,7 +181,7 @@ export default function SettingsPage() {
                     <p className="text-sm text-slate-400">{s.description}</p>
                     <code className="mt-1 block text-[10px] text-slate-600 font-mono">{s.key}</code>
                   </div>
-                  
+
                   <div className="flex items-center gap-4">
                     {s.type === "boolean" ? (
                       <button
@@ -202,7 +201,7 @@ export default function SettingsPage() {
                         value={localValues[s.key] ?? ""}
                         disabled={!canEdit}
                         onChange={e => setLocalValues(prev => ({ ...prev, [s.key]: e.target.value }))}
-                        onBlur={() => { if(canEdit) handleSave(s.key, s.type, activeTab); }}
+                        onBlur={() => { if (canEdit) handleSave(s.key, s.type, activeTab); }}
                         className="rounded-xl border border-white/10 bg-slate-900 px-4 py-2 text-white outline-none focus:border-sky-500 w-full md:w-64 disabled:opacity-50"
                       />
                     )}
@@ -210,6 +209,45 @@ export default function SettingsPage() {
                 </div>
               </div>
             ))
+          )}
+
+          {/* Additional Actions for System Tab */}
+          {activeTab === "system" && canEdit && (
+            <div className="mt-8 rounded-3xl border border-sky-500/30 bg-sky-500/5 p-6">
+              <h3 className="text-xl font-bold text-white mb-4">أدوات النظام المتقدمة</h3>
+              <div className="flex flex-col md:flex-row gap-4">
+                <button
+                  onClick={async () => {
+                    if (!confirm("هل أنت متأكد من إنشاء نسخة احتياطية الآن؟")) return;
+                    try {
+                      const res = await fetch('/api/backup', { method: 'POST' });
+                      if (res.ok) {
+                        alert("تم إنشاء النسخة بنجاح وسيتم رفعها للسحابة.");
+                      } else {
+                        alert("حدث خطأ أثناء إنشاء النسخة.");
+                      }
+                    } catch (e) {
+                      alert("فشل الاتصال بالخادم.");
+                    }
+                  }}
+                  className="flex items-center gap-2 rounded-xl bg-sky-600 px-6 py-3 font-bold text-white transition-all hover:bg-sky-500"
+                >
+                  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+                  </svg>
+                  إنشاء نسخة احتياطية
+                </button>
+                <button
+                  onClick={() => alert("يرجى التواصل مع الدعم الفني لاستعادة قاعدة البيانات الحية لتفادي فقدان بيانات الجلسات النشطة.")}
+                  className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-6 py-3 font-bold text-white transition-all hover:bg-slate-700"
+                >
+                  <svg className="h-5 w-5 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                  </svg>
+                  استعادة نسخة
+                </button>
+              </div>
+            </div>
           )}
         </div>
       </div>

@@ -1,28 +1,32 @@
-import type {
+﻿import type {
   AppSection,
   AppUser,
   EmployeePermissionRecord,
   PermissionAction,
   UserRole,
 } from "@/types/auth";
+import { USER_ROLES } from "@/types/auth";
 
-export const OWNER_ROLE = "مالك النظام" as const;
-export const MANAGER_ROLE = "مدير النظام" as const;
+export const OWNER_ROLE = USER_ROLES[0];
+export const MANAGER_ROLE = USER_ROLES[1];
 
 export const SECTION_LABELS: Record<AppSection, string> = {
-  dashboard: "الرئيسية",
-  cases: "الحالات",
-  prisoners: "السجناء",
-  employees: "الموظفون",
-  finance: "المالية",
-  pharmacy: "الصيدلية",
-  supplies: "المستلزمات الطبية",
-  foodBaskets: "السلات الغذائية",
-  reports: "التقارير",
-  activity: "سجل النشاط",
-  ai: "المساعد الذكي",
-  hospitalServices: "خدمات المستشفى",
-  settings: "الإعدادات",
+  dashboard: "ط§ظ„ط±ط¦ظٹط³ظٹط©",
+  cases: "ط§ظ„ط­ط§ظ„ط§طھ",
+  prisoners: "ط§ظ„ط³ط¬ظ†ط§ط،",
+  employees: "ط§ظ„ظ…ظˆط¸ظپظˆظ†",
+  finance: "ط§ظ„ظ…ط§ظ„ظٹط©",
+  pharmacy: "ط§ظ„طµظٹط¯ظ„ظٹط©",
+  supplies: "ط§ظ„ظ…ط³طھظ„ط²ظ…ط§طھ ط§ظ„ط·ط¨ظٹط©",
+  foodBaskets: "ط§ظ„ط³ظ„ط§طھ ط§ظ„ط؛ط°ط§ط¦ظٹط©",
+  attachments: "المرفقات",
+  reports: "ط§ظ„طھظ‚ط§ط±ظٹط±",
+  activity: "ط³ط¬ظ„ ط§ظ„ظ†ط´ط§ط·",
+  chat: "الدردشة",
+  ai: "ط§ظ„ظ…ط³ط§ط¹ط¯ ط§ظ„ط°ظƒظٹ",
+  hospitalServices: "ط®ط¯ظ…ط§طھ ط§ظ„ظ…ط³طھط´ظپظ‰",
+  settings: "ط§ظ„ط¥ط¹ط¯ط§ط¯ط§طھ",
+  workflow: "سير العمل",
 };
 
 export const SECTION_PATHS: Record<AppSection, string> = {
@@ -34,11 +38,14 @@ export const SECTION_PATHS: Record<AppSection, string> = {
   pharmacy: "/pharmacy",
   supplies: "/supplies",
   foodBaskets: "/food-baskets",
+  attachments: "/attachments",
   reports: "/reports",
   activity: "/activity",
+  chat: "/chat",
   ai: "/ai",
   hospitalServices: "/hospital-services",
   settings: "/settings",
+  workflow: "/workflow",
 };
 
 type SectionAccess = Record<PermissionAction, boolean>;
@@ -74,16 +81,19 @@ function buildEmptyPermissions(): PermissionMap {
     pharmacy: { ...emptySectionAccess },
     supplies: { ...emptySectionAccess },
     foodBaskets: { ...emptySectionAccess },
+    attachments: { ...emptySectionAccess },
     reports: { ...emptySectionAccess },
     activity: { ...emptySectionAccess },
+    chat: { ...emptySectionAccess },
     ai: { ...emptySectionAccess },
     hospitalServices: { ...emptySectionAccess },
     settings: { ...emptySectionAccess },
+    workflow: { ...emptySectionAccess },
   };
 }
 
 export const rolePermissionMatrix: Record<UserRole, PermissionMap> = {
-  "مالك النظام": {
+  [OWNER_ROLE]: {
     dashboard: createSectionAccess(true, true, true, true, true, true),
     cases: createSectionAccess(true, true, true, true, true, true),
     prisoners: createSectionAccess(true, true, true, true, true, true),
@@ -92,13 +102,16 @@ export const rolePermissionMatrix: Record<UserRole, PermissionMap> = {
     pharmacy: createSectionAccess(true, true, true, true, true, true),
     supplies: createSectionAccess(true, true, true, true, true, true),
     foodBaskets: createSectionAccess(true, true, true, true, true, true),
+    attachments: createSectionAccess(true, true, true, true, true, true),
     reports: createSectionAccess(true, true, true, true, true, true),
     activity: createSectionAccess(true, true, true, true, true, true),
+    chat: createSectionAccess(true, true, true, true, true, true),
     ai: createSectionAccess(true, true, true, true, true, true),
     hospitalServices: createSectionAccess(true, true, true, true, true, true),
     settings: createSectionAccess(true, true, true, true, true, true),
+    workflow: createSectionAccess(true, true, true, true, true, true),
   },
-  "مدير النظام": {
+  [MANAGER_ROLE]: {
     ...buildEmptyPermissions(),
     cases: createSectionAccess(true, true, true, true, true, true),
     prisoners: createSectionAccess(true, true, true, true, true, true),
@@ -107,13 +120,16 @@ export const rolePermissionMatrix: Record<UserRole, PermissionMap> = {
     pharmacy: createSectionAccess(true, true, true, true, true, true),
     supplies: createSectionAccess(true, true, true, true, true, true),
     foodBaskets: createSectionAccess(true, true, true, true, true, true),
+    attachments: createSectionAccess(true, true, true, true, true, true),
     reports: createSectionAccess(true, true, true, true, true, true),
     activity: createSectionAccess(true, false, false, true, false, true),
+    chat: createSectionAccess(true, true, true, true, false, false),
     ai: createSectionAccess(true, false, false, false, false, false),
     hospitalServices: createSectionAccess(true, true, true, true, true, true),
     settings: createSectionAccess(true, true, true, true, true, false),
+    workflow: createSectionAccess(true, true, true, true, true, false),
   },
-  "نائب المدير": {
+  [USER_ROLES[2]]: {
     ...buildEmptyPermissions(),
     cases: createSectionAccess(true, true, true, false, true, true),
     prisoners: createSectionAccess(true, true, true, false, true, true),
@@ -122,25 +138,31 @@ export const rolePermissionMatrix: Record<UserRole, PermissionMap> = {
     foodBaskets: createSectionAccess(true, false, false, false, false, true),
     reports: createSectionAccess(true, false, false, false, false, true),
     activity: createSectionAccess(true, false, false, false, false, true),
+    chat: createSectionAccess(true, true, true, false, false, false),
     ai: createSectionAccess(true, false, false, false, false, false),
+    attachments: createSectionAccess(true, true, true, false, false, false),
+    workflow: createSectionAccess(true, false, false, false, true, false),
   },
-  محاسب: {
+  [USER_ROLES[3]]: {
     ...buildEmptyPermissions(),
     finance: createSectionAccess(true, false, false, false, false, true),
     foodBaskets: createSectionAccess(true, false, false, false, false, true),
     reports: createSectionAccess(true, false, false, false, false, true),
     activity: createSectionAccess(true, false, false, false, false, true),
+    attachments: createSectionAccess(true, false, false, false, false, false),
   },
-  صيدلي: {
+  [USER_ROLES[4]]: {
     ...buildEmptyPermissions(),
     cases: createSectionAccess(true, false, false, false, false, false),
     pharmacy: createSectionAccess(true, true, true, true, false, true),
   },
-  إداري: {
+  [USER_ROLES[5]]: {
     ...buildEmptyPermissions(),
     cases: createSectionAccess(true, true, true, false, false, false),
     prisoners: createSectionAccess(true, true, true, false, false, false),
     foodBaskets: createSectionAccess(true, true, true, false, false, false),
+    attachments: createSectionAccess(true, true, true, false, false, false),
+    chat: createSectionAccess(true, true, true, false, false, false),
   },
 };
 
@@ -166,8 +188,8 @@ export function getEffectivePermissions(
 ) {
   let defaults = getDefaultPermissions(role);
   if (!defaults) {
-    console.error(`Error: Unknown role "${role}" provided. Falling back to "إداري" permissions temporarily to prevent crash.`);
-    defaults = getDefaultPermissions("إداري");
+    console.error(`Error: Unknown role "${role}" provided. Falling back to "ط¥ط¯ط§ط±ظٹ" permissions temporarily to prevent crash.`);
+    defaults = getDefaultPermissions(USER_ROLES[5]);
   }
 
   const merged: PermissionMap = {
@@ -179,15 +201,18 @@ export function getEffectivePermissions(
     pharmacy: { ...defaults.pharmacy },
     supplies: { ...defaults.supplies },
     foodBaskets: { ...defaults.foodBaskets },
+    attachments: { ...defaults.attachments },
     reports: { ...defaults.reports },
     activity: { ...defaults.activity },
+    chat: { ...defaults.chat },
     ai: { ...defaults.ai },
     hospitalServices: { ...defaults.hospitalServices },
     settings: { ...defaults.settings },
+    workflow: { ...defaults.workflow },
   };
 
-  // مالك النظام له كامل الصلاحيات دائماً، وتُتجاهل أي تجاوزات (overrides) قد تكون محفوظة بالخطأ
-  if (role === "مالك النظام") {
+  // ظ…ط§ظ„ظƒ ط§ظ„ظ†ط¸ط§ظ… ظ„ظ‡ ظƒط§ظ…ظ„ ط§ظ„طµظ„ط§ط­ظٹط§طھ ط¯ط§ط¦ظ…ط§ظ‹طŒ ظˆطھظڈطھط¬ط§ظ‡ظ„ ط£ظٹ طھط¬ط§ظˆط²ط§طھ (overrides) ظ‚ط¯ طھظƒظˆظ† ظ…ط­ظپظˆط¸ط© ط¨ط§ظ„ط®ط·ط£
+  if (role === OWNER_ROLE) {
     return merged;
   }
 
@@ -245,12 +270,12 @@ export function permissionsToSections(role: UserRole) {
 }
 
 export const permissionsMap = {
-  "مالك النظام": permissionsToSections("مالك النظام"),
-  "مدير النظام": permissionsToSections("مدير النظام"),
-  "نائب المدير": permissionsToSections("نائب المدير"),
-  محاسب: permissionsToSections("محاسب"),
-  صيدلي: permissionsToSections("صيدلي"),
-  إداري: permissionsToSections("إداري"),
+  [OWNER_ROLE]: permissionsToSections(OWNER_ROLE),
+  [MANAGER_ROLE]: permissionsToSections(MANAGER_ROLE),
+  [USER_ROLES[2]]: permissionsToSections(USER_ROLES[2]),
+  [USER_ROLES[3]]: permissionsToSections(USER_ROLES[3]),
+  [USER_ROLES[4]]: permissionsToSections(USER_ROLES[4]),
+  [USER_ROLES[5]]: permissionsToSections(USER_ROLES[5]),
 };
 
 export function canAccessSection(

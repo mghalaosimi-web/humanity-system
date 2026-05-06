@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { ReactNode, useState } from "react";
 import dynamic from "next/dynamic";
@@ -11,6 +11,7 @@ import { logoutSession } from "@/lib/api-client";
 import { addAuditEntry } from "@/lib/audit";
 import { SECTION_LABELS, SECTION_PATHS, getAllowedSections } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
+import { ACCOUNT_STATUSES } from "@/types/auth";
 
 const TopNavQuickSettings = dynamic(() => import("@/components/layout/top-nav-quick-settings"), {
   loading: () => (
@@ -49,7 +50,7 @@ export default function TopNav({ placement, visible, positionClass }: TopNavProp
 
   const isOperationalUser =
     !!user &&
-    user.accountStatus === "نشط" &&
+    user.accountStatus === ACCOUNT_STATUSES[3] &&
     user.phoneVerified &&
     user.firstLoginCompleted &&
     !user.mustChangePassword;
@@ -69,10 +70,10 @@ export default function TopNav({ placement, visible, positionClass }: TopNavProp
 
   const handleLogout = async () => {
     addAuditEntry({
-      action: "خروج",
-      module: "الجلسة",
+      action: "ط·آ·ط¢آ·ط·آ¢ط¢آ®ط·آ·ط¢آ·ط·آ¢ط¢آ±ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ ط·آ·ط¢آ·ط·آ¢ط¢آ¬",
+      module: "ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ·ط·آ¢ط¢آ¬ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ·ط·آ¢ط¢آ³ط·آ·ط¢آ·ط·آ¢ط¢آ©",
       actor: user,
-      details: "تسجيل خروج من النظام.",
+      details: "ط·آ·ط¢آ·ط·آ¹ط¢آ¾ط·آ·ط¢آ·ط·آ¢ط¢آ³ط·آ·ط¢آ·ط·آ¢ط¢آ¬ط·آ·ط¢آ¸ط·آ¸ط¢آ¹ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع† ط·آ·ط¢آ·ط·آ¢ط¢آ®ط·آ·ط¢آ·ط·آ¢ط¢آ±ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ ط·آ·ط¢آ·ط·آ¢ط¢آ¬ ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ  ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ ط·آ·ط¢آ·ط·آ¢ط¢آ¸ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦.",
     });
 
     try {
@@ -87,14 +88,12 @@ export default function TopNav({ placement, visible, positionClass }: TopNavProp
 
   return (
     <>
-      <header
-        className={`${positionClass} z-50 transition-transform duration-300 ${visibilityClass}`}
-      >
+      <header className={`${positionClass} z-50 transition-transform duration-300 ${visibilityClass}`}>
         <div className={`mx-auto w-[min(100%-1rem,92rem)] ${headerToneClass} border bg-[color-mix(in_srgb,var(--app-bg)_78%,transparent)] px-3 py-3 shadow-[var(--panel-shadow)] backdrop-blur-2xl sm:px-5`}>
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
               <div className="flex items-center gap-3">
-                <MgBrand compact subtitle="واجهة مرنة وسريعة لإدارة النظام" />
+                <MgBrand compact subtitle="ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ·ط·آ¢ط¢آ¬ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط·إ’ط·آ·ط¢آ·ط·آ¢ط¢آ© ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦ط·آ·ط¢آ·ط·آ¢ط¢آ±ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ ط·آ·ط¢آ·ط·آ¢ط¢آ© ط·آ·ط¢آ¸ط·آ«أ¢â‚¬آ ط·آ·ط¢آ·ط·آ¢ط¢آ³ط·آ·ط¢آ·ط·آ¢ط¢آ±ط·آ·ط¢آ¸ط·آ¸ط¢آ¹ط·آ·ط¢آ·ط·آ¢ط¢آ¹ط·آ·ط¢آ·ط·آ¢ط¢آ© ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ·ط·آ¢ط¢آ¥ط·آ·ط¢آ·ط·آ¢ط¢آ¯ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ·ط·آ¢ط¢آ±ط·آ·ط¢آ·ط·آ¢ط¢آ© ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬أ¢â‚¬ع†ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ ط·آ·ط¢آ·ط·آ¢ط¢آ¸ط·آ·ط¢آ·ط·آ¢ط¢آ§ط·آ·ط¢آ¸ط£آ¢أ¢â€ڑآ¬ط¢آ¦" />
                 <span className="hidden rounded-full border border-[var(--border-color)] bg-[var(--surface-2)] px-3 py-1 text-xs font-black text-[var(--text-muted)] md:inline-flex">
                   ERP Humane Suite
                 </span>
@@ -103,18 +102,31 @@ export default function TopNav({ placement, visible, positionClass }: TopNavProp
               <div className="flex flex-wrap items-center gap-2">
                 <ThemeToggle />
 
+                {isOperationalUser ? (
+                  <Link
+                    href="/chat"
+                    className={`hover-lift rounded-2xl border px-4 py-2 text-sm font-semibold transition ${
+                      pathname === "/chat"
+                        ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--accent)]"
+                        : "border-[var(--border-color)] bg-[var(--surface-1)] text-[var(--text-primary)]"
+                    }`}
+                  >
+                    ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ·ط¢آ¯ط·آ·ط¢آ±ط·آ·ط¢آ¯ط·آ·ط¢آ´ط·آ·ط¢آ© ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ·ط¢آ¯ط·آ·ط¢آ§ط·آ·ط¢آ®ط·آ¸أ¢â‚¬â€چط·آ¸ط¸آ¹ط·آ·ط¢آ©
+                  </Link>
+                ) : null}
+
                 <button
                   type="button"
                   onClick={() => setShowQuickSettings((current) => !current)}
                   className="hover-lift rounded-2xl border border-[var(--border-color)] bg-[var(--surface-1)] px-4 py-2 text-sm font-semibold text-[var(--text-primary)]"
                 >
-                  إعدادات الشريط
+                  ط·آ·ط¢آ¥ط·آ·ط¢آ¹ط·آ·ط¢آ¯ط·آ·ط¢آ§ط·آ·ط¢آ¯ط·آ·ط¢آ§ط·آ·ط¹آ¾ ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ·ط¢آ´ط·آ·ط¢آ±ط·آ¸ط¸آ¹ط·آ·ط¢آ·
                 </button>
 
                 <details className="group relative">
                   <summary className="flex cursor-pointer list-none items-center gap-2 rounded-2xl border border-[var(--border-color)] bg-[var(--surface-1)] px-4 py-2 text-sm font-bold">
-                    <span className="text-base">🔔</span>
-                    الإشعارات
+                    <span className="text-base">ط¸â€¹ط¹ط›أ¢â‚¬آ¢أ¢â‚¬â€Œ</span>
+                    ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ·ط¢آ¥ط·آ·ط¢آ´ط·آ·ط¢آ¹ط·آ·ط¢آ§ط·آ·ط¢آ±ط·آ·ط¢آ§ط·آ·ط¹آ¾
                     {unreadCount ? (
                       <span className="rounded-full bg-rose-500 px-2 py-0.5 text-xs text-white">
                         {unreadCount}
@@ -125,22 +137,24 @@ export default function TopNav({ placement, visible, positionClass }: TopNavProp
                   <div className="absolute left-0 mt-3 w-[min(26rem,calc(100vw-1rem))] rounded-[1.5rem] border border-[var(--border-color)] bg-[var(--surface-1)] p-4 shadow-2xl backdrop-blur-xl">
                     <div className="mb-3 flex items-center justify-between gap-3 border-b border-[var(--border-color)] pb-3">
                       <div>
-                        <p className="text-sm font-black">مركز الإشعارات</p>
+                        <p className="text-sm font-black">ط·آ¸أ¢â‚¬آ¦ط·آ·ط¢آ±ط·آ¸ط¦â€™ط·آ·ط¢آ² ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ·ط¢آ¥ط·آ·ط¢آ´ط·آ·ط¢آ¹ط·آ·ط¢آ§ط·آ·ط¢آ±ط·آ·ط¢آ§ط·آ·ط¹آ¾</p>
                         <p className="text-xs text-[var(--text-muted)]">
-                          آخر التنبيهات والعمليات المهمة داخل النظام.
+                          ط·آ·ط¢آ¢ط·آ·ط¢آ®ط·آ·ط¢آ± ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ·ط¹آ¾ط·آ¸أ¢â‚¬آ ط·آ·ط¢آ¨ط·آ¸ط¸آ¹ط·آ¸أ¢â‚¬طŒط·آ·ط¢آ§ط·آ·ط¹آ¾ ط·آ¸ط«â€ ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ·ط¢آ¹ط·آ¸أ¢â‚¬آ¦ط·آ¸أ¢â‚¬â€چط·آ¸ط¸آ¹ط·آ·ط¢آ§ط·آ·ط¹آ¾ ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸أ¢â‚¬آ¦ط·آ¸أ¢â‚¬طŒط·آ¸أ¢â‚¬آ¦ط·آ·ط¢آ© ط·آ·ط¢آ¯ط·آ·ط¢آ§ط·آ·ط¢آ®ط·آ¸أ¢â‚¬â€چ ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸أ¢â‚¬آ ط·آ·ط¢آ¸ط·آ·ط¢آ§ط·آ¸أ¢â‚¬آ¦.
                         </p>
                       </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
                         <Link
                           href="/notifications"
                           className="rounded-xl border border-[var(--border-color)] px-3 py-2 text-xs font-bold text-[var(--text-muted)] transition hover:border-[var(--accent)]/40 hover:text-[var(--accent)]"
                         >
-                          سجل الإشعارات
+                          ط·آ·ط¢آ³ط·آ·ط¢آ¬ط·آ¸أ¢â‚¬â€چ ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ·ط¢آ¥ط·آ·ط¢آ´ط·آ·ط¢آ¹ط·آ·ط¢آ§ط·آ·ط¢آ±ط·آ·ط¢آ§ط·آ·ط¹آ¾
                         </Link>
                         <Link
                           href="/activity"
                           className="rounded-xl border border-[var(--border-color)] px-3 py-2 text-xs font-bold text-[var(--text-muted)] transition hover:border-[var(--accent)]/40 hover:text-[var(--accent)]"
                         >
-                          سجل النشاط
+                          ط·آ·ط¢آ³ط·آ·ط¢آ¬ط·آ¸أ¢â‚¬â€چ ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸أ¢â‚¬آ ط·آ·ط¢آ´ط·آ·ط¢آ§ط·آ·ط¢آ·
                         </Link>
                       </div>
                     </div>
@@ -158,7 +172,7 @@ export default function TopNav({ placement, visible, positionClass }: TopNavProp
                                   : item.tone === "success"
                                     ? "border-emerald-500/20 bg-emerald-500/10"
                                     : "border-sky-500/20 bg-sky-500/10"
-                            } ${item.status === "جديد" ? "shadow-[0_0_0_1px_rgba(255,255,255,0.06)]" : "opacity-85"}`}
+                            } ${item.status === "ط·آ·ط¢آ¬ط·آ·ط¢آ¯ط·آ¸ط¸آ¹ط·آ·ط¢آ¯" ? "shadow-[0_0_0_1px_rgba(255,255,255,0.06)]" : "opacity-85"}`}
                           >
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0 flex-1">
@@ -166,7 +180,7 @@ export default function TopNav({ placement, visible, positionClass }: TopNavProp
                                   <p className="text-sm font-black">{item.title}</p>
                                   <span
                                     className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
-                                      item.status === "جديد"
+                                      item.status === "ط·آ·ط¢آ¬ط·آ·ط¢آ¯ط·آ¸ط¸آ¹ط·آ·ط¢آ¯"
                                         ? "bg-[var(--accent)] text-slate-950"
                                         : "bg-[var(--surface-2)] text-[var(--text-muted)]"
                                     }`}
@@ -186,27 +200,27 @@ export default function TopNav({ placement, visible, positionClass }: TopNavProp
                                 {item.href ? (
                                   <Link
                                     href={item.href}
-                                    onClick={() => markAsRead(item.id)}
+                                    onClick={() => void markAsRead(item.id)}
                                     className="rounded-xl border border-[var(--border-color)] px-3 py-2 text-xs font-bold text-[var(--text-primary)] transition hover:border-[var(--accent)]/40 hover:text-[var(--accent)]"
                                   >
-                                    فتح
+                                    ط·آ¸ط¸آ¾ط·آ·ط¹آ¾ط·آ·ط¢آ­
                                   </Link>
                                 ) : null}
-                                {item.status === "جديد" ? (
+                                {item.status === "ط·آ·ط¢آ¬ط·آ·ط¢آ¯ط·آ¸ط¸آ¹ط·آ·ط¢آ¯" ? (
                                   <button
                                     type="button"
-                                    onClick={() => markAsRead(item.id)}
+                                    onClick={() => void markAsRead(item.id)}
                                     className="rounded-xl border border-emerald-500/30 px-3 py-2 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/10"
                                   >
-                                    مقروء
+                                    ط·آ¸أ¢â‚¬آ¦ط·آ¸أ¢â‚¬ع‘ط·آ·ط¢آ±ط·آ¸ط«â€ ط·آ·ط·إ’
                                   </button>
                                 ) : null}
                                 <button
                                   type="button"
-                                  onClick={() => removeNotification(item.id)}
+                                  onClick={() => void removeNotification(item.id)}
                                   className="rounded-xl border border-rose-500/30 px-3 py-2 text-xs font-bold text-rose-300 transition hover:bg-rose-500/10"
                                 >
-                                  حذف
+                                  ط·آ·ط¢آ­ط·آ·ط¢آ°ط·آ¸ط¸آ¾
                                 </button>
                               </div>
                             </div>
@@ -214,7 +228,7 @@ export default function TopNav({ placement, visible, positionClass }: TopNavProp
                         ))
                       ) : (
                         <div className="rounded-2xl border border-dashed border-[var(--border-color)] p-4 text-center text-sm text-[var(--text-muted)]">
-                          لا توجد إشعارات حالية.
+                          ط·آ¸أ¢â‚¬â€چط·آ·ط¢آ§ ط·آ·ط¹آ¾ط·آ¸ط«â€ ط·آ·ط¢آ¬ط·آ·ط¢آ¯ ط·آ·ط¢آ¥ط·آ·ط¢آ´ط·آ·ط¢آ¹ط·آ·ط¢آ§ط·آ·ط¢آ±ط·آ·ط¢آ§ط·آ·ط¹آ¾ ط·آ·ط¢آ­ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸ط¸آ¹ط·آ·ط¢آ©.
                         </div>
                       )}
                     </div>
@@ -237,7 +251,7 @@ export default function TopNav({ placement, visible, positionClass }: TopNavProp
                     href="/login"
                     className="rounded-xl border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-4 py-2 text-sm font-semibold text-[var(--accent)]"
                   >
-                    تسجيل الدخول
+                    ط·آ·ط¹آ¾ط·آ·ط¢آ³ط·آ·ط¢آ¬ط·آ¸ط¸آ¹ط·آ¸أ¢â‚¬â€چ ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ·ط¢آ¯ط·آ·ط¢آ®ط·آ¸ط«â€ ط·آ¸أ¢â‚¬â€چ
                   </Link>
                 )}
 
@@ -247,7 +261,7 @@ export default function TopNav({ placement, visible, positionClass }: TopNavProp
                     onClick={() => void handleLogout()}
                     className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-sm font-semibold text-rose-300 transition hover:bg-rose-500/20"
                   >
-                    تسجيل الخروج
+                    ط·آ·ط¹آ¾ط·آ·ط¢آ³ط·آ·ط¢آ¬ط·آ¸ط¸آ¹ط·آ¸أ¢â‚¬â€چ ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ·ط¢آ®ط·آ·ط¢آ±ط·آ¸ط«â€ ط·آ·ط¢آ¬
                   </button>
                 ) : null}
               </div>
