@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:dio/dio.dart';
-import '../services/api_service.dart';
-import '../components/premium_scaffold.dart';
+
 import '../components/premium_app_header.dart';
-import '../components/premium_list_card.dart';
 import '../components/premium_empty_state.dart';
-import '../components/premium_error_state.dart';
+import '../components/premium_list_card.dart';
+import '../components/premium_scaffold.dart';
+import '../services/api_service.dart';
+import '../utils/permissions.dart';
+import '../utils/text_utils.dart';
 import 'add_treatment_screen.dart';
+import 'pharmacy_details_screen.dart';
 
 class PharmacyListScreen extends StatefulWidget {
   const PharmacyListScreen({super.key});
@@ -16,15 +18,19 @@ class PharmacyListScreen extends StatefulWidget {
 }
 
 class _PharmacyListScreenState extends State<PharmacyListScreen> {
+  final TextEditingController _searchController = TextEditingController();
+
   List<dynamic> _items = [];
   List<dynamic> _filteredItems = [];
   bool _isLoading = true;
   String? _error;
-  final TextEditingController _searchController = TextEditingController();
+
+  bool get _canCreate => Permissions.can(ApiService().currentUser, 'pharmacy', 'create');
 
   @override
   void initState() {
     super.initState();
+    _searchController.addListener(_applyFilter);
     _fetchData();
   }
 
@@ -34,48 +40,29 @@ class _PharmacyListScreenState extends State<PharmacyListScreen> {
       _error = null;
     });
     try {
-      final response = await ApiService().dio.get('/pharmacy');
-      if (response.statusCode == 200) {
-        if (mounted) {
-          setState(() {
-            final data = response.data;
-            if (data is List) {
-               _items = data;
-            } else if (data is Map && data.containsKey('data')) {
-               _items = data['data'];
-            } else {
-               _items = [];
-            }
-            _filteredItems = List.from(_items);
-            _isLoading = false;
-            _onSearchChanged(_searchController.text);
-          });
-        }
-      }
-    } on DioException catch (e) {
-      if (mounted) setState(() {
-        _error = 'تعذر تحميل بيانات الصيدلية';
+      final items = await ApiService().getPharmacyItems();
+      setState(() {
+        _items = items;
+        _filteredItems = List<dynamic>.from(items);
         _isLoading = false;
       });
-    } catch (e) {
-      if (mounted) setState(() {
-        _error = 'تعذر تحميل بيانات الصيدلية';
+      _applyFilter();
+    } catch (_) {
+      setState(() {
+        _error = 'تعذر تحميل بيانات الصيدلية.';
         _isLoading = false;
       });
     }
   }
 
-  void _onSearchChanged(String query) {
+  void _applyFilter() {
+    final query = _searchController.text.trim().toLowerCase();
     setState(() {
-      if (query.isEmpty) {
-        _filteredItems = List.from(_items);
-      } else {
-        _filteredItems = _items.where((item) {
-          final patient = item['patientName']?.toString().toLowerCase() ?? '';
-          final medicine = item['medicineName']?.toString().toLowerCase() ?? '';
-          return patient.contains(query.toLowerCase()) || medicine.contains(query.toLowerCase());
-        }).toList();
-      }
+      _filteredItems = _items.where((item) {
+        final map = Map<String, dynamic>.from(item as Map);
+        return asText(map['patientName'], fallback: '').toLowerCase().contains(query) ||
+            asText(map['medicineName'], fallback: '').toLowerCase().contains(query);
+      }).toList();
     });
   }
 
@@ -87,73 +74,67 @@ class _PharmacyListScreenState extends State<PharmacyListScreen> {
         children: [
           if (!_isLoading && _error == null && _items.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    controller: _searchController,
-                    onChanged: _onSearchChanged,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      hintText: 'البحث باسم المريض أو العلاج...',
-                      hintStyle: const TextStyle(color: Colors.white38),
-                      prefixIcon: const Icon(Icons.search, color: Color(0xFF10B981)),
-                      suffixIcon: _searchController.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear, color: Colors.white54),
-                              onPressed: () {
-                                _searchController.clear();
-                                _onSearchChanged('');
-                              },
-                            )
-                          : null,
-                      filled: true,
-                      fillColor: const Color(0xFF111C2E),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    ),
+              padding: const EdgeInsets.all(16),
+              child: TextField(
+                controller: _searchController,
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  hintText: 'ابحث باسم المريض أو الدواء...',
+                  hintStyle: const TextStyle(color: Colors.white38),
+                  prefixIcon: const Icon(Icons.search, color: Color(0xFF10B981)),
+                  filled: true,
+                  fillColor: const Color(0xFF111C2E),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide.none,
                   ),
-                  const SizedBox(height: 8),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                    child: Text(
-                      'تم العثور على ${_filteredItems.length} سجل',
-                      style: const TextStyle(color: Colors.white38, fontSize: 12),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator(color: Color(0xFF10B981)))
                 : _error != null
-                    ? PremiumErrorState(subtitle: _error!, onRetry: _fetchData)
+                    ? Center(child: Text(_error!, style: const TextStyle(color: Colors.white70)))
                     : _items.isEmpty
                         ? PremiumEmptyState(
-                            title: 'لا توجد بيانات مسجلة بالصيدلية',
-                            icon: Icons.local_pharmacy,
-                            actionLabel: 'صرف علاج جديد',
-                            onAction: () async {
-                              final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddTreatmentScreen()));
-                              if (result == true) _fetchData();
-                            },
+                            title: 'لا توجد سجلات صيدلية حاليًا.',
+                            icon: Icons.medication_outlined,
+                            actionLabel: _canCreate ? 'صرف علاج' : null,
+                            onAction: _canCreate
+                                ? () async {
+                                    final created = await Navigator.of(context).push(
+                                      MaterialPageRoute(builder: (_) => AddTreatmentScreen()),
+                                    );
+                                    if (created == true) {
+                                      _fetchData();
+                                    }
+                                  }
+                                : null,
                           )
                         : RefreshIndicator(
                             color: const Color(0xFF10B981),
                             backgroundColor: const Color(0xFF111C2E),
                             onRefresh: _fetchData,
                             child: ListView.builder(
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
                               itemCount: _filteredItems.length,
                               itemBuilder: (context, index) {
-                                final f = _filteredItems[index];
+                                final item = Map<String, dynamic>.from(_filteredItems[index] as Map);
                                 return PremiumListCard(
-                                  title: 'المريض: ${f['patientName'] ?? ''}',
-                                  subtitle: 'الدواء: ${f['medicineName'] ?? ''} | السعر: ${f['price'] ?? 0}',
-                                  icon: Icons.medication,
+                                  title: asText(item['medicineName'], fallback: 'دواء غير محدد'),
+                                  subtitle:
+                                      '${asText(item['patientName'])} • ${asDouble(item['price']).toStringAsFixed(0)}',
+                                  icon: Icons.medication_outlined,
                                   iconColor: Colors.pinkAccent,
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => PharmacyDetailsScreen(
+                                        pharmacyId: asInt(item['id']),
+                                        initialData: item,
+                                      ),
+                                    ),
+                                  ),
                                 );
                               },
                             ),

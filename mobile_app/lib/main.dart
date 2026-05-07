@@ -1,27 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'core/api/api_client.dart';
 import 'core/auth/auth_manager.dart';
-import 'features/auth/login_screen.dart';
-import 'features/dashboard/manager_dashboard.dart';
-import 'features/dashboard/pharmacist_dashboard.dart';
-import 'features/dashboard/accountant_dashboard.dart';
-import 'features/dashboard/admin_dashboard.dart';
 import 'core/sync/sync_manager.dart';
-import 'services/api_service.dart';
 import 'screens/dashboard_screen.dart';
+import 'screens/login_screen.dart';
+import 'services/api_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
   await ApiClient.instance.init();
-  // Initialize ApiService
   await ApiService().init();
-  
-  // Initialize Sync Manager
   SyncManager.instance;
-
   runApp(const ProviderScope(child: HumanityERPApp()));
 }
 
@@ -34,26 +26,24 @@ class HumanityERPApp extends StatelessWidget {
       title: 'M.GH.AL ERP',
       debugShowCheckedModeBanner: false,
       navigatorKey: ApiService.navigatorKey,
-      themeMode: ThemeMode.dark, // Enforcing modern dark theme
-      darkTheme: ThemeData(
-        brightness: Brightness.dark,
-        primarySwatch: Colors.blue,
-        scaffoldBackgroundColor: const Color(0xFF0F172A), // slate-900
-        cardColor: const Color(0xFF1E293B), // slate-800
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF0F172A),
-          elevation: 0,
-        ),
-        fontFamily: 'Tajawal', // Assuming Arabic font
-      ),
+      locale: const Locale('ar', 'SA'),
+      supportedLocales: const [Locale('ar', 'SA')],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      supportedLocales: const [
-        Locale('ar', 'SA'), // RTL support
-      ],
+      themeMode: ThemeMode.dark,
+      darkTheme: ThemeData(
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: const Color(0xFF0F172A),
+        cardColor: const Color(0xFF1E293B),
+        fontFamily: 'Tajawal',
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFF0F172A),
+          elevation: 0,
+        ),
+      ),
       home: const InitialRouteHandler(),
     );
   }
@@ -76,11 +66,9 @@ class _InitialRouteHandlerState extends State<InitialRouteHandler> {
   }
 
   Future<void> _checkAuth() async {
-    // 1. Ensure clients are initialized
     await ApiClient.instance.init();
     await ApiService().init();
 
-    // 2. Restore session through the unified auth manager, then sync ApiService user state.
     final restored = await AuthManager.instance.restoreSession();
     if (restored && AuthManager.instance.currentUser != null) {
       ApiService().currentUser = AuthManager.instance.currentUser;
@@ -90,10 +78,10 @@ class _InitialRouteHandlerState extends State<InitialRouteHandler> {
         AuthManager.instance.currentUser = ApiService().currentUser;
       }
     }
-    
-    setState(() {
-      _isLoading = false;
-    });
+
+    if (mounted) {
+      setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -108,7 +96,6 @@ class _InitialRouteHandlerState extends State<InitialRouteHandler> {
       return const LoginScreen();
     }
 
-    // Dynamic, permission-based premium dashboard
     return const DashboardScreen();
   }
 }

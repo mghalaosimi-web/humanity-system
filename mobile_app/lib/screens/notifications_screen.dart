@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:dio/dio.dart';
-import '../services/api_service.dart';
-import '../components/premium_scaffold.dart';
+
 import '../components/premium_app_header.dart';
-import '../components/premium_list_card.dart';
 import '../components/premium_empty_state.dart';
-import '../components/premium_error_state.dart';
+import '../components/premium_list_card.dart';
+import '../components/premium_scaffold.dart';
+import '../services/api_service.dart';
+import '../utils/text_utils.dart';
+import 'case_details_screen.dart';
+import 'patient_details_screen.dart';
+import 'pharmacy_list_screen.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -26,31 +29,56 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Future<void> _fetchData() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
     try {
-      final response = await ApiService().dio.get('/notifications');
-      if (response.statusCode == 200) {
-        if (mounted) {
-          setState(() {
-            final data = response.data;
-            if (data is List) {
-               _items = data;
-            } else if (data is Map && data.containsKey('data')) {
-               _items = data['data'];
-            } else {
-               _items = [];
-            }
-            _isLoading = false;
-          });
-        }
-      }
-    } on DioException catch (e) {
-      if (mounted) setState(() => _error = 'تعذر تحميل الإشعارات');
-    } catch (e) {
-      if (mounted) setState(() => _error = 'تعذر تحميل الإشعارات');
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
+      final items = await ApiService().getNotifications();
+      setState(() {
+        _items = items;
+        _isLoading = false;
+      });
+    } catch (_) {
+      setState(() {
+        _error = 'تعذر تحميل الإشعارات.';
+        _isLoading = false;
+      });
     }
+  }
+
+  Future<void> _handleTap(Map<String, dynamic> item) async {
+    final id = asInt(item['id']);
+    if (id > 0) {
+      await ApiService().markNotificationRead(id);
+    }
+
+    if (!mounted) {
+      return;
+    }
+
+    final actionUrl = asText(item['actionUrl'], fallback: '');
+    if (actionUrl == '/patients/pharmacy' || actionUrl == '/pharmacy') {
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const PharmacyListScreen()),
+      );
+    } else if (actionUrl.startsWith('/cases/')) {
+      final caseId = int.tryParse(actionUrl.split('/').last);
+      if (caseId != null) {
+        await Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => CaseDetailsScreen(caseId: caseId)),
+        );
+      }
+    } else if (actionUrl.startsWith('/patients/')) {
+      final patientId = int.tryParse(actionUrl.split('/').last);
+      if (patientId != null) {
+        await Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => PatientDetailsScreen(patientId: patientId)),
+        );
+      }
+    }
+
+    _fetchData();
   }
 
   @override
@@ -60,9 +88,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator(color: Color(0xFF10B981)))
           : _error != null
-              ? PremiumErrorState(subtitle: _error!, onRetry: _fetchData)
+              ? Center(child: Text(_error!, style: const TextStyle(color: Colors.white70)))
               : _items.isEmpty
-                  ? const PremiumEmptyState(title: 'لا توجد إشعارات جديدة', icon: Icons.notifications_active)
+                  ? const PremiumEmptyState(title: 'لا توجد إشعارات جديدة.', icon: Icons.notifications_none)
                   : RefreshIndicator(
                       color: const Color(0xFF10B981),
                       backgroundColor: const Color(0xFF111C2E),
@@ -71,17 +99,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         padding: const EdgeInsets.all(16),
                         itemCount: _items.length,
                         itemBuilder: (context, index) {
-                          final f = _items[index];
-                          final type = f['type'] ?? 'info';
+                          final item = Map<String, dynamic>.from(_items[index] as Map);
+                          final type = asText(item['type'], fallback: 'info');
                           Color iconColor = const Color(0xFF00D4FF);
                           if (type == 'warning') iconColor = Colors.amber;
                           if (type == 'danger') iconColor = Colors.redAccent;
-                          
+
                           return PremiumListCard(
-                            title: f['title'] ?? 'إشعار',
-                            subtitle: f['message'] ?? '',
-                            icon: Icons.notifications,
+                            title: asText(item['title'], fallback: 'إشعار'),
+                            subtitle: asText(item['message'], fallback: ''),
+                            icon: Icons.notifications_outlined,
                             iconColor: iconColor,
+                            statusText: item['isRead'] == true ? 'مقروء' : 'جديد',
+                            statusColor: item['isRead'] == true ? Colors.white38 : const Color(0xFF10B981),
+                            onTap: () => _handleTap(item),
                           );
                         },
                       ),

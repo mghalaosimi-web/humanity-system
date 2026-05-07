@@ -5,73 +5,107 @@ import { prisma } from "@/lib/prisma";
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
-  // Allow finance or cases read
-  const actor = await requireApiAccess(request, "finance", "read").catch(() => null);
+  let actor = await requireApiAccess(request, "finance", "read").catch(() => null);
   if (actor instanceof NextResponse) {
-    const actor2 = await requireApiAccess(request, "cases", "read");
-    if (actor2 instanceof NextResponse) return actor2;
+    actor = await requireApiAccess(request, "cases", "read");
+    if (actor instanceof NextResponse) return actor;
   }
 
   try {
-    const [totalApprovedAggr, totalSpentAggr, approvals, expenses] = await Promise.all([
-      prisma.patientCaseApproval.aggregate({
-        _sum: { amount: true },
-        where: { status: "نشط" }
+    const [
+      patientCases,
+      prisonerFiles,
+      treatmentApprovals,
+      directPharmacyDispenses,
+      externalDispenses,
+      supplies,
+    ] = await Promise.all([
+      prisma.patientCase.findMany({
+        select: {
+          id: true,
+          approvedAmount: true,
+          spentAmount: true,
+          remainingAmount: true,
+          patient: { select: { fullName: true } },
+        },
+        take: 12,
+        orderBy: { createdAt: "desc" },
       }),
-      prisma.patientCaseExpense.aggregate({
-        _sum: { total: true }
+      prisma.prisoner.findMany({
+        select: {
+          id: true,
+          name: true,
+          approvedAmount: true,
+          usedAmount: true,
+        },
+        take: 12,
+        orderBy: { createdAt: "desc" },
       }),
-      prisma.patientCaseApproval.findMany({
-        orderBy: { createdAt: 'desc' },
-        take: 5,
-        include: { patientCase: { include: { patient: true } } }
+      prisma.treatmentApproval.aggregate({
+        _sum: { amount: true, spentAmount: true, remainingAmount: true },
       }),
-      prisma.patientCaseExpense.findMany({
-        orderBy: { createdAt: 'desc' },
-        take: 5,
-        include: { patientCase: { include: { patient: true } } }
-      })
+      prisma.directPharmacyDispense.aggregate({
+        _sum: { total: true },
+      }),
+      prisma.externalTreatmentDispense.aggregate({
+        _sum: { total: true },
+      }),
+      prisma.supply.aggregate({
+        _sum: { price: true },
+      }),
     ]);
 
-    const totalApproved = totalApprovedAggr._sum.amount || 0;
-    const totalSpent = totalSpentAggr._sum.total || 0;
-    const remaining = totalApproved - totalSpent;
+    const patientsApproved = patientCases.reduce((sum, item) => sum + item.approvedAmount, 0);
+    const patientsSpent = patientCases.reduce((sum, item) => sum + item.spentAmount, 0);
+    const patientsRemaining = patientCases.reduce((sum, item) => sum + item.remainingAmount, 0);
 
-    // Calculate Alerts
-    const warningCases = await prisma.patientCase.findMany({
-      where: {
-        OR: [
-          { status: "نشط" },
-          { status: "قريب من الانتهاء" }
-        ]
-      },
-      include: { patient: true, approvals: { where: { status: "نشط" } }, expenses: true },
-      take: 20
-    });
+    const prisonersApproved = prisonerFiles.reduce((sum, item) => sum + item.approvedAmount, 0);
+    const prisonersSpent = prisonerFiles.reduce((sum, item) => sum + item.usedAmount, 0);
+    const prisonersRemaining = Math.max(prisonersApproved - prisonersSpent, 0);
 
-    const alerts = warningCases.map(c => {
-      const totalApproved = c.approvals.reduce((sum, a) => sum + (a.amount || 0), 0);
-      const totalSpent = c.expenses.reduce((sum, e) => sum + (e.total || 0), 0);
-      
-      if (totalApproved > 0) {
-        if (totalSpent >= totalApproved) return { type: "danger", message: `الحالة تجاوزت السقف المعتمد`, case: c.patient?.fullName, id: c.id };
-        if (totalSpent >= totalApproved * 0.8) return { type: "warning", message: `الحالة وصلت 80% من السقف`, case: c.patient?.fullName, id: c.id };
-      }
-      return null;
-    }).filter(a => a !== null);
+    const pharmacySpent =
+      (treatmentApprovals._sum.spentAmount || 0) +
+      (directPharmacyDispenses._sum.total || 0) +
+      (externalDispenses._sum.total || 0);
+
+    const suppliesSpent = supplies._sum.price || 0;
 
     return NextResponse.json({
       data: {
-        totalApproved,
-        totalSpent,
-        remaining,
-        recentApprovals: approvals,
-        recentExpenses: expenses,
-        alerts
-      }
+        patients: {
+          approved: patientsApproved,
+          spent: patientsSpent,
+          remaining: patientsRemaining,
+        },
+        prisoners: {
+          approved: prisonersApproved,
+          spent: prisonersSpent,
+          remaining: prisonersRemaining,
+        },
+        general: {
+          pharmacySpent,
+          suppliesSpent,
+          treatmentApprovalsApproved: treatmentApprovals._sum.amount || 0,
+          treatmentApprovalsRemaining: treatmentApprovals._sum.remainingAmount || 0,
+        },
+        recentPatients: patientCases.map((item) => ({
+          id: item.id,
+          name: item.patient?.fullName || `حالة #${item.id}`,
+          approved: item.approvedAmount,
+          spent: item.spentAmount,
+          remaining: item.remainingAmount,
+        })),
+        recentPrisoners: prisonerFiles.map((item) => ({
+          id: item.id,
+          name: item.name,
+          approved: item.approvedAmount,
+          spent: item.usedAmount,
+          remaining: Math.max(item.approvedAmount - item.usedAmount, 0),
+        })),
+      },
     });
-  } catch (error: any) {
-    console.error("Error fetching finance summary:", error);
+  } catch (error) {
+    console.error("Finance summary error:", error);
     return NextResponse.json({ error: "Failed to fetch finance summary" }, { status: 500 });
   }
 }

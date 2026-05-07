@@ -1,10 +1,11 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import AttachmentsManager from "@/components/attachments/attachments-manager";
 import CaseForm from "@/components/cases/case-form";
 import CasesStats from "@/components/cases/cases-stats";
 import CasesTable from "@/components/cases/cases-table";
+import ConfirmDialog from "@/components/feedback/confirm-dialog";
 import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
 import { useToast } from "@/components/feedback/toast-provider";
@@ -52,6 +53,7 @@ export default function CasesPage() {
   const [form, setForm] = useState<CaseFormValues>(emptyForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeDeleteId, setActiveDeleteId] = useState<number | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const debouncedSearch = useDebouncedValue(search);
 
   const attachmentCounts = useMemo(
@@ -99,54 +101,54 @@ export default function CasesPage() {
   const handleExportExcel = async () => {
     await downloadExcelWorkbook("cases-report.xlsx", [
       {
-        name: "الحالات",
+        name: "ط§ظ„ط­ط§ظ„ط§طھ",
         rows: exportRows.map((item) => ({
-          الاسم: item.name,
-          النوع: item.caseType,
-          "حالة المستفيد": item.beneficiaryStatus,
-          المستشفى: item.hospital,
-          المحافظة: item.branch,
-          الاعتماد: item.approvedAmount,
-          المصروف: item.usedAmount,
-          "الحالة المالية": item.status,
+          "ط§ظ„ط§ط³ظ…": item.name,
+          "ط§ظ„ظ†ظˆط¹": item.caseType,
+          "ط­ط§ظ„ط© ط§ظ„ظ…ط³طھظپظٹط¯": item.beneficiaryStatus,
+          "ط§ظ„ظ…ط³طھط´ظپظ‰": item.hospital,
+          "ط§ظ„ظ…ط­ط§ظپط¸ط©": item.branch,
+          "ط§ظ„ط§ط¹طھظ…ط§ط¯": item.approvedAmount,
+          "ط§ظ„ظ…طµط±ظˆظپ": item.usedAmount,
+          "ط§ظ„ط­ط§ظ„ط© ط§ظ„ظ…ط§ظ„ظٹط©": item.status,
         })),
       },
     ]);
 
-    toast.success("تم تصدير الحالات", "تم إنشاء ملف Excel بالحالات المعروضة حاليًا.");
+    toast.success("طھظ… طھطµط¯ظٹط± ط§ظ„ط­ط§ظ„ط§طھ", "طھظ… ط¥ظ†ط´ط§ط، ظ…ظ„ظپ Excel ط¨ط§ظ„ط­ط§ظ„ط§طھ ط§ظ„ظ…ط¹ط±ظˆط¶ط© ط­ط§ظ„ظٹظ‹ط§.");
   };
 
   const handleExportPdf = () => {
     openPdfReport({
-      title: "تقرير الحالات",
+      title: "طھظ‚ط±ظٹط± ط§ظ„ط­ط§ظ„ط§طھ",
       fileName: "cases-report",
-      filtersLabel: search.trim() ? `بحث: ${search.trim()}` : "كل الحالات",
+      filtersLabel: search.trim() ? `ط¨ط­ط«: ${search.trim()}` : "ظƒظ„ ط§ظ„ط­ط§ظ„ط§طھ",
       stats: [
-        { label: "عدد الحالات", value: filteredCases.length.toString() },
+        { label: "ط¹ط¯ط¯ ط§ظ„ط­ط§ظ„ط§طھ", value: filteredCases.length.toString() },
         {
-          label: "إجمالي الاعتماد",
+          label: "ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ط§ط¹طھظ…ط§ط¯",
           value: formatCurrency(filteredCases.reduce((sum, item) => sum + item.approvedAmount, 0)),
         },
         {
-          label: "إجمالي المصروف",
+          label: "ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ظ…طµط±ظˆظپ",
           value: formatCurrency(filteredCases.reduce((sum, item) => sum + item.usedAmount, 0)),
         },
       ],
       columns: [
-        { key: "name", label: "الاسم" },
-        { key: "caseType", label: "النوع" },
-        { key: "beneficiaryStatus", label: "حالة المستفيد" },
-        { key: "hospital", label: "المستشفى" },
-        { key: "branch", label: "المحافظة" },
-        { key: "approvedAmount", label: "الاعتماد" },
-        { key: "usedAmount", label: "المصروف" },
-        { key: "status", label: "الحالة المالية" },
+        { key: "name", label: "ط§ظ„ط§ط³ظ…" },
+        { key: "caseType", label: "ط§ظ„ظ†ظˆط¹" },
+        { key: "beneficiaryStatus", label: "ط­ط§ظ„ط© ط§ظ„ظ…ط³طھظپظٹط¯" },
+        { key: "hospital", label: "ط§ظ„ظ…ط³طھط´ظپظ‰" },
+        { key: "branch", label: "ط§ظ„ظ…ط­ط§ظپط¸ط©" },
+        { key: "approvedAmount", label: "ط§ظ„ط§ط¹طھظ…ط§ط¯" },
+        { key: "usedAmount", label: "ط§ظ„ظ…طµط±ظˆظپ" },
+        { key: "status", label: "ط§ظ„ط­ط§ظ„ط© ط§ظ„ظ…ط§ظ„ظٹط©" },
       ],
       rows: exportRows,
-      note: "تقرير الحالات مخصص للطباعة والمتابعة الإدارية.",
+      note: "طھظ‚ط±ظٹط± ط§ظ„ط­ط§ظ„ط§طھ ظ…ط®طµطµ ظ„ظ„ط·ط¨ط§ط¹ط© ظˆط§ظ„ظ…طھط§ط¨ط¹ط© ط§ظ„ط¥ط¯ط§ط±ظٹط©.",
     });
 
-    toast.success("تم تجهيز PDF", "فتح النظام نسخة جاهزة للطباعة والحفظ.");
+    toast.success("طھظ… طھط¬ظ‡ظٹط² PDF", "ظپطھط­ ط§ظ„ظ†ط¸ط§ظ… ظ†ط³ط®ط© ط¬ط§ظ‡ط²ط© ظ„ظ„ط·ط¨ط§ط¹ط© ظˆط§ظ„ط­ظپط¸.");
   };
 
   const handleChange = (field: keyof CaseFormValues, value: string | boolean) => {
@@ -179,12 +181,12 @@ export default function CasesPage() {
 
   const handleSave = async () => {
     if (!form.name || !form.caseType || !form.hospital || !form.approvedType || !form.beneficiaryStatus) {
-      toast.error("الحقول الأساسية ناقصة", "أكمل الاسم والنوع والمستشفى ونوع الاعتماد وحالة المستفيد.");
+      toast.error("ط§ظ„ط­ظ‚ظˆظ„ ط§ظ„ط£ط³ط§ط³ظٹط© ظ†ط§ظ‚طµط©", "ط£ظƒظ…ظ„ ط§ظ„ط§ط³ظ… ظˆط§ظ„ظ†ظˆط¹ ظˆط§ظ„ظ…ط³طھط´ظپظ‰ ظˆظ†ظˆط¹ ط§ظ„ط§ط¹طھظ…ط§ط¯ ظˆط­ط§ظ„ط© ط§ظ„ظ…ط³طھظپظٹط¯.");
       return;
     }
 
     if (form.isPrisoner && (!form.prisonName || !form.prisonCity || !form.authority)) {
-      toast.error("بيانات السجن مطلوبة", "أدخل اسم السجن والمدينة والجهة المسؤولة.");
+      toast.error("ط¨ظٹط§ظ†ط§طھ ط§ظ„ط³ط¬ظ† ظ…ط·ظ„ظˆط¨ط©", "ط£ط¯ط®ظ„ ط§ط³ظ… ط§ظ„ط³ط¬ظ† ظˆط§ظ„ظ…ط¯ظٹظ†ط© ظˆط§ظ„ط¬ظ‡ط© ط§ظ„ظ…ط³ط¤ظˆظ„ط©.");
       return;
     }
 
@@ -225,46 +227,49 @@ export default function CasesPage() {
           id: editingId,
         });
         addAuditEntry({
-          action: "تعديل",
-          module: "الحالات",
+          action: "طھط¹ط¯ظٹظ„",
+          module: "ط§ظ„ط­ط§ظ„ط§طھ",
           entityId: updatedRecord.id,
           entityName: updatedRecord.name,
           actor: user,
-          details: "تعديل بيانات حالة عامة.",
+          details: "طھط¹ط¯ظٹظ„ ط¨ظٹط§ظ†ط§طھ ط­ط§ظ„ط© ط¹ط§ظ…ط©.",
         });
-        toast.success("تم تعديل الحالة", `تم تحديث ملف ${newRecord.name} بنجاح.`);
+        toast.success("طھظ… طھط¹ط¯ظٹظ„ ط§ظ„ط­ط§ظ„ط©", `طھظ… طھط­ط¯ظٹط« ظ…ظ„ظپ ${newRecord.name} ط¨ظ†ط¬ط§ط­.`);
       } else {
         const createdRecord = await createRecord(newRecord);
         addAuditEntry({
-          action: "إضافة",
-          module: "الحالات",
+          action: "ط¥ط¶ط§ظپط©",
+          module: "ط§ظ„ط­ط§ظ„ط§طھ",
           entityId: createdRecord.id,
           entityName: createdRecord.name,
           actor: user,
-          details: "إضافة حالة عامة جديدة.",
+          details: "ط¥ط¶ط§ظپط© ط­ط§ظ„ط© ط¹ط§ظ…ط© ط¬ط¯ظٹط¯ط©.",
         });
-        toast.success("تمت إضافة الحالة", `تم حفظ ${newRecord.name} في قاعدة البيانات.`);
+        toast.success("طھظ…طھ ط¥ط¶ط§ظپط© ط§ظ„ط­ط§ظ„ط©", `طھظ… ط­ظپط¸ ${newRecord.name} ظپظٹ ظ‚ط§ط¹ط¯ط© ط§ظ„ط¨ظٹط§ظ†ط§طھ.`);
       }
 
       setErrorMessage("");
       resetForm();
     } catch (error) {
-      const message = error instanceof Error ? error.message : "تعذر حفظ الحالة.";
+      const message = error instanceof Error ? error.message : "طھط¹ط°ط± ط­ظپط¸ ط§ظ„ط­ط§ظ„ط©.";
       setErrorMessage(message);
-      toast.error("فشل حفظ الحالة", message);
+      toast.error("ظپط´ظ„ ط­ظپط¸ ط§ظ„ط­ط§ظ„ط©", message);
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleDelete = async (id: number) => {
-    const deletedCase = cases.find((item) => item.id === id);
-    const accepted = window.confirm("هل تريد حذف هذه الحالة من السجل؟");
-    if (!accepted) {
-      toast.info("تم إلغاء الحذف", "بقيت الحالة كما هي بدون أي تعديل.");
+  const requestDelete = (id: number) => {
+    setPendingDeleteId(id);
+  };
+
+  const handleDelete = async () => {
+    if (pendingDeleteId === null) {
       return;
     }
 
+    const id = pendingDeleteId;
+    const deletedCase = cases.find((item) => item.id === id);
     setActiveDeleteId(id);
     try {
       await deleteRecord(id);
@@ -285,6 +290,7 @@ export default function CasesPage() {
       setErrorMessage(message);
       toast.error("فشل حذف الحالة", message);
     } finally {
+      setPendingDeleteId(null);
       setActiveDeleteId(null);
     }
   };
@@ -318,10 +324,10 @@ export default function CasesPage() {
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="space-y-8">
           <section className="rounded-[2rem] border border-white/10 bg-white/5 p-6">
-            <p className="text-sm font-semibold text-emerald-300">وحدة الحالات</p>
-            <h1 className="mt-2 text-3xl font-black text-white">إدارة الحالات العامة والوفيات والاعتمادات</h1>
+            <p className="text-sm font-semibold text-emerald-300">ظˆط­ط¯ط© ط§ظ„ط­ط§ظ„ط§طھ</p>
+            <h1 className="mt-2 text-3xl font-black text-white">ط¥ط¯ط§ط±ط© ط§ظ„ط­ط§ظ„ط§طھ ط§ظ„ط¹ط§ظ…ط© ظˆط§ظ„ظˆظپظٹط§طھ ظˆط§ظ„ط§ط¹طھظ…ط§ط¯ط§طھ</h1>
             <p className="mt-3 max-w-4xl leading-8 text-slate-300">
-              تدعم هذه الصفحة الآن حالة المستفيد، والوفاة، والاعتماد المفتوح أو الجزئي أو اليومي، بينما تعرض صفحة التفاصيل سجل الاعتمادات والمصروفات والتقارير اليومية وتسوية الوفاة.
+              طھط¯ط¹ظ… ظ‡ط°ظ‡ ط§ظ„طµظپط­ط© ط§ظ„ط¢ظ† ط­ط§ظ„ط© ط§ظ„ظ…ط³طھظپظٹط¯طŒ ظˆط§ظ„ظˆظپط§ط©طŒ ظˆط§ظ„ط§ط¹طھظ…ط§ط¯ ط§ظ„ظ…ظپطھظˆط­ ط£ظˆ ط§ظ„ط¬ط²ط¦ظٹ ط£ظˆ ط§ظ„ظٹظˆظ…ظٹطŒ ط¨ظٹظ†ظ…ط§ طھط¹ط±ط¶ طµظپط­ط© ط§ظ„طھظپط§طµظٹظ„ ط³ط¬ظ„ ط§ظ„ط§ط¹طھظ…ط§ط¯ط§طھ ظˆط§ظ„ظ…طµط±ظˆظپط§طھ ظˆط§ظ„طھظ‚ط§ط±ظٹط± ط§ظ„ظٹظˆظ…ظٹط© ظˆطھط³ظˆظٹط© ط§ظ„ظˆظپط§ط©.
             </p>
           </section>
 
@@ -333,7 +339,7 @@ export default function CasesPage() {
             </div>
           ) : null}
 
-          {!isReady ? <LoadingBlock label="جارٍ تحميل الحالات من قاعدة البيانات..." /> : null}
+          {!isReady ? <LoadingBlock label="ط¬ط§ط±ظچ طھط­ظ…ظٹظ„ ط§ظ„ط­ط§ظ„ط§طھ ظ…ظ† ظ‚ط§ط¹ط¯ط© ط§ظ„ط¨ظٹط§ظ†ط§طھ..." /> : null}
 
           <CaseForm
             form={form}
@@ -346,8 +352,8 @@ export default function CasesPage() {
 
           <AttachmentsManager
             entityType="case"
-            title="رفع تقارير طبية وصور المرضى"
-            description="اربط صور المرضى وتقارير PDF والمرفقات الطبية مباشرة بملف الحالة العامة."
+            title="ط±ظپط¹ طھظ‚ط§ط±ظٹط± ط·ط¨ظٹط© ظˆطµظˆط± ط§ظ„ظ…ط±ط¶ظ‰"
+            description="ط§ط±ط¨ط· طµظˆط± ط§ظ„ظ…ط±ط¶ظ‰ ظˆطھظ‚ط§ط±ظٹط± PDF ظˆط§ظ„ظ…ط±ظپظ‚ط§طھ ط§ظ„ط·ط¨ظٹط© ظ…ط¨ط§ط´ط±ط© ط¨ظ…ظ„ظپ ط§ظ„ط­ط§ظ„ط© ط§ظ„ط¹ط§ظ…ط©."
             targets={cases.map((item) => ({
               id: item.id,
               name: item.name,
@@ -358,17 +364,17 @@ export default function CasesPage() {
           <section className="rounded-[2rem] border border-white/10 bg-white/5 p-6">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
               <div>
-                <p className="text-sm font-semibold text-emerald-300">سجل الحالات</p>
-                <h2 className="text-2xl font-bold text-white">البحث والمتابعة</h2>
+                <p className="text-sm font-semibold text-emerald-300">ط³ط¬ظ„ ط§ظ„ط­ط§ظ„ط§طھ</p>
+                <h2 className="text-2xl font-bold text-white">ط§ظ„ط¨ط­ط« ظˆط§ظ„ظ…طھط§ط¨ط¹ط©</h2>
               </div>
               <div className="flex w-full flex-col gap-3 lg:max-w-3xl lg:flex-row lg:items-end lg:justify-end">
                 <ExportActions onExportPdf={handleExportPdf} onExportExcel={handleExportExcel} />
                 <div className="w-full lg:max-w-md">
-                  <label className="mb-2 block text-sm font-semibold text-slate-200">بحث سريع</label>
+                  <label className="mb-2 block text-sm font-semibold text-slate-200">ط¨ط­ط« ط³ط±ظٹط¹</label>
                   <input
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="ابحث بالاسم أو المستشفى أو الفرع أو السجن"
+                    placeholder="ط§ط¨ط­ط« ط¨ط§ظ„ط§ط³ظ… ط£ظˆ ط§ظ„ظ…ط³طھط´ظپظ‰ ط£ظˆ ط§ظ„ظپط±ط¹ ط£ظˆ ط§ظ„ط³ط¬ظ†"
                     className="w-full rounded-2xl border border-white/10 bg-slate-950/70 px-4 py-3 text-white outline-none transition placeholder:text-slate-500 focus:border-emerald-400/50"
                   />
                 </div>
@@ -378,15 +384,15 @@ export default function CasesPage() {
             <div className="mt-6">
               {isReady && filteredCases.length === 0 ? (
                 <EmptyState
-                  title="لا توجد حالات مطابقة"
-                  description="جرّب تغيير كلمة البحث أو أضف حالة جديدة لتظهر في الجدول."
+                  title="ظ„ط§ طھظˆط¬ط¯ ط­ط§ظ„ط§طھ ظ…ط·ط§ط¨ظ‚ط©"
+                  description="ط¬ط±ظ‘ط¨ طھط؛ظٹظٹط± ظƒظ„ظ…ط© ط§ظ„ط¨ط­ط« ط£ظˆ ط£ط¶ظپ ط­ط§ظ„ط© ط¬ط¯ظٹط¯ط© ظ„طھط¸ظ‡ط± ظپظٹ ط§ظ„ط¬ط¯ظˆظ„."
                 />
               ) : (
                 <CasesTable
                   cases={casesPagination.paginatedItems}
                   attachmentCounts={attachmentCounts}
                   onEdit={handleEdit}
-                  onDelete={handleDelete}
+                  onDelete={requestDelete}
                 />
               )}
               <PaginationControls
@@ -400,12 +406,25 @@ export default function CasesPage() {
                 onPrevious={casesPagination.previousPage}
               />
               {activeDeleteId ? (
-                <p className="mt-3 text-sm font-bold text-amber-300">جارٍ حذف السجل المحدد...</p>
+                <p className="mt-3 text-sm font-bold text-amber-300">ط¬ط§ط±ظچ ط­ط°ظپ ط§ظ„ط³ط¬ظ„ ط§ظ„ظ…ط­ط¯ط¯...</p>
               ) : null}
             </div>
           </section>
         </div>
       </div>
+      <ConfirmDialog
+        open={pendingDeleteId !== null}
+        title="?????????? ?????? ????????????"
+        description="???????? ?????? ?????? ???????????? ???? ??????????."
+        confirmLabel="??????"
+        cancelLabel="??????????"
+        tone="danger"
+        onCancel={() => {
+          setPendingDeleteId(null);
+          toast.info("???? ?????????? ??????????", "???????? ???????????? ?????? ???? ???????? ???? ??????????.");
+        }}
+        onConfirm={() => void handleDelete()}
+      />
     </ProtectedPage>
   );
 }

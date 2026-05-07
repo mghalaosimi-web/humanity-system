@@ -4,9 +4,13 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../api/api_client.dart';
+import '../../utils/text_utils.dart';
 
 class AuthManager {
+  AuthManager._init();
+
   static final AuthManager instance = AuthManager._init();
+
   final storage = const FlutterSecureStorage();
 
   static const _userKey = 'current_user';
@@ -18,43 +22,31 @@ class AuthManager {
 
   Map<String, dynamic>? currentUser;
 
-  AuthManager._init();
-
   Future<bool> login(String username, String password) async {
-    try {
-      await ApiClient.instance.init();
-      await ApiClient.instance.post(
-        '/api/auth/login',
-        data: {
-          'username': username,
-          'password': password,
-        },
-      );
+    await ApiClient.instance.init();
+    await ApiClient.instance.post(
+      '/api/auth/login',
+      data: {
+        'username': username,
+        'password': password,
+      },
+    );
 
-      final meOk = await fetchCurrentUser();
-      if (!meOk || currentUser == null) {
-        throw Exception('تم تسجيل الدخول لكن تعذر تحميل بيانات الجلسة من /api/me');
-      }
-
-      return true;
-    } catch (e) {
-      print('Login error: $e');
-      throw Exception(_extractErrorMessage(e));
+    final ok = await fetchCurrentUser();
+    if (!ok || currentUser == null) {
+      throw Exception('تم تسجيل الدخول لكن تعذر تحميل بيانات الجلسة من /api/me');
     }
+
+    return true;
   }
 
   Future<bool> fetchCurrentUser() async {
-    try {
-      await ApiClient.instance.init();
-      final response = await ApiClient.instance.get('/api/me', forceRefresh: true);
-      final normalized = _normalizeSession(response);
-      currentUser = normalized;
-      await _persistCurrentUser(normalized);
-      return true;
-    } catch (e) {
-      print('Fetch User Error: $e');
-      throw Exception(_extractErrorMessage(e));
-    }
+    await ApiClient.instance.init();
+    final response = await ApiClient.instance.get('/api/me', forceRefresh: true);
+    final normalized = _normalizeSession(response);
+    currentUser = normalized;
+    await _persistCurrentUser(normalized);
+    return true;
   }
 
   Future<bool> restoreSession() async {
@@ -85,7 +77,7 @@ class AuthManager {
     try {
       await ApiClient.instance.post('/api/logout');
     } catch (_) {
-      // Ignore backend logout failures and clear local state anyway.
+      // Ignore backend logout failures.
     }
 
     await ApiClient.instance.clearSession();
@@ -104,29 +96,34 @@ class AuthManager {
   String get jobTitle => currentUser?['jobTitle']?.toString() ?? '';
 
   List<String> get allowedModules {
-    if (currentUser == null || currentUser!['allowedModules'] == null) return [];
+    if (currentUser == null || currentUser!['allowedModules'] == null) {
+      return [];
+    }
     return List<String>.from(currentUser!['allowedModules']);
   }
 
   List<String> get permissions {
-    if (currentUser == null || currentUser!['mobilePermissions'] == null) return [];
+    if (currentUser == null || currentUser!['mobilePermissions'] == null) {
+      return [];
+    }
     return List<String>.from(currentUser!['mobilePermissions']);
   }
 
-  bool hasPermission(String permission) {
-    return permissions.contains(permission);
-  }
+  bool hasPermission(String permission) => permissions.contains(permission);
 
   bool canAccessModule(String module) {
-    if (module == 'dashboard' || module == 'notifications') return true;
+    if (module == 'dashboard' || module == 'notifications') {
+      return true;
+    }
     return allowedModules.contains(module);
   }
 
   Map<String, dynamic> _normalizeSession(dynamic response) {
-    final raw = Map<String, dynamic>.from(response as Map);
+    final raw = Map<String, dynamic>.from(normalizeApiData(response) as Map);
     final rawPermissions = raw['permissions'] is List ? raw['permissions'] as List : const [];
     final permissionsList = rawPermissions
-        .map((item) => Map<String, dynamic>.from(item as Map))
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
         .toList();
     final allowedModulesList = raw['allowedModules'] is List
         ? List<String>.from(raw['allowedModules'])
@@ -138,9 +135,9 @@ class AuthManager {
     return {
       ...raw,
       'user': raw['user'] ?? raw,
-      'name': raw['name'] ?? raw['user']?['name'],
-      'role': raw['role'] ?? raw['user']?['role'],
-      'jobTitle': raw['jobTitle'] ?? raw['user']?['jobTitle'],
+      'name': asText(raw['name'] ?? raw['user']?['name'], fallback: ''),
+      'role': asText(raw['role'] ?? raw['user']?['role'], fallback: ''),
+      'jobTitle': asText(raw['jobTitle'] ?? raw['user']?['jobTitle'], fallback: ''),
       'permissions': permissionsList,
       'allowedModules': allowedModulesList,
       'mobilePermissions': raw['mobilePermissions'] is List
@@ -163,27 +160,30 @@ class AuthManager {
     );
   }
 
-  String _extractErrorMessage(Object error) {
+  String extractErrorMessage(Object error) {
     if (error is DioException) {
       final data = error.response?.data;
       if (data is Map) {
         final backendError = data['error'] ?? data['message'];
         if (backendError != null) {
-          return backendError.toString();
+          return asText(backendError);
         }
       }
 
       if (data is String && data.trim().isNotEmpty) {
-        return data;
+        return asText(data);
       }
 
-      return error.message ?? error.response?.statusMessage ?? error.toString();
+      return asText(
+        error.message ?? error.response?.statusMessage ?? error.toString(),
+        fallback: 'حدث خطأ غير متوقع.',
+      );
     }
 
     final message = error.toString();
     if (message.startsWith('Exception: ')) {
       return message.substring(11);
     }
-    return message;
+    return asText(message, fallback: 'حدث خطأ غير متوقع.');
   }
 }

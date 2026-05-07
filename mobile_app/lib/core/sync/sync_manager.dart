@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 import '../storage/database_helper.dart';
 import '../api/api_client.dart';
 
@@ -9,8 +10,8 @@ class SyncManager {
 
   SyncManager._init() {
     // Listen to network changes
-    Connectivity().onConnectivityChanged.listen((List<ConnectivityResult> results) {
-      if (!results.contains(ConnectivityResult.none)) {
+    Connectivity().onConnectivityChanged.listen((ConnectivityResult result) {
+      if (result != ConnectivityResult.none) {
         syncPendingActions();
       }
     });
@@ -19,8 +20,8 @@ class SyncManager {
   Future<void> syncPendingActions() async {
     if (_isSyncing) return;
     
-    var connectivityResult = await (Connectivity().checkConnectivity());
-    if (connectivityResult.contains(ConnectivityResult.none)) return;
+    final connectivityResult = await Connectivity().checkConnectivity();
+    if (connectivityResult == ConnectivityResult.none) return;
 
     _isSyncing = true;
     try {
@@ -41,7 +42,7 @@ class SyncManager {
         }
       }
     } catch (e) {
-      print('Sync Error: $e');
+      debugPrint('Sync Error: $e');
     } finally {
       _isSyncing = false;
     }
@@ -66,7 +67,7 @@ class SyncManager {
           return false;
       }
     } catch (e) {
-      print('Failed to process action $action: $e');
+      debugPrint('Failed to process action $action: $e');
       return false;
     }
   }

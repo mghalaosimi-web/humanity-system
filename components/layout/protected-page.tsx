@@ -64,7 +64,15 @@ export default function ProtectedPage({
   }, [pathname, router, user]);
 
   useEffect(() => {
-    if (user && !canAccessSection(user.role, section, user.permissions ?? [])) {
+    if (
+      user &&
+      !canAccessSection(
+        user.role,
+        section,
+        user.permissions ?? [],
+        user.allowedModules ?? [],
+      )
+    ) {
       addAuditEntry({
         action: "رفض وصول",
         module: SECTION_LABELS[section],
@@ -92,7 +100,14 @@ export default function ProtectedPage({
     return null;
   }
 
-  if (!canAccessSection(user.role, section, user.permissions ?? [])) {
+  if (
+    !canAccessSection(
+      user.role,
+      section,
+      user.permissions ?? [],
+      user.allowedModules ?? [],
+    )
+  ) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="rounded-3xl border border-amber-500/20 bg-amber-500/10 p-8">

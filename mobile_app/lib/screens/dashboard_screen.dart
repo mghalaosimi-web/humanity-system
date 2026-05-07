@@ -1,37 +1,26 @@
 import 'package:flutter/material.dart';
-import 'package:dio/dio.dart';
+
+import '../components/premium_bottom_nav.dart';
+import '../components/premium_drawer.dart';
+import '../components/premium_kpi_card.dart';
+import '../components/premium_scaffold.dart';
 import '../core/auth/auth_manager.dart';
 import '../services/api_service.dart';
 import '../utils/permissions.dart';
-
-import '../components/premium_scaffold.dart';
-import '../components/premium_app_header.dart';
-import '../components/premium_drawer.dart';
-import '../components/premium_bottom_nav.dart';
-import '../components/premium_kpi_card.dart';
-import '../components/premium_error_state.dart';
-
-import 'login_screen.dart';
-import 'cases_list_screen.dart';
+import '../utils/text_utils.dart';
 import 'add_case_screen.dart';
-import 'prisoners_list_screen.dart';
+import 'add_patient_screen.dart';
 import 'add_prisoner_screen.dart';
-import 'add_hospital_service_screen.dart';
 import 'add_treatment_screen.dart';
-import 'add_user_screen.dart';
-import 'add_supply_screen.dart';
-import 'add_food_basket_screen.dart';
-import 'users_list_screen.dart';
+import 'cases_list_screen.dart';
 import 'finance_list_screen.dart';
-import 'pharmacy_list_screen.dart';
-import 'supplies_list_screen.dart';
-import 'food_baskets_list_screen.dart';
-import 'hospital_services_list_screen.dart';
-import 'audit_logs_screen.dart';
-import 'reports_screen.dart';
+import 'login_screen.dart';
 import 'notifications_screen.dart';
+import 'patients_list_screen.dart';
+import 'pharmacy_list_screen.dart';
+import 'prisoners_list_screen.dart';
 import 'settings_screen.dart';
-import '../services/preference_service.dart';
+import 'users_list_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -41,309 +30,167 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   int _currentIndex = 0;
-  late List<Widget> _bottomNavScreens;
-  final GlobalKey<_DashboardHomeState> _homeKey = GlobalKey();
 
-  @override
-  void initState() {
-    super.initState();
-    _bottomNavScreens = [
-      _DashboardHome(key: _homeKey),
-      const CasesListScreen(),
-      const PrisonersListScreen(),
-      const _MoreMenuScreen(),
-    ];
-  }
+  Map<String, dynamic>? get _user => ApiService().currentUser ?? AuthManager.instance.currentUser;
 
-  void _logout() async {
-    final bool? confirm = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          backgroundColor: const Color(0xFF111C2E),
-          title: const Text('تسجيل الخروج', style: TextStyle(color: Colors.white)),
-          content: const Text('هل أنت متأكد أنك تريد تسجيل الخروج؟', style: TextStyle(color: Colors.white70)),
-          actions: <Widget>[
-            TextButton(
-              child: const Text('إلغاء', style: TextStyle(color: Colors.white54)),
-              onPressed: () => Navigator.of(context).pop(false),
-            ),
-            TextButton(
-              child: const Text('نعم، خروج', style: TextStyle(color: Colors.redAccent)),
-              onPressed: () => Navigator.of(context).pop(true),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (confirm != true) return;
-
+  Future<void> _logout() async {
     await AuthManager.instance.logout();
     ApiService().currentUser = null;
-    if (!mounted) return;
-    Navigator.of(context).pushReplacement(
+    if (!mounted) {
+      return;
+    }
+    Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (route) => false,
     );
   }
 
-  void _onNavigateDrawer(String route) {
-    print('NAVIGATE_TO_SCREEN: $route');
-    Navigator.pop(context); // Close Drawer
-    
-    String? title;
-    Widget? screen;
+  List<_NavEntry> _buildNavEntries() {
+    final entries = <_NavEntry>[
+      _NavEntry(
+        route: 'dashboard',
+        label: 'الرئيسية',
+        icon: Icons.home_rounded,
+        screen: const _DashboardHome(),
+      ),
+    ];
+
+    final candidates = <_NavEntry>[
+      if (Permissions.canAccessSection(_user, 'cases'))
+        _NavEntry(
+          route: 'cases',
+          label: 'الحالات',
+          icon: Icons.folder_shared_rounded,
+          screen: const CasesListScreen(),
+        ),
+      if (Permissions.canAccessSection(_user, 'prisoners'))
+        _NavEntry(
+          route: 'prisoners',
+          label: 'السجناء',
+          icon: Icons.people_alt_rounded,
+          screen: const PrisonersListScreen(),
+        ),
+      if (Permissions.canAccessSection(_user, 'cases'))
+        _NavEntry(
+          route: 'patients',
+          label: 'المرضى',
+          icon: Icons.personal_injury_rounded,
+          screen: const PatientsListScreen(),
+        ),
+      if (Permissions.canAccessSection(_user, 'pharmacy'))
+        _NavEntry(
+          route: 'pharmacy',
+          label: 'الصيدلية',
+          icon: Icons.medication_rounded,
+          screen: const PharmacyListScreen(),
+        ),
+      if (Permissions.canAccessSection(_user, 'finance'))
+        _NavEntry(
+          route: 'finance',
+          label: 'المالية',
+          icon: Icons.account_balance_wallet_rounded,
+          screen: const FinanceListScreen(),
+        ),
+    ];
+
+    entries.addAll(candidates.take(3));
+    entries.add(
+      const _NavEntry(
+        route: 'more',
+        label: 'المزيد',
+        icon: Icons.grid_view_rounded,
+        screen: SizedBox.shrink(),
+      ),
+    );
+
+    return entries;
+  }
+
+  void _handleDrawerNavigation(String route) {
+    Navigator.of(context).pop();
+
+    final entries = _buildNavEntries();
+    final bottomIndex = entries.indexWhere((entry) => entry.route == route);
+    if (bottomIndex != -1 && route != 'more') {
+      setState(() => _currentIndex = bottomIndex);
+      return;
+    }
 
     switch (route) {
-      case 'dashboard':
-        setState(() => _currentIndex = 0);
-        return;
-      case 'cases':
-        setState(() => _currentIndex = 1);
-        title = 'الحالات';
-        return;
-      case 'prisoners':
-        setState(() => _currentIndex = 2);
-        title = 'السجناء';
-        return;
-      case 'employees':
-        title = 'المستخدمين';
-        screen = const UsersListScreen();
-        break;
-      case 'finance':
-        title = 'المالية';
-        screen = const FinanceListScreen();
+      case 'users':
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UsersListScreen()));
         break;
       case 'pharmacy':
-        title = 'الصيدلية';
-        screen = const PharmacyListScreen();
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PharmacyListScreen()));
         break;
-      case 'supplies':
-        title = 'المستلزمات';
-        screen = const SuppliesListScreen();
-        break;
-      case 'foodBaskets':
-        title = 'السلات الغذائية';
-        screen = const FoodBasketsListScreen();
-        break;
-      case 'hospitalServices':
-        title = 'الخدمات الطبية';
-        screen = const HospitalServicesListScreen();
-        break;
-      case 'activity':
-        title = 'سجل النشاط';
-        screen = const AuditLogsScreen();
-        break;
-      case 'reports':
-        title = 'التقارير';
-        screen = const ReportsScreen();
+      case 'finance':
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FinanceListScreen()));
         break;
       case 'notifications':
-        title = 'الإشعارات';
-        screen = const NotificationsScreen();
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()));
         break;
       case 'settings':
-        title = 'الإعدادات';
-        screen = const SettingsScreen();
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+        break;
+      case 'patients':
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PatientsListScreen()));
         break;
     }
-
-    if (title != null) {
-      PreferenceService.recordAction(title, route);
-    }
-
-    if (screen != null) {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => screen!));
-    }
-  }
-
-  void _fetchCounts() {
-    _homeKey.currentState?._fetchCounts();
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = ApiService().currentUser ?? AuthManager.instance.currentUser;
-    final permissions = (user?['permissions'] as List?)?.fold<Map<String, bool>>(
-      {},
-      (map, p) {
-        map[p['module']] = p['canRead'] ?? false;
-        return map;
-      },
-    ) ?? {};
+    final entries = _buildNavEntries();
+    final safeIndex = _currentIndex >= entries.length ? 0 : _currentIndex;
 
     return PremiumScaffold(
+      scaffoldKey: _scaffoldKey,
       drawer: PremiumDrawer(
-        user: user,
-        currentRoute: ['dashboard', 'cases', 'prisoners', 'more'][_currentIndex],
-        onNavigate: _onNavigateDrawer,
+        user: _user,
+        currentRoute: entries[safeIndex].route,
+        onNavigate: _handleDrawerNavigation,
         onLogout: _logout,
-        permissions: permissions,
       ),
       bottomNavigationBar: PremiumBottomNav(
-        currentIndex: _currentIndex,
-        onTap: (index) => setState(() => _currentIndex = index),
-      ),
-      floatingActionButton: _currentIndex == 0 ? FloatingActionButton(
-        onPressed: () {
-          print('ADD_BUTTON_CLICKED: Dashboard FAB');
-          _showQuickActions(context);
+        currentIndex: safeIndex,
+        items: entries
+            .map((entry) => PremiumBottomNavItem(icon: entry.icon, label: entry.label))
+            .toList(),
+        onTap: (index) {
+          if (entries[index].route == 'more') {
+            _scaffoldKey.currentState?.openDrawer();
+            return;
+          }
+          setState(() => _currentIndex = index);
         },
-        backgroundColor: const Color(0xFFF59E0B),
-        child: const Icon(Icons.add, color: Colors.white, size: 28),
-      ) : null,
-      body: _bottomNavScreens[_currentIndex],
-    );
-  }
-
-  IconData _getIconForRoute(String route) {
-    switch (route) {
-      case 'cases': return Icons.folder_shared_rounded;
-      case 'prisoners': return Icons.people_alt_rounded;
-      case 'hospitalServices': return Icons.local_hospital_rounded;
-      case 'pharmacy': return Icons.medication_rounded;
-      case 'supplies': return Icons.inventory_2_rounded;
-      case 'foodBaskets': return Icons.shopping_basket_rounded;
-      case 'employees': return Icons.group_rounded;
-      case 'finance': return Icons.attach_money_rounded;
-      case 'reports': return Icons.bar_chart_rounded;
-      case 'notifications': return Icons.notifications_rounded;
-      case 'activity': return Icons.history_rounded;
-      case 'settings': return Icons.settings_rounded;
-      default: return Icons.apps;
-    }
-  }
-
-  void _showQuickActions(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
-        return Container(
-          padding: const EdgeInsets.all(24),
-          decoration: const BoxDecoration(
-            color: Color(0xFF111C2E),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))),
-              const SizedBox(height: 24),
-              const Text('إجراءات سريعة', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 24),
-              Wrap(
-                spacing: 16,
-                runSpacing: 16,
-                alignment: WrapAlignment.center,
-                children: [
-                  _buildActionSheetItem(context, 'إضافة حالة', Icons.folder_shared, const Color(0xFFF59E0B), () async {
-                    print('QUICK_ACTION_CLICKED: إضافة حالة');
-                    Navigator.pop(context);
-                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddCaseScreen()));
-                    if (result == true) _fetchCounts();
-                  }),
-                  _buildActionSheetItem(context, 'إضافة سجين', Icons.person_add, const Color(0xFF00D4FF), () async {
-                    print('QUICK_ACTION_CLICKED: إضافة سجين');
-                    Navigator.pop(context);
-                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddPrisonerScreen()));
-                    if (result == true) _fetchCounts();
-                  }),
-                  _buildActionSheetItem(context, 'خدمة طبية', Icons.medical_services, const Color(0xFF10B981), () async {
-                    print('QUICK_ACTION_CLICKED: خدمة طبية');
-                    Navigator.pop(context);
-                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddHospitalServiceScreen()));
-                    if (result == true) _fetchCounts();
-                  }),
-                  _buildActionSheetItem(context, 'إضافة مستلزم', Icons.inventory_2, Colors.orangeAccent, () async {
-                    print('QUICK_ACTION_CLICKED: إضافة مستلزم');
-                    Navigator.pop(context);
-                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddSupplyScreen()));
-                    if (result == true) _fetchCounts();
-                  }),
-                  _buildActionSheetItem(context, 'صرف علاج', Icons.medication, Colors.pinkAccent, () async {
-                    print('QUICK_ACTION_CLICKED: صرف علاج');
-                    Navigator.pop(context);
-                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddTreatmentScreen()));
-                    if (result == true) _fetchCounts();
-                  }),
-                  _buildActionSheetItem(context, 'سلة غذائية', Icons.shopping_basket, Colors.amber, () async {
-                    print('QUICK_ACTION_CLICKED: سلة غذائية');
-                    Navigator.pop(context);
-                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddFoodBasketScreen()));
-                    if (result == true) _fetchCounts();
-                  }),
-                  _buildActionSheetItem(context, 'إضافة مستخدم', Icons.person_add_alt_1, Colors.purpleAccent, () async {
-                    print('QUICK_ACTION_CLICKED: إضافة مستخدم');
-                    Navigator.pop(context);
-                    final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddUserScreen()));
-                    if (result == true) _fetchCounts();
-                  }),
-                  _buildActionSheetItem(context, 'التقارير', Icons.bar_chart_rounded, Colors.indigoAccent, () async {
-                    Navigator.pop(context);
-                    PreferenceService.recordAction('التقارير', 'reports');
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen()));
-                  }),
-                  _buildActionSheetItem(context, 'سجل النشاط', Icons.history_rounded, Colors.blueGrey, () async {
-                    Navigator.pop(context);
-                    PreferenceService.recordAction('سجل النشاط', 'activity');
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const AuditLogsScreen()));
-                  }),
-                ],
-              ),
-              const SizedBox(height: 16),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildActionSheetItem(BuildContext context, String title, IconData icon, Color color, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: color.withOpacity(0.15), shape: BoxShape.circle, border: Border.all(color: color.withOpacity(0.3))),
-            child: Icon(icon, color: color, size: 28),
-          ),
-          const SizedBox(height: 8),
-          Text(title, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
-        ],
       ),
+      floatingActionButton: safeIndex == 0 ? _QuickActionsFab(user: _user) : null,
+      body: entries[safeIndex].route == 'more'
+          ? const SizedBox.shrink()
+          : entries[safeIndex].route == 'dashboard'
+              ? _DashboardHome(onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer())
+              : entries[safeIndex].screen,
     );
-  }
-}
-
-class _MoreMenuScreen extends StatelessWidget {
-  const _MoreMenuScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    // Open drawer automatically when 'More' is tapped
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Scaffold.of(context).openDrawer();
-    });
-    return const Center(child: CircularProgressIndicator(color: Color(0xFF10B981)));
   }
 }
 
 class _DashboardHome extends StatefulWidget {
-  const _DashboardHome({super.key});
+  final VoidCallback? onOpenDrawer;
+
+  const _DashboardHome({this.onOpenDrawer});
 
   @override
   State<_DashboardHome> createState() => _DashboardHomeState();
 }
 
 class _DashboardHomeState extends State<_DashboardHome> {
-  Map<String, dynamic>? _summary;
-  List<Map<String, String>> _recentActions = [];
+  Map<String, dynamic> _summary = {};
   bool _isLoading = true;
   String? _error;
+
+  Map<String, dynamic>? get _user => ApiService().currentUser ?? AuthManager.instance.currentUser;
 
   @override
   void initState() {
@@ -352,315 +199,394 @@ class _DashboardHomeState extends State<_DashboardHome> {
   }
 
   Future<void> _fetchData() async {
-    await Future.wait([
-      _fetchCounts(),
-      _loadRecentActions(),
-    ]);
-  }
-
-  Future<void> _loadRecentActions() async {
-    final actions = await PreferenceService.getRecentActions();
-    if (mounted) {
-      setState(() => _recentActions = actions);
-    }
-  }
-
-  Future<void> _fetchCounts() async {
     setState(() {
       _isLoading = true;
       _error = null;
     });
 
     try {
-      final dio = ApiService().dio;
-      // 1. Try fetching from /api/reports first
-      try {
-        final response = await dio.get('/reports');
-        if (response.statusCode == 200) {
-          if (mounted) {
-            setState(() {
-              _summary = response.data['summary'];
-              _isLoading = false;
-            });
-          }
-          return;
-        }
-      } catch (e) {
-        print('Dashboard API (/reports) failed, using local fallback. Error: $e');
-      }
+      final reports = await _safeMap(() => ApiService().getReportsOverview());
+      final finance = await _safeMap(() => ApiService().getFinanceSummary());
+      final users = await _safeList(() => ApiService().getUsers());
+      final prisoners = await _safeList(() => ApiService().getPrisoners());
+      final cases = await _safeList(() => ApiService().getCases());
+      final patients = await _safeList(() => ApiService().getPatients());
+      final notifications = await _safeList(() => ApiService().getNotifications());
 
-      // 2. Fallback: Aggregate locally if /reports isn't deployed on backend yet
-      final pRes = await dio.get('/prisoners');
-      final cRes = await dio.get('/cases');
-      
-      int pCount = 0;
-      int cCount = 0;
-      
-      if (pRes.statusCode == 200) {
-        final data = pRes.data;
-        pCount = (data is List) ? data.length : ((data is Map && data.containsKey('data')) ? (data['data'] as List).length : 0);
-      }
+      setState(() {
+        _summary = {
+          'users': users.length,
+          'prisoners': prisoners.length,
+          'cases': reports['totalCases'] ?? cases.length,
+          'patients': reports['totalPatients'] ?? patients.length,
+          'financeRemaining': finance['remaining'] ?? 0,
+          'notifications': notifications.length,
+        };
+        _isLoading = false;
+      });
+    } catch (_) {
+      setState(() {
+        _error = 'تعذر تحميل لوحة التحكم.';
+        _isLoading = false;
+      });
+    }
+  }
 
-      if (cRes.statusCode == 200) {
-        final data = cRes.data;
-        cCount = (data is List) ? data.length : ((data is Map && data.containsKey('data')) ? (data['data'] as List).length : 0);
-      }
+  Future<Map<String, dynamic>> _safeMap(Future<Map<String, dynamic>> Function() loader) async {
+    try {
+      return await loader();
+    } catch (_) {
+      return <String, dynamic>{};
+    }
+  }
 
-      if (mounted) {
-        setState(() {
-          _summary = {
-            'totalPrisoners': pCount,
-            'totalCases': cCount,
-            'activeUsers': 0,
-            'pendingUsers': 0,
-            'totalUsed': 0,
-          };
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      print('Dashboard Fallback API failed too. Error: $e');
-      if (mounted) {
-        setState(() {
-          _error = 'تعذر تحميل البيانات. يرجى التحقق من الاتصال بالخادم.';
-          _isLoading = false;
-        });
-      }
+  Future<List<dynamic>> _safeList(Future<List<dynamic>> Function() loader) async {
+    try {
+      return await loader();
+    } catch (_) {
+      return <dynamic>[];
     }
   }
 
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Column(
-        children: [
-          PremiumAppHeader(title: 'نظام إنسانية', showMenu: true),
-          Expanded(child: Center(child: CircularProgressIndicator(color: Color(0xFF10B981)))),
-        ],
-      );
+      return const Center(child: CircularProgressIndicator(color: Color(0xFF10B981)));
     }
 
     if (_error != null) {
-      return Column(
-        children: [
-          const PremiumAppHeader(title: 'نظام إنسانية', showMenu: true),
-          Expanded(child: PremiumErrorState(subtitle: _error!, onRetry: _fetchCounts)),
-        ],
-      );
+      return Center(child: Text(_error!, style: const TextStyle(color: Colors.white70)));
     }
 
-    final prisonersCount = _summary?['totalPrisoners'] ?? 0;
-    final casesCount = _summary?['totalCases'] ?? 0;
-    final activeUsers = _summary?['activeUsers'] ?? 0;
-    final totalUsed = _summary?['totalUsed'] ?? 0;
+    final cards = <Widget>[
+      if (Permissions.canAccessSection(_user, 'users'))
+        PremiumKpiCard(
+          title: 'المستخدمون',
+          value: '${asInt(_summary['users'])}',
+          icon: Icons.group_outlined,
+          color: const Color(0xFF10B981),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const UsersListScreen()),
+          ),
+        ),
+      if (Permissions.canAccessSection(_user, 'prisoners'))
+        PremiumKpiCard(
+          title: 'السجناء',
+          value: '${asInt(_summary['prisoners'])}',
+          icon: Icons.people_alt_outlined,
+          color: const Color(0xFF00D4FF),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const PrisonersListScreen()),
+          ),
+        ),
+      if (Permissions.canAccessSection(_user, 'cases'))
+        PremiumKpiCard(
+          title: 'الحالات',
+          value: '${asInt(_summary['cases'])}',
+          icon: Icons.folder_shared_outlined,
+          color: const Color(0xFFF59E0B),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const CasesListScreen()),
+          ),
+        ),
+      if (Permissions.canAccessSection(_user, 'cases'))
+        PremiumKpiCard(
+          title: 'المرضى',
+          value: '${asInt(_summary['patients'])}',
+          icon: Icons.personal_injury_outlined,
+          color: Colors.tealAccent,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const PatientsListScreen()),
+          ),
+        ),
+      if (Permissions.canAccessSection(_user, 'pharmacy'))
+        PremiumKpiCard(
+          title: 'الصيدلية',
+          value: '${asInt(_summary['notifications'])}',
+          icon: Icons.medication_outlined,
+          color: Colors.pinkAccent,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const PharmacyListScreen()),
+          ),
+        ),
+      if (Permissions.canAccessSection(_user, 'finance'))
+        PremiumKpiCard(
+          title: 'المتبقي المالي',
+          value: '${asDouble(_summary['financeRemaining']).toStringAsFixed(0)}',
+          icon: Icons.account_balance_wallet_outlined,
+          color: Colors.amber,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const FinanceListScreen()),
+          ),
+        ),
+    ];
 
-    final user = ApiService().currentUser;
+    return RefreshIndicator(
+      color: const Color(0xFF10B981),
+      backgroundColor: const Color(0xFF111C2E),
+      onRefresh: _fetchData,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _DashboardHeader(
+            user: _user,
+            notificationsCount: asInt(_summary['notifications']),
+            onOpenDrawer: widget.onOpenDrawer,
+          ),
+          const SizedBox(height: 18),
+          const Text(
+            'مؤشرات النظام',
+            style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 16),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 16,
+              mainAxisSpacing: 16,
+              childAspectRatio: 1.38,
+            ),
+            itemCount: cards.length,
+            itemBuilder: (context, index) => cards[index],
+          ),
+          const SizedBox(height: 100),
+        ],
+      ),
+    );
+  }
+}
 
-    return Column(
-      children: [
-        const PremiumAppHeader(title: 'نظام إنسانية', showMenu: true),
-        Expanded(
-          child: RefreshIndicator(
-            color: const Color(0xFF10B981),
-            backgroundColor: const Color(0xFF111C2E),
-            onRefresh: _fetchCounts,
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                // Greeting Card
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF111C2E), Color(0xFF0F172A)],
+class _DashboardHeader extends StatelessWidget {
+  final Map<String, dynamic>? user;
+  final int notificationsCount;
+  final VoidCallback? onOpenDrawer;
+
+  const _DashboardHeader({
+    required this.user,
+    required this.notificationsCount,
+    this.onOpenDrawer,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0xFF111C2E),
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.25),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              IconButton(
+                onPressed: onOpenDrawer,
+                icon: const Icon(Icons.menu_rounded, color: Colors.white70),
+              ),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'نظام إنسانية',
+                      style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
                     ),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: Colors.white.withOpacity(0.05)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.3),
-                        blurRadius: 15,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
+                    Text(
+                      'واجهة الموبايل الرسمية',
+                      style: TextStyle(color: Colors.white54, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              Stack(
+                children: [
+                  IconButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+                    ),
+                    icon: const Icon(Icons.notifications_outlined, color: Colors.white70),
                   ),
-                  child: Row(
-                    children: [
-                      const CircleAvatar(
-                        radius: 28,
-                        backgroundColor: Color(0xFF10B981),
-                        child: Icon(Icons.person, color: Colors.white, size: 32),
+                  if (notificationsCount > 0)
+                    Positioned(
+                      left: 6,
+                      top: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.redAccent,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '$notificationsCount',
+                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                        ),
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
+                    ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              const CircleAvatar(
+                radius: 24,
+                backgroundColor: Color(0xFF10B981),
+                child: Icon(Icons.person, color: Colors.white),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      asText(user?['name'], fallback: 'مستخدم'),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                    ),
+                    Text(
+                      asText(user?['role'], fallback: 'بدون دور'),
+                      style: const TextStyle(color: Colors.white54),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickActionsFab extends StatelessWidget {
+  final Map<String, dynamic>? user;
+
+  const _QuickActionsFab({required this.user});
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = <_QuickAction>[
+      if (Permissions.can(user, 'cases', 'create'))
+        _QuickAction(
+          label: 'إضافة حالة',
+          icon: Icons.add_chart_outlined,
+          color: const Color(0xFFF59E0B),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AddCaseScreen())),
+        ),
+      if (Permissions.can(user, 'prisoners', 'create'))
+        _QuickAction(
+          label: 'إضافة سجين',
+          icon: Icons.person_add_alt_1_outlined,
+          color: const Color(0xFF00D4FF),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddPrisonerScreen())),
+        ),
+      if (Permissions.can(user, 'cases', 'create'))
+        _QuickAction(
+          label: 'إضافة مريض',
+          icon: Icons.personal_injury_outlined,
+          color: Colors.tealAccent,
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddPatientScreen())),
+        ),
+      if (Permissions.can(user, 'pharmacy', 'create'))
+        _QuickAction(
+          label: 'صرف علاج',
+          icon: Icons.medication_outlined,
+          color: Colors.pinkAccent,
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AddTreatmentScreen())),
+        ),
+    ];
+
+    if (actions.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return FloatingActionButton(
+      backgroundColor: const Color(0xFFF59E0B),
+      onPressed: () {
+        showModalBottomSheet(
+          context: context,
+          backgroundColor: const Color(0xFF111C2E),
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          builder: (_) => Padding(
+            padding: const EdgeInsets.all(24),
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 16,
+              children: actions
+                  .map(
+                    (action) => InkWell(
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        action.onTap();
+                      },
+                      child: Container(
+                        width: 120,
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: action.color.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Text('مرحباً بك،', style: TextStyle(color: Colors.white54, fontSize: 14)),
-                            Text(user?['name'] ?? 'ضيف', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 4),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF59E0B).withOpacity(0.2),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.3)),
-                              ),
-                              child: Text(user?['role'] ?? 'غير مسجل', style: const TextStyle(color: Color(0xFFF59E0B), fontSize: 10, fontWeight: FontWeight.bold)),
+                            Icon(action.icon, color: action.color),
+                            const SizedBox(height: 8),
+                            Text(
+                              action.label,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: Colors.white, fontSize: 13),
                             ),
                           ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                
-                if (_recentActions.isNotEmpty) ...[
-                  const SizedBox(height: 24),
-                  const Text('آخر ما استخدمته', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    height: 110,
-                    child: ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _recentActions.length,
-                      itemBuilder: (context, index) {
-                        final action = _recentActions[index];
-                        return GestureDetector(
-                          onTap: () {
-                            // Trigger navigation via the parent Scaffold if needed, 
-                            // but here we can just push directly as it's a shortcut.
-                            _handleRecentNavigation(action['route']!, action['title']!);
-                          },
-                          child: Container(
-                            width: 100,
-                            margin: const EdgeInsets.only(left: 12),
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF111C2E),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: Colors.white.withOpacity(0.05)),
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(_getIconForRoute(action['route']!), color: const Color(0xFF10B981), size: 28),
-                                const SizedBox(height: 8),
-                                Text(
-                                  action['title']!,
-                                  style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.bold),
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
                     ),
-                  ),
-                ],
-                
-                const SizedBox(height: 24),
-                const Text('نظرة عامة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
-                const SizedBox(height: 16),
-                
-                Builder(
-                  builder: (context) {
-                    final List<Widget> kpiCards = [];
-                    if (Permissions.canAccessSection(user, 'prisoners')) {
-                      kpiCards.add(PremiumKpiCard(title: 'السجناء', value: '$prisonersCount', icon: Icons.people_alt, color: const Color(0xFF00D4FF)));
-                    }
-                    if (Permissions.canAccessSection(user, 'cases')) {
-                      kpiCards.add(PremiumKpiCard(title: 'الحالات', value: '$casesCount', icon: Icons.folder_shared, color: const Color(0xFFF59E0B)));
-                    }
-                    if (Permissions.canAccessSection(user, 'employees')) {
-                      kpiCards.add(PremiumKpiCard(title: 'المستخدمين', value: '$activeUsers', icon: Icons.group, color: const Color(0xFF10B981)));
-                    }
-                    if (Permissions.canAccessSection(user, 'finance')) {
-                      kpiCards.add(PremiumKpiCard(title: 'المنصرف', value: '$totalUsed', icon: Icons.account_balance_wallet, color: Colors.redAccent));
-                    }
-                    if (Permissions.canAccessSection(user, 'hospitalServices')) {
-                      kpiCards.add(PremiumKpiCard(title: 'الخدمات الطبية', value: '${_summary?['totalHospitalServices'] ?? 0}', icon: Icons.local_hospital, color: const Color(0xFF10B981)));
-                    }
-                    if (Permissions.canAccessSection(user, 'pharmacy')) {
-                      kpiCards.add(PremiumKpiCard(title: 'الصيدلية', value: '${_summary?['pharmacyTotal'] ?? 0}', icon: Icons.medication, color: Colors.pinkAccent));
-                    }
-                    if (Permissions.canAccessSection(user, 'supplies')) {
-                      kpiCards.add(PremiumKpiCard(title: 'المستلزمات', value: '${_summary?['suppliesTotal'] ?? 0}', icon: Icons.inventory_2, color: Colors.orange));
-                    }
-
-                    if (kpiCards.isEmpty) {
-                      return const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(24.0),
-                          child: Text('لا توجد صلاحيات لعرض الإحصائيات', style: TextStyle(color: Colors.white54)),
-                        ),
-                      );
-                    }
-
-                    return GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        crossAxisSpacing: 16,
-                        mainAxisSpacing: 16,
-                        childAspectRatio: 1.5,
-                      ),
-                      itemCount: kpiCards.length,
-                      itemBuilder: (context, index) => kpiCards[index],
-                    );
-                  },
-                ),
-                const SizedBox(height: 100), // Padding for bottom nav
-              ],
+                  )
+                  .toList(),
             ),
           ),
-        ),
-      ],
+        );
+      },
+      child: const Icon(Icons.add, color: Colors.white),
     );
   }
+}
 
-  void _handleRecentNavigation(String route, String title) {
-    Widget? screen;
-    switch (route) {
-      case 'cases': screen = const CasesListScreen(); break;
-      case 'prisoners': screen = const PrisonersListScreen(); break;
-      case 'hospitalServices': screen = const HospitalServicesListScreen(); break;
-      case 'pharmacy': screen = const PharmacyListScreen(); break;
-      case 'supplies': screen = const SuppliesListScreen(); break;
-      case 'foodBaskets': screen = const FoodBasketsListScreen(); break;
-      case 'employees': screen = const UsersListScreen(); break;
-      case 'finance': screen = const FinanceListScreen(); break;
-      case 'reports': screen = const ReportsScreen(); break;
-      case 'activity': screen = const AuditLogsScreen(); break;
-      case 'notifications': screen = const NotificationsScreen(); break;
-      case 'settings': screen = const SettingsScreen(); break;
-    }
+class _NavEntry {
+  final String route;
+  final String label;
+  final IconData icon;
+  final Widget screen;
 
-    if (screen != null) {
-      PreferenceService.recordAction(title, route);
-      Navigator.push(context, MaterialPageRoute(builder: (_) => screen!)).then((_) => _loadRecentActions());
-    }
-  }
+  const _NavEntry({
+    required this.route,
+    required this.label,
+    required this.icon,
+    required this.screen,
+  });
+}
 
-  IconData _getIconForRoute(String route) {
-    switch (route) {
-      case 'cases': return Icons.folder_shared_rounded;
-      case 'prisoners': return Icons.people_alt_rounded;
-      case 'hospitalServices': return Icons.local_hospital_rounded;
-      case 'pharmacy': return Icons.medication_rounded;
-      case 'supplies': return Icons.inventory_2_rounded;
-      case 'foodBaskets': return Icons.shopping_basket_rounded;
-      case 'employees': return Icons.group_rounded;
-      case 'finance': return Icons.attach_money_rounded;
-      case 'reports': return Icons.bar_chart_rounded;
-      case 'notifications': return Icons.notifications_rounded;
-      case 'activity': return Icons.history_rounded;
-      case 'settings': return Icons.settings_rounded;
-      default: return Icons.apps;
-    }
-  }
+class _QuickAction {
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  _QuickAction({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
 }

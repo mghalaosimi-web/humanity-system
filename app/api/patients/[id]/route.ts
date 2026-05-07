@@ -6,8 +6,11 @@ export const runtime = "nodejs";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = await params;
-  const actor = await requireApiAccess(request, "cases", "read");
-  if (actor instanceof NextResponse) return actor;
+  const actor = await requireApiAccess(request, "patients", "read").catch(() => null);
+  if (actor instanceof NextResponse) {
+    const fallback = await requireApiAccess(request, "cases", "read");
+    if (fallback instanceof NextResponse) return fallback;
+  }
 
   try {
     const patientId = parseInt(resolvedParams.id);

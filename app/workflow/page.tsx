@@ -1,163 +1,232 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
+import EmptyState from "@/components/feedback/empty-state";
+import LoadingBlock from "@/components/feedback/loading-block";
+import { useToast } from "@/components/feedback/toast-provider";
 import ProtectedPage from "@/components/layout/protected-page";
-import { useCurrentUser } from "@/providers/current-user-provider";
+
+type WorkflowEvent = {
+  id: number;
+  type: string;
+  action: string;
+  reason: string;
+  createdAt: string;
+  triggeredByName?: string | null;
+  resolvedByName?: string | null;
+  resolutionNote?: string | null;
+};
 
 export default function WorkflowPage() {
-  const { user } = useCurrentUser();
-  const [events, setEvents] = useState<any[]>([]);
+  const toast = useToast();
+  const [events, setEvents] = useState<WorkflowEvent[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState("pending"); // pending, approved, rejected
+  const [error, setError] = useState("");
+  const [filter, setFilter] = useState("pending");
   const [resolvingId, setResolvingId] = useState<number | null>(null);
-  const [resolutionNote, setResolutionNote] = useState("");
+  const [resolutionNotes, setResolutionNotes] = useState<Record<number, string>>({});
 
   const fetchEvents = async () => {
     setLoading(true);
+    setError("");
+
     try {
       const res = await fetch(`/api/workflow?status=${filter}`);
-      if (res.ok) {
-        const json = await res.json();
-        setEvents(json.data);
+      const json = (await res.json()) as { data?: WorkflowEvent[]; error?: string };
+      if (!res.ok) {
+        throw new Error(json.error || "تعذر تحميل طلبات سير العمل.");
       }
-    } catch (e) {
-      console.error(e);
+
+      setEvents(json.data ?? []);
+    } catch (fetchError) {
+      setError(
+        fetchError instanceof Error
+          ? fetchError.message
+          : "تعذر تحميل طلبات سير العمل.",
+      );
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchEvents();
+    void fetchEvents();
   }, [filter]);
 
   const handleResolve = async (id: number, action: "approve" | "reject") => {
     setResolvingId(id);
+
     try {
       const res = await fetch(`/api/workflow/${id}/${action}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resolutionNote })
+        body: JSON.stringify({ resolutionNote: resolutionNotes[id] || "" }),
       });
-      if (res.ok) {
-        setEvents(events.filter(e => e.id !== id));
-        setResolutionNote("");
-      } else {
-        const data = await res.json();
-        alert(data.error || "فشل المعالجة");
+
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        throw new Error(json.error || "فشل تنفيذ الطلب.");
       }
-    } catch (e) {
-      alert("خطأ في الاتصال");
+
+      setEvents((current) => current.filter((item) => item.id !== id));
+      setResolutionNotes((current) => ({ ...current, [id]: "" }));
+      toast.success(
+        action === "approve" ? "تم اعتماد الطلب" : "تم رفض الطلب",
+        "تم تحديث قائمة الانتظار.",
+      );
+    } catch (resolveError) {
+      toast.error(
+        "فشل المعالجة",
+        resolveError instanceof Error ? resolveError.message : "تعذر تنفيذ الطلب.",
+      );
     } finally {
       setResolvingId(null);
     }
   };
 
-  if (!user) return null;
-
   return (
     <ProtectedPage section="workflow">
-      <div className="mx-auto max-w-5xl py-8">
-        <div className="mb-8">
-          <h1 className="text-3xl font-black text-white">مركز الصلاحيات الذكي (Workflow)</h1>
-          <p className="mt-2 text-slate-400">إدارة الاستثناءات والعمليات التي تتطلب موافقة الإدارة لضمان سير العمل بلا مركزية قاتلة.</p>
-        </div>
+      <div className="page-shell space-y-8">
+        <section className="hero-panel p-6 lg:p-8">
+          <p className="text-sm font-bold text-[var(--accent-strong)]">سير العمل</p>
+          <h1 className="mt-3 text-3xl font-black md:text-5xl">مركز الموافقات والتصعيد</h1>
+          <p className="mt-4 max-w-4xl leading-8 text-[var(--muted)]">
+            متابعة الطلبات التي تحتاج قرارًا إداريًا، مع ملاحظات قرار واضحة وحالة عرض
+            موحدة على الهاتف والكمبيوتر.
+          </p>
+        </section>
 
-        <div className="flex gap-4 mb-8">
-          <button 
-            onClick={() => setFilter("pending")}
-            className={`px-6 py-3 font-bold rounded-xl transition-colors ${filter === "pending" ? "bg-amber-500 text-slate-900" : "bg-slate-800 text-slate-400 hover:text-white"}`}
-          >
-            بانتظار الموافقة
-          </button>
-          <button 
-            onClick={() => setFilter("approved")}
-            className={`px-6 py-3 font-bold rounded-xl transition-colors ${filter === "approved" ? "bg-emerald-500 text-white" : "bg-slate-800 text-slate-400 hover:text-white"}`}
-          >
-            تمت الموافقة
-          </button>
-          <button 
-            onClick={() => setFilter("rejected")}
-            className={`px-6 py-3 font-bold rounded-xl transition-colors ${filter === "rejected" ? "bg-rose-500 text-white" : "bg-slate-800 text-slate-400 hover:text-white"}`}
-          >
-            مرفوضة
-          </button>
-        </div>
+        <section className="flex flex-wrap gap-2">
+          {[
+            ["pending", "بانتظار الموافقة"],
+            ["approved", "تمت الموافقة"],
+            ["rejected", "مرفوضة"],
+          ].map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setFilter(id)}
+              className={`rounded-2xl px-5 py-3 text-sm font-black transition ${
+                filter === id
+                  ? "bg-[var(--accent)] text-slate-950"
+                  : "border border-[var(--border-color)] bg-[var(--surface-2)]"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </section>
 
-        {loading ? (
-          <div className="text-center py-20 text-sky-400 animate-pulse font-bold">جارٍ جلب الطلبات...</div>
-        ) : events.length === 0 ? (
-          <div className="text-center py-20 bg-slate-900 border border-white/5 rounded-3xl">
-            <h3 className="text-xl font-bold text-slate-400 mb-2">لا توجد طلبات</h3>
-            <p className="text-slate-500">لا يوجد أي عمليات {filter === 'pending' ? 'بانتظار الموافقة' : 'بهذه الحالة'}.</p>
+        {loading ? <LoadingBlock label="جارٍ تحميل طلبات سير العمل..." /> : null}
+
+        {error ? (
+          <div className="rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-200">
+            {error}
           </div>
-        ) : (
-          <div className="space-y-4">
-            {events.map((ev) => (
-              <div key={ev.id} className="bg-slate-900 border border-white/10 p-6 rounded-2xl flex flex-col md:flex-row gap-6 items-start md:items-center">
-                
-                <div className="flex-1 space-y-2">
-                  <div className="flex items-center gap-3">
-                    <span className="px-3 py-1 bg-sky-500/10 text-sky-400 text-xs font-bold rounded-lg uppercase tracking-wider">
-                      {ev.type}
-                    </span>
-                    <span className="text-sm text-slate-400">
-                      بواسطة: <strong className="text-white">{ev.triggeredByName || 'غير معروف'}</strong>
-                    </span>
-                    <span className="text-sm text-slate-500">
-                      {new Date(ev.createdAt).toLocaleString('ar-YE')}
-                    </span>
-                  </div>
-                  
-                  <h3 className="text-xl font-bold text-white">{ev.action}</h3>
-                  <p className="text-rose-300 font-bold bg-rose-500/10 p-3 rounded-xl border border-rose-500/20">
-                    سبب التصعيد: {ev.reason}
-                  </p>
+        ) : null}
 
-                  {filter !== "pending" && (
-                    <div className="mt-4 p-3 bg-slate-800 rounded-xl border border-white/5">
-                      <p className="text-sm text-slate-300">
-                        <strong>القرار بواسطة:</strong> {ev.resolvedByName || 'غير معروف'}
+        {!loading && !error ? (
+          <section className="space-y-4">
+            {events.length === 0 ? (
+              <EmptyState
+                title="لا توجد طلبات"
+                description="لا توجد عمليات ضمن الحالة الحالية."
+              />
+            ) : (
+              events.map((event) => (
+                <article
+                  key={event.id}
+                  className="glass-panel rounded-[1.75rem] p-5"
+                >
+                  <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full border border-[var(--accent)]/20 bg-[var(--accent)]/10 px-3 py-1 text-[11px] font-black text-[var(--accent)]">
+                          {event.type}
+                        </span>
+                        <span className="text-xs text-[var(--muted)]">
+                          {new Date(event.createdAt).toLocaleString("ar-YE")}
+                        </span>
+                      </div>
+                      <h2 className="mt-3 text-2xl font-black">{event.action}</h2>
+                      <p className="mt-3 rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm leading-7 text-rose-200">
+                        سبب التصعيد: {event.reason}
                       </p>
-                      <p className="text-sm text-slate-300 mt-1">
-                        <strong>ملاحظة القرار:</strong> {ev.resolutionNote || 'بدون ملاحظات'}
-                      </p>
+                      <div className="mt-4 grid gap-3 md:grid-cols-2">
+                        <MetaCard label="بواسطة" value={event.triggeredByName || "غير معروف"} />
+                        <MetaCard
+                          label="حالة القرار"
+                          value={
+                            filter === "pending"
+                              ? "بانتظار المراجعة"
+                              : event.resolvedByName || "تمت المعالجة"
+                          }
+                        />
+                      </div>
+                      {filter !== "pending" ? (
+                        <div className="mt-4 rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] p-4 text-sm text-[var(--muted)]">
+                          <p>
+                            <span className="font-black text-[var(--text-primary)]">صاحب القرار:</span>{" "}
+                            {event.resolvedByName || "غير معروف"}
+                          </p>
+                          <p className="mt-2">
+                            <span className="font-black text-[var(--text-primary)]">ملاحظة القرار:</span>{" "}
+                            {event.resolutionNote || "بدون ملاحظات"}
+                          </p>
+                        </div>
+                      ) : null}
                     </div>
-                  )}
-                </div>
 
-                {filter === "pending" && (
-                  <div className="flex flex-col gap-3 w-full md:w-64 shrink-0">
-                    <input 
-                      type="text" 
-                      placeholder="ملاحظات (اختياري)..."
-                      value={resolutionNote}
-                      onChange={e => setResolutionNote(e.target.value)}
-                      className="w-full bg-slate-950 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-sky-500"
-                    />
-                    <div className="flex gap-2">
-                      <button 
-                        disabled={resolvingId === ev.id}
-                        onClick={() => handleResolve(ev.id, "approve")}
-                        className="flex-1 bg-emerald-500 hover:bg-emerald-400 text-white font-bold py-3 rounded-xl transition-colors disabled:opacity-50"
-                      >
-                        {resolvingId === ev.id ? "..." : "اعتماد وتمرير"}
-                      </button>
-                      <button 
-                        disabled={resolvingId === ev.id}
-                        onClick={() => handleResolve(ev.id, "reject")}
-                        className="flex-1 bg-rose-500 hover:bg-rose-400 text-white font-bold py-3 rounded-xl transition-colors disabled:opacity-50"
-                      >
-                        {resolvingId === ev.id ? "..." : "رفض"}
-                      </button>
-                    </div>
+                    {filter === "pending" ? (
+                      <div className="w-full rounded-[1.5rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4 xl:w-[22rem]">
+                        <label className="mb-2 block text-sm font-black">ملاحظة القرار</label>
+                        <textarea
+                          value={resolutionNotes[event.id] || ""}
+                          onChange={(e) =>
+                            setResolutionNotes((current) => ({
+                              ...current,
+                              [event.id]: e.target.value,
+                            }))
+                          }
+                          rows={4}
+                          className="w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-1)] px-4 py-3 text-sm outline-none transition focus:border-[var(--accent)]/60"
+                        />
+                        <div className="mt-4 flex gap-2">
+                          <button
+                            type="button"
+                            disabled={resolvingId === event.id}
+                            onClick={() => void handleResolve(event.id, "approve")}
+                            className="flex-1 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-black text-white disabled:opacity-60"
+                          >
+                            اعتماد
+                          </button>
+                          <button
+                            type="button"
+                            disabled={resolvingId === event.id}
+                            onClick={() => void handleResolve(event.id, "reject")}
+                            className="flex-1 rounded-xl bg-rose-500 px-4 py-3 text-sm font-black text-white disabled:opacity-60"
+                          >
+                            رفض
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
+                </article>
+              ))
+            )}
+          </section>
+        ) : null}
       </div>
     </ProtectedPage>
+  );
+}
+
+function MetaCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+      <p className="text-sm text-[var(--muted)]">{label}</p>
+      <p className="mt-2 font-black">{value}</p>
+    </div>
   );
 }

@@ -31,6 +31,7 @@ export type EmploymentStatus = (typeof EMPLOYMENT_STATUSES)[number];
 
 export const APP_SECTIONS = [
   "dashboard",
+  "patients",
   "cases",
   "prisoners",
   "employees",
@@ -97,6 +98,8 @@ export interface AppUser {
   profileImageUrl?: string | null;
   createdAt: string;
   permissions?: EmployeePermissionRecord[];
+  allowedModules?: AppSection[];
+  mobilePermissions?: string[];
 }
 
 export interface AuthSession {
@@ -115,6 +118,8 @@ export interface AuthSession {
   mustChangePassword: boolean;
   lastLoginAt?: string | null;
   permissions?: EmployeePermissionRecord[];
+  allowedModules?: AppSection[];
+  mobilePermissions?: string[];
   token: string;
   issuedAt: string;
   expiresAt: string;

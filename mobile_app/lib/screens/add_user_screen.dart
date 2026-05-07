@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:dio/dio.dart';
-import '../services/api_service.dart';
-import '../components/premium_scaffold.dart';
+
 import '../components/premium_app_header.dart';
-import '../components/premium_form_field.dart';
 import '../components/premium_button.dart';
-import '../components/premium_snackbar.dart';
+import '../components/premium_form_field.dart';
+import '../components/premium_scaffold.dart';
+import '../services/api_service.dart';
 
 class AddUserScreen extends StatefulWidget {
   const AddUserScreen({super.key});
@@ -23,8 +22,7 @@ class _AddUserScreenState extends State<AddUserScreen> {
   final _branchController = TextEditingController();
   final _departmentController = TextEditingController();
 
-  String _selectedRole = 'إداري';
-  final List<String> _roles = [
+  final List<String> _roles = const [
     'مالك النظام',
     'مدير النظام',
     'نائب المدير',
@@ -33,44 +31,44 @@ class _AddUserScreenState extends State<AddUserScreen> {
     'إداري',
   ];
 
-  bool _isLoading = false;
+  String _selectedRole = 'إداري';
+  bool _isSaving = false;
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
 
-    setState(() => _isLoading = true);
-
-    final payload = {
-      'name': _nameController.text.trim(),
-      'username': _usernameController.text.trim(),
-      'password': _passwordController.text,
-      'phone': _phoneController.text.trim(),
-      'branch': _branchController.text.trim(),
-      'department': _departmentController.text.trim(),
-      'role': _selectedRole,
-      'accountStatus': 'نشط',
-    };
-
+    setState(() => _isSaving = true);
     try {
-      final response = await ApiService().dio.post('/users', data: payload);
-      if (response.statusCode == 201 || response.statusCode == 200) {
-        if (!mounted) return;
-        PremiumSnackbar.showSuccess(context, 'تمت الإضافة بنجاح');
-        Navigator.of(context).pop(true);
+      await ApiService().createUser({
+        'name': _nameController.text.trim(),
+        'username': _usernameController.text.trim(),
+        'password': _passwordController.text,
+        'phone': _phoneController.text.trim(),
+        'branch': _branchController.text.trim(),
+        'department': _departmentController.text.trim(),
+        'role': _selectedRole,
+        'accountStatus': 'نشط',
+      });
+
+      if (!mounted) {
+        return;
       }
-    } on DioException catch (e) {
-      if (!mounted) return;
-      String errorMsg = 'حدث خطأ أثناء الإضافة';
-      if (e.response?.data is Map && e.response?.data['error'] != null) {
-        errorMsg = e.response?.data['error'];
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تمت إضافة المستخدم بنجاح')),
+      );
+      Navigator.of(context).pop(true);
+    } catch (_) {
+      if (!mounted) {
+        return;
       }
-      PremiumSnackbar.showError(context, errorMsg);
-    } catch (e) {
-      if (!mounted) return;
-      PremiumSnackbar.showError(context, 'تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت.');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر إضافة المستخدم')),
+      );
     } finally {
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() => _isSaving = false);
       }
     }
   }
@@ -78,7 +76,7 @@ class _AddUserScreenState extends State<AddUserScreen> {
   @override
   Widget build(BuildContext context) {
     return PremiumScaffold(
-      appBar: const PremiumAppHeader(title: 'إضافة مستخدم', showMenu: false),
+      appBar: const PremiumAppHeader(title: 'إضافة مستخدم'),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Container(
@@ -86,59 +84,61 @@ class _AddUserScreenState extends State<AddUserScreen> {
           decoration: BoxDecoration(
             color: const Color(0xFF111C2E),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: Colors.white.withOpacity(0.05)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.3),
-                blurRadius: 20,
-                offset: const Offset(0, 10),
-              ),
-            ],
+            border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
           ),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('بيانات المستخدم', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                const Text(
+                  'بيانات المستخدم',
+                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                ),
                 const SizedBox(height: 24),
                 PremiumFormField(
                   controller: _nameController,
                   label: 'الاسم الكامل *',
                   icon: Icons.person_outline,
-                  helperText: 'الاسم الرباعي للموظف',
+                  validator: (value) => value == null || value.trim().isEmpty ? 'الاسم مطلوب' : null,
                 ),
                 PremiumFormField(
                   controller: _usernameController,
                   label: 'اسم المستخدم *',
                   icon: Icons.account_circle_outlined,
-                  helperText: 'يستخدم لتسجيل الدخول (بالإنجليزي)',
+                  validator: (value) =>
+                      value == null || value.trim().isEmpty ? 'اسم المستخدم مطلوب' : null,
                 ),
                 PremiumFormField(
                   controller: _passwordController,
                   label: 'كلمة المرور *',
                   icon: Icons.lock_outline,
                   isPassword: true,
-                  helperText: 'أكثر من 6 أحرف',
+                  validator: (value) =>
+                      value == null || value.trim().length < 6 ? '6 أحرف على الأقل' : null,
                 ),
                 PremiumFormField(
                   controller: _phoneController,
                   label: 'رقم الجوال *',
                   icon: Icons.phone_outlined,
                   keyboardType: TextInputType.phone,
+                  validator: (value) =>
+                      value == null || value.trim().isEmpty ? 'رقم الجوال مطلوب' : null,
                 ),
                 PremiumFormField(
                   controller: _branchController,
                   label: 'الفرع / المحافظة *',
                   icon: Icons.location_city_outlined,
+                  validator: (value) => value == null || value.trim().isEmpty ? 'الفرع مطلوب' : null,
                 ),
                 PremiumFormField(
                   controller: _departmentController,
                   label: 'القسم *',
                   icon: Icons.business_outlined,
+                  validator: (value) => value == null || value.trim().isEmpty ? 'القسم مطلوب' : null,
                 ),
                 const SizedBox(height: 8),
-                const Text('الدور / الصلاحية', style: TextStyle(color: Colors.white54)),
+                const Text('الدور', style: TextStyle(color: Colors.white54)),
                 const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -152,28 +152,22 @@ class _AddUserScreenState extends State<AddUserScreen> {
                       isExpanded: true,
                       dropdownColor: const Color(0xFF111C2E),
                       style: const TextStyle(color: Colors.white),
-                      icon: const Icon(Icons.arrow_drop_down, color: Color(0xFF10B981)),
-                      onChanged: (String? newValue) {
-                        if (newValue != null) {
-                          setState(() {
-                            _selectedRole = newValue;
-                          });
+                      items: _roles
+                          .map((role) => DropdownMenuItem<String>(value: role, child: Text(role)))
+                          .toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() => _selectedRole = value);
                         }
                       },
-                      items: _roles.map<DropdownMenuItem<String>>((String value) {
-                        return DropdownMenuItem<String>(
-                          value: value,
-                          child: Text(value),
-                        );
-                      }).toList(),
                     ),
                   ),
                 ),
                 const SizedBox(height: 24),
                 PremiumButton(
-                  label: 'إضافة المستخدم',
+                  label: 'حفظ المستخدم',
                   onPressed: _submit,
-                  isLoading: _isLoading,
+                  isLoading: _isSaving,
                   color: const Color(0xFF10B981),
                 ),
               ],

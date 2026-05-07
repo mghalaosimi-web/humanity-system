@@ -32,6 +32,7 @@ export type NavigationGroup = {
 
 export const sectionIcons: Record<AppSection, NavIconName> = {
   dashboard: "home",
+  patients: "stethoscope",
   employees: "users",
   settings: "settings",
   activity: "logs",
@@ -69,78 +70,71 @@ export const navigationGroups: NavigationGroup[] = [
     items: [
       {
         section: "employees",
-        label: "المستخدمين",
+        label: "المستخدمون",
         href: SECTION_PATHS.employees,
         icon: sectionIcons.employees,
-        shortLabel: "المستخدمين",
+        shortLabel: "المستخدمون",
       },
       {
         section: "settings",
-        label: "الإعدادات",
+        label: SECTION_LABELS.settings,
         href: SECTION_PATHS.settings,
         icon: sectionIcons.settings,
         shortLabel: "الإعدادات",
       },
       {
         section: "activity",
-        label: "السجلات",
+        label: "سجل النشاط",
         href: SECTION_PATHS.activity,
         icon: sectionIcons.activity,
-        shortLabel: "السجلات",
+        shortLabel: "النشاط",
       },
     ],
   },
   {
     id: "prisoners",
-    title: "السجناء",
+    title: "وحدة السجناء",
     items: [
       {
         section: "prisoners",
-        label: "قائمة السجناء",
+        label: "السجناء",
         href: SECTION_PATHS.prisoners,
         icon: sectionIcons.prisoners,
         shortLabel: "السجناء",
       },
+    ],
+  },
+  {
+    id: "patients",
+    title: "وحدة المرضى",
+    items: [
+      {
+        section: "patients",
+        label: "المرضى",
+        href: SECTION_PATHS.patients,
+        icon: sectionIcons.patients,
+        shortLabel: "المرضى",
+      },
       {
         section: "cases",
-        label: "الحالات",
+        label: "الحالات الطبية",
         href: SECTION_PATHS.cases,
         icon: sectionIcons.cases,
         shortLabel: "الحالات",
       },
-    ],
-  },
-  {
-    id: "clinical",
-    title: "الخدمات العلاجية",
-    items: [
-      {
-        section: "cases",
-        label: "المرضى والحالات",
-        href: "/patients",
-        icon: sectionIcons.cases,
-        shortLabel: "المرضى",
-      },
       {
         section: "hospitalServices",
-        label: "دليل الخدمات",
-        href: "/services",
+        label: "الخدمات الطبية",
+        href: SECTION_PATHS.hospitalServices,
         icon: sectionIcons.hospitalServices,
         shortLabel: "الخدمات",
       },
       {
         section: "pharmacy",
-        label: "صيدلية المرضى",
+        label: "الصيدلية",
         href: "/patients/pharmacy",
         icon: sectionIcons.pharmacy,
-        shortLabel: "الصيدلية (جديد)",
-      },
-      {
-        section: "hospitalServices",
-        label: "الخدمات الداخلية",
-        href: SECTION_PATHS.hospitalServices,
-        icon: sectionIcons.hospitalServices,
-        shortLabel: "داخلي",
+        shortLabel: "الصيدلية",
       },
       {
         section: "supplies",
@@ -149,59 +143,52 @@ export const navigationGroups: NavigationGroup[] = [
         icon: sectionIcons.supplies,
         shortLabel: "المستلزمات",
       },
-      {
-        section: "pharmacy",
-        label: "الصيدلية القديمة",
-        href: SECTION_PATHS.pharmacy,
-        icon: sectionIcons.pharmacy,
-        shortLabel: "الصيدلية",
-      },
-    ],
-  },
-  {
-    id: "food",
-    title: "السلات",
-    items: [
-      {
-        section: "foodBaskets",
-        label: "السلات الغذائية",
-        href: SECTION_PATHS.foodBaskets,
-        icon: sectionIcons.foodBaskets,
-        shortLabel: "السلات",
-      },
     ],
   },
   {
     id: "finance",
-    title: "المالية",
+    title: "المالية والتقارير",
     items: [
       {
         section: "finance",
-        label: "مالية النظام القديم",
+        label: "المالية",
         href: SECTION_PATHS.finance,
         icon: sectionIcons.finance,
-        shortLabel: "المالية القديمة",
-      },
-      {
-        section: "finance",
-        label: "مالية الحالات (جديد)",
-        href: "/patients/finance",
-        icon: sectionIcons.finance,
-        shortLabel: "مالية المرضى",
+        shortLabel: "المالية",
       },
       {
         section: "reports",
-        label: "التقارير",
+        label: SECTION_LABELS.reports,
         href: SECTION_PATHS.reports,
         icon: sectionIcons.reports,
         shortLabel: "التقارير",
       },
       {
+        section: "attachments",
+        label: SECTION_LABELS.attachments,
+        href: SECTION_PATHS.attachments,
+        icon: sectionIcons.attachments,
+        shortLabel: "المرفقات",
+      },
+      {
         section: "ai",
-        label: "المساعد الذكي",
+        label: SECTION_LABELS.ai,
         href: SECTION_PATHS.ai,
         icon: sectionIcons.ai,
         shortLabel: "المساعد",
+      },
+    ],
+  },
+  {
+    id: "food",
+    title: "برامج الدعم",
+    items: [
+      {
+        section: "foodBaskets",
+        label: SECTION_LABELS.foodBaskets,
+        href: SECTION_PATHS.foodBaskets,
+        icon: sectionIcons.foodBaskets,
+        shortLabel: "السلال",
       },
     ],
   },
@@ -209,28 +196,33 @@ export const navigationGroups: NavigationGroup[] = [
 
 export const mobilePrimarySections: AppSection[] = [
   "dashboard",
-  "pharmacy",
+  "patients",
   "prisoners",
   "finance",
+  "reports",
 ];
 
 export function getPageTitle(pathname: string) {
   if (pathname === "/") return "لوحة التحكم";
+  if (pathname.startsWith("/patients/")) return "تفاصيل المريض";
+  if (pathname.startsWith("/patients")) return "المرضى";
   if (pathname.startsWith("/cases/")) return "تفاصيل الحالة";
-  if (pathname.startsWith("/cases")) return "إدارة الحالات";
-  if (pathname.startsWith("/prisoners")) return "إدارة السجناء";
+  if (pathname.startsWith("/cases")) return "الحالات الطبية";
+  if (pathname.startsWith("/prisoners/")) return "تفاصيل السجين";
+  if (pathname.startsWith("/prisoners")) return "السجناء";
   if (pathname.startsWith("/pharmacy")) return "الصيدلية";
   if (pathname.startsWith("/finance")) return "المالية";
   if (pathname.startsWith("/reports")) return "التقارير";
-  if (pathname.startsWith("/employees")) return "الموظفون والحسابات";
+  if (pathname.startsWith("/employees")) return "المستخدمون";
   if (pathname.startsWith("/settings")) return "الإعدادات";
-  if (pathname.startsWith("/hospital-services")) return "خدمات المستشفى";
-  if (pathname.startsWith("/food-baskets")) return "السلات الغذائية";
+  if (pathname.startsWith("/hospital-services")) return "الخدمات الطبية";
+  if (pathname.startsWith("/food-baskets")) return "السلال الغذائية";
   if (pathname.startsWith("/supplies")) return "المستلزمات الطبية";
   if (pathname.startsWith("/activity")) return "سجل النشاط";
+  if (pathname.startsWith("/notifications")) return "الإشعارات";
   if (pathname.startsWith("/ai")) return "المساعد الذكي";
   if (pathname.startsWith("/account-status")) return "حالة الحساب";
   if (pathname.startsWith("/onboarding")) return "التهيئة الأولى";
   if (pathname.startsWith("/login")) return "تسجيل الدخول";
-  return "نظام المؤسسة الإنسانية";
+  return "M.GH.AL ERP";
 }

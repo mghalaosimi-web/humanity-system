@@ -38,34 +38,34 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
 
   List<Map<String, dynamic>> _generateResults(String query) {
     // Basic pattern matching for mock AI experience
-    if (query.contains('مال') || query.contains('صرف') || query.contains('فلوس')) {
+    if (query.contains('���') || query.contains('���') || query.contains('����')) {
       return [
         {
-          'title': 'أين صُرف المال؟',
-          'subtitle': 'تم صرف 80% من الميزانية على الوحدات الطبية والصيدلية هذا الشهر.',
+          'title': '��� ���� �����',
+          'subtitle': '�� ��� 80% �� ��������� ��� ������� ������ ��������� ��� �����.',
           'icon': Icons.account_balance_wallet,
           'color': Colors.greenAccent
         },
         {
-          'title': 'أعلى بند صرف',
-          'subtitle': 'الأدوية التخصصية (أدوية السرطان) هي أعلى بند صرف حتى الآن.',
+          'title': '���� ��� ���',
+          'subtitle': '������� �������� (����� �������) �� ���� ��� ��� ��� ����.',
           'icon': Icons.trending_up,
           'color': Colors.redAccent
         }
       ];
     }
     
-    if (query.contains('حالة') || query.contains('مريض') || query.contains('سجين')) {
+    if (query.contains('����') || query.contains('����') || query.contains('����')) {
       return [
         {
-          'title': 'الحالات الحرجة',
-          'subtitle': 'هناك 5 حالات بانتظار تدخل عاجل في مستشفى الجمهوري.',
+          'title': '������� ������',
+          'subtitle': '���� 5 ����� ������� ���� ���� �� ������ ��������.',
           'icon': Icons.emergency,
           'color': Colors.orangeAccent
         },
         {
-          'title': 'المستفيدين الجدد',
-          'subtitle': 'تمت إضافة 12 مستفيداً جديداً خلال الـ 24 ساعة الماضية.',
+          'title': '���������� �����',
+          'subtitle': '��� ����� 12 �������� ������ ���� ��� 24 ���� �������.',
           'icon': Icons.person_add,
           'color': Colors.blueAccent
         }
@@ -74,8 +74,8 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
 
     return [
       {
-        'title': 'تحليل عام',
-        'subtitle': 'النظام يعمل بشكل مستقر. لا توجد تنبيهات حرجة حالياً بخصوص "$query".',
+        'title': '����� ���',
+        'subtitle': '������ ���� ���� �����. �� ���� ������� ���� ������ ����� "$query".',
         'icon': Icons.auto_awesome,
         'color': const Color(0xFFF5B942)
       }
@@ -85,7 +85,7 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
   @override
   Widget build(BuildContext context) {
     return PremiumScaffold(
-      appBar: const PremiumAppHeader(title: 'المساعد الذكي M.GH.AL'),
+      appBar: const PremiumAppHeader(title: '������� ����� M.GH.AL'),
       body: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -105,13 +105,13 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
                   const Icon(Icons.auto_awesome_rounded, color: Color(0xFFF5B942), size: 48),
                   const SizedBox(height: 16),
                   const Text(
-                    'كيف يمكنني مساعدتك اليوم؟',
+                    '��� ������ ������� �����',
                     style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 24),
                   PremiumFormField(
                     controller: _searchController,
-                    label: 'اسأل عن أي شيء في النظام...',
+                    label: '���� �� �� ��� �� ������...',
                     icon: Icons.search,
                     onChanged: (val) {
                       // Debounce would be better, but simple trigger for now
@@ -119,7 +119,7 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
                   ),
                   const SizedBox(height: 12),
                   PremiumButton(
-                    label: 'تحليل البيانات ذكياً',
+                    label: '����� �������� �����',
                     onPressed: () => _onSearch(_searchController.text),
                     isLoading: _isSearching,
                     color: const Color(0xFFF5B942),
@@ -130,7 +130,7 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
             ),
             const SizedBox(height: 32),
             const Text(
-              'اقتراحات سريعة',
+              '�������� �����',
               style: TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
@@ -138,10 +138,10 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  _buildSuggestionChip('أين صُرف المال؟'),
-                  _buildSuggestionChip('الحالات الحرجة'),
-                  _buildSuggestionChip('الاعتمادات المعلقة'),
-                  _buildSuggestionChip('نقص المخزون'),
+                  _buildSuggestionChip('��� ���� �����'),
+                  _buildSuggestionChip('������� ������'),
+                  _buildSuggestionChip('���������� �������'),
+                  _buildSuggestionChip('��� �������'),
                 ],
               ),
             ),
@@ -152,7 +152,7 @@ class _SmartAssistantScreenState extends State<SmartAssistantScreen> {
                   : _results.isEmpty
                       ? const Center(
                           child: Text(
-                            'ابدأ بالسؤال للحصول على تحليل ذكي لبيانات النظام',
+                            '���� ������� ������ ��� ����� ��� ������� ������',
                             textAlign: TextAlign.center,
                             style: TextStyle(color: Colors.white30),
                           ),

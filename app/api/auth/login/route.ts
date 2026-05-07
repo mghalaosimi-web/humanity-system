@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { jsonUtf8 } from "@/lib/api-response";
 import { createAuditLog } from "@/lib/audit-server";
 import { hashPassword, verifyPasswordWithFallback } from "@/lib/password";
 import { buildPermissionOverrides } from "@/lib/permissions";
@@ -14,7 +15,7 @@ export async function POST(request: NextRequest) {
   const rawBody = await request.text();
 
   if (!rawBody.trim()) {
-    return Response.json({ error: "empty request body" }, { status: 400 });
+    return jsonUtf8({ error: "empty request body" }, { status: 400 });
   }
 
   let body: unknown;
@@ -22,14 +23,14 @@ export async function POST(request: NextRequest) {
   try {
     body = JSON.parse(rawBody);
   } catch {
-    return Response.json({ error: "invalid json body" }, { status: 400 });
+    return jsonUtf8({ error: "invalid json body" }, { status: 400 });
   }
 
   try {
     const parsed = loginSchema.safeParse(body);
 
     if (!parsed.success) {
-      return NextResponse.json(
+      return jsonUtf8(
         { error: parsed.error.issues[0]?.message ?? "بيانات الدخول غير صالحة." },
         { status: 400 },
       );
@@ -51,7 +52,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (failedAttempts >= 5) {
-      return NextResponse.json(
+      return jsonUtf8(
         { error: "تم تعليق محاولات الدخول مؤقتًا. حاول مرة أخرى بعد قليل." },
         { status: 429 },
       );
@@ -78,7 +79,7 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      return NextResponse.json(
+      return jsonUtf8(
         { error: "بيانات الدخول غير صحيحة." },
         { status: 401 },
       );
@@ -95,7 +96,7 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      return NextResponse.json(
+      return jsonUtf8(
         { error: user.approvalNotes || "الحساب مرفوض. راجع مدير النظام." },
         { status: 403 },
       );
@@ -112,7 +113,7 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      return NextResponse.json(
+      return jsonUtf8(
         { error: "الحساب موقوف حاليًا. تواصل مع الإدارة." },
         { status: 403 },
       );
@@ -183,7 +184,7 @@ export async function POST(request: NextRequest) {
       permissions: effectivePermissions,
     });
 
-    const response = NextResponse.json(session);
+    const response = jsonUtf8(session);
     applySessionCookie(response, cookieValue, expiresAt);
     return response;
   } catch (error) {
@@ -193,7 +194,7 @@ export async function POST(request: NextRequest) {
       console.error("[auth/login] route error:", error);
     }
 
-    return NextResponse.json(
+    return jsonUtf8(
       { error: errorMessage },
       { status: 500 },
     );

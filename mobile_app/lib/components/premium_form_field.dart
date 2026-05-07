@@ -9,6 +9,7 @@ class PremiumFormField extends StatelessWidget {
   final TextInputType keyboardType;
   final String? Function(String?)? validator;
   final String? helperText;
+  final ValueChanged<String>? onChanged;
 
   const PremiumFormField({
     super.key,
@@ -20,17 +21,19 @@ class PremiumFormField extends StatelessWidget {
     this.keyboardType = TextInputType.text,
     this.validator,
     this.helperText,
+    this.onChanged,
   });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16.0),
+      padding: const EdgeInsets.only(bottom: 16),
       child: TextFormField(
         controller: controller,
         obscureText: isPassword,
         maxLines: maxLines,
         keyboardType: keyboardType,
+        onChanged: onChanged,
         style: const TextStyle(color: Colors.white),
         decoration: InputDecoration(
           labelText: label,
@@ -57,12 +60,13 @@ class PremiumFormField extends StatelessWidget {
           helperText: helperText,
           helperStyle: const TextStyle(color: Colors.white30, fontSize: 12),
         ),
-        validator: validator ?? (value) {
-          if (value == null || value.trim().isEmpty) {
-            return 'هذا الحقل مطلوب';
-          }
-          return null;
-        },
+        validator: validator ??
+            (value) {
+              if (value == null || value.trim().isEmpty) {
+                return 'هذا الحقل مطلوب';
+              }
+              return null;
+            },
       ),
     );
   }

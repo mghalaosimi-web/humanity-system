@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:dio/dio.dart';
-import '../services/api_service.dart';
-import '../components/premium_scaffold.dart';
+
 import '../components/premium_app_header.dart';
-import '../components/premium_list_card.dart';
 import '../components/premium_empty_state.dart';
-import '../components/premium_error_state.dart';
+import '../components/premium_list_card.dart';
+import '../components/premium_scaffold.dart';
+import '../services/api_service.dart';
+import '../utils/permissions.dart';
+import '../utils/text_utils.dart';
 import 'add_user_screen.dart';
+import 'user_details_screen.dart';
 
 class UsersListScreen extends StatefulWidget {
   const UsersListScreen({super.key});
@@ -16,38 +18,20 @@ class UsersListScreen extends StatefulWidget {
 }
 
 class _UsersListScreenState extends State<UsersListScreen> {
+  final TextEditingController _searchController = TextEditingController();
+
   List<dynamic> _users = [];
   List<dynamic> _filteredUsers = [];
-  final TextEditingController _searchController = TextEditingController();
   bool _isLoading = true;
   String? _error;
+
+  bool get _canCreateUser => Permissions.can(ApiService().currentUser, 'users', 'create');
 
   @override
   void initState() {
     super.initState();
-    _searchController.addListener(_filter);
+    _searchController.addListener(_applyFilter);
     _fetchUsers();
-  }
-
-  void _filter() {
-    final query = _searchController.text.toLowerCase();
-    setState(() {
-      if (query.isEmpty) {
-        _filteredUsers = List.from(_users);
-      } else {
-        _filteredUsers = _users.where((c) {
-          final name = (c['name'] ?? '').toString().toLowerCase();
-          final username = (c['username'] ?? '').toString().toLowerCase();
-          return name.contains(query) || username.contains(query);
-        }).toList();
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
   }
 
   Future<void> _fetchUsers() async {
@@ -55,95 +39,77 @@ class _UsersListScreenState extends State<UsersListScreen> {
       _isLoading = true;
       _error = null;
     });
+
     try {
-      final response = await ApiService().dio.get('/users');
-      if (response.statusCode == 200) {
-        if (mounted) {
-          setState(() {
-            final data = response.data;
-            if (data is List) {
-               _users = data;
-            } else if (data is Map && data.containsKey('data')) {
-               _users = data['data'];
-            } else {
-               _users = [];
-            }
-            _filteredUsers = List.from(_users);
-            _isLoading = false;
-          });
-        }
-      }
-    } on DioException catch (e) {
-      if (mounted) setState(() {
-        _error = 'تعذر تحميل المستخدمين';
+      final users = await ApiService().getUsers();
+      setState(() {
+        _users = users;
+        _filteredUsers = List<dynamic>.from(users);
         _isLoading = false;
       });
-    } catch (e) {
-      if (mounted) setState(() {
-        _error = 'تعذر تحميل المستخدمين';
+      _applyFilter();
+    } catch (error) {
+      setState(() {
+        _error = 'تعذر تحميل المستخدمين.';
         _isLoading = false;
       });
     }
   }
 
+  void _applyFilter() {
+    final query = _searchController.text.trim().toLowerCase();
+    setState(() {
+      if (query.isEmpty) {
+        _filteredUsers = List<dynamic>.from(_users);
+        return;
+      }
+
+      _filteredUsers = _users.where((item) {
+        final map = Map<String, dynamic>.from(item as Map);
+        final name = asText(map['name'], fallback: '').toLowerCase();
+        final username = asText(map['username'], fallback: '').toLowerCase();
+        final department = asText(map['department'], fallback: '').toLowerCase();
+        return name.contains(query) || username.contains(query) || department.contains(query);
+      }).toList();
+    });
+  }
+
+  Future<void> _openDetails(Map<String, dynamic> user) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => UserDetailsScreen(userId: asInt(user['id']), initialData: user),
+      ),
+    );
+    _fetchUsers();
+  }
+
   @override
   Widget build(BuildContext context) {
     return PremiumScaffold(
-      appBar: const PremiumAppHeader(title: 'المستخدمين'),
+      appBar: const PremiumAppHeader(title: 'المستخدمون'),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator(color: Color(0xFF10B981)))
           : _error != null
-              ? PremiumErrorState(subtitle: _error!, onRetry: _fetchUsers)
+              ? _buildError()
               : Column(
                   children: [
-                    if (_users.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.all(16.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            TextField(
-                              controller: _searchController,
-                              style: const TextStyle(color: Colors.white),
-                              decoration: InputDecoration(
-                                hintText: 'البحث عن مستخدم...',
-                                hintStyle: const TextStyle(color: Colors.white54),
-                                prefixIcon: const Icon(Icons.search, color: Color(0xFF10B981)),
-                                suffixIcon: _searchController.text.isNotEmpty
-                                    ? IconButton(
-                                        icon: const Icon(Icons.clear, color: Colors.white54),
-                                        onPressed: () {
-                                          _searchController.clear();
-                                        },
-                                      )
-                                    : null,
-                                filled: true,
-                                fillColor: const Color(0xFF111C2E),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                              child: Text(
-                                'تم العثور على ${_filteredUsers.length} مستخدم',
-                                style: const TextStyle(color: Colors.white38, fontSize: 12),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                    if (_users.isNotEmpty) _buildSearch(),
                     Expanded(
                       child: _users.isEmpty
                           ? PremiumEmptyState(
-                              title: 'لا يوجد مستخدمين مسجلين',
+                              title: 'لا يوجد مستخدمون مسجلون.',
                               icon: Icons.group_outlined,
-                              actionLabel: 'إضافة مستخدم جديد',
-                              onAction: () async {
-                                final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddUserScreen()));
-                                if (result == true) _fetchUsers();
-                              },
+                              actionLabel: _canCreateUser ? 'إضافة مستخدم' : null,
+                              onAction: _canCreateUser
+                                  ? () async {
+                                      final created = await Navigator.of(context).push(
+                                        MaterialPageRoute(builder: (_) => AddUserScreen()),
+                                      );
+                                      if (created == true) {
+                                        _fetchUsers();
+                                      }
+                                    }
+                                  : null,
                             )
                           : RefreshIndicator(
                               color: const Color(0xFF10B981),
@@ -153,17 +119,18 @@ class _UsersListScreenState extends State<UsersListScreen> {
                                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
                                 itemCount: _filteredUsers.length,
                                 itemBuilder: (context, index) {
-                                  final u = _filteredUsers[index];
-                                  final role = u['role'] ?? 'موظف';
-                                  final status = u['accountStatus'] ?? 'نشط';
-                                  
+                                  final user = Map<String, dynamic>.from(_filteredUsers[index] as Map);
+                                  final status = asText(user['accountStatus'], fallback: 'غير محدد');
+                                  final active = !status.contains('موقوف') && !status.contains('معطل');
                                   return PremiumListCard(
-                                    title: u['name'] ?? 'بدون اسم',
-                                    subtitle: 'الدور: $role | اسم المستخدم: ${u['username']}',
+                                    title: asText(user['name'], fallback: 'بدون اسم'),
+                                    subtitle:
+                                        '${asText(user['username'])} • ${asText(user['role'])} • ${asText(user['department'])}',
                                     statusText: status,
-                                    statusColor: status == 'نشط' ? const Color(0xFF10B981) : Colors.redAccent,
-                                    icon: Icons.person,
+                                    statusColor: active ? const Color(0xFF10B981) : Colors.redAccent,
+                                    icon: Icons.person_outline,
                                     iconColor: const Color(0xFF10B981),
+                                    onTap: () => _openDetails(user),
                                   );
                                 },
                               ),
@@ -172,5 +139,66 @@ class _UsersListScreenState extends State<UsersListScreen> {
                   ],
                 ),
     );
+  }
+
+  Widget _buildSearch() {
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: _searchController,
+            style: const TextStyle(color: Colors.white),
+            decoration: InputDecoration(
+              hintText: 'ابحث بالاسم أو اسم المستخدم أو القسم...',
+              hintStyle: const TextStyle(color: Colors.white54),
+              prefixIcon: const Icon(Icons.search, color: Color(0xFF10B981)),
+              suffixIcon: _searchController.text.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear, color: Colors.white54),
+                      onPressed: () => _searchController.clear(),
+                    )
+                  : null,
+              filled: true,
+              fillColor: const Color(0xFF111C2E),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'عدد النتائج: ${_filteredUsers.length}',
+            style: const TextStyle(color: Colors.white38, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildError() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline, color: Colors.redAccent, size: 48),
+            const SizedBox(height: 12),
+            Text(_error!, style: const TextStyle(color: Colors.white70)),
+            const SizedBox(height: 12),
+            TextButton(onPressed: _fetchUsers, child: const Text('إعادة المحاولة')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 }

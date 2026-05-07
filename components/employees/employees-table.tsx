@@ -33,7 +33,7 @@ export default function EmployeesTable({
   if (!employees.length) {
     return (
       <div className="rounded-[1.75rem] border border-dashed border-[var(--border-color)] bg-[var(--surface-2)] px-6 py-12 text-center text-[var(--text-muted)]">
-        لا توجد سجلات موظفين مطابقة للبحث الحالي.
+        �� ���� ����� ������ ������ ����� ������.
       </div>
     );
   }
@@ -43,7 +43,7 @@ export default function EmployeesTable({
       <table className="w-full min-w-[1500px] text-right">
         <thead className="bg-[var(--surface-3)] text-sm text-[var(--text-muted)]">
           <tr>
-            {["الموظف", "اسم المستخدم", "الجوال", "الدور", "الفرع", "القسم", "الحالة", "آخر دخول", "إجراء"].map(
+            {["������", "��� ��������", "������", "�����", "�����", "�����", "������", "��� ����", "�����"].map(
               (head) => (
                 <th key={head} className="px-4 py-4 font-bold">
                   {head}
@@ -69,13 +69,13 @@ export default function EmployeesTable({
                         : undefined
                     }
                   >
-                    {employee.profileImageUrl ? "" : "موظف"}
+                    {employee.profileImageUrl ? "" : "����"}
                   </div>
                   <div>
                     <div className="font-black">{employee.name}</div>
                     <div className="mt-1 text-xs text-[var(--text-muted)]">{employee.employeeNumber}</div>
                     <div className="mt-1 text-xs font-bold text-[var(--accent)]">
-                      المرفقات: {attachmentCounts[employee.id] ?? 0}
+                      ��������: {attachmentCounts[employee.id] ?? 0}
                     </div>
                   </div>
                 </div>
@@ -84,7 +84,7 @@ export default function EmployeesTable({
               <td className="px-4 py-4 text-[var(--text-muted)]">{employee.phone}</td>
               <td className="px-4 py-4">
                 <div className="font-semibold">{employee.role}</div>
-                <div className="mt-1 text-xs text-[var(--accent)]">{employee.jobTitle || "بدون مسمى وظيفي"}</div>
+                <div className="mt-1 text-xs text-[var(--accent)]">{employee.jobTitle || "���� ���� �����"}</div>
                 <div className="mt-1 text-xs text-[var(--text-muted)]">{employee.employmentStatus}</div>
               </td>
               <td className="px-4 py-4 text-[var(--text-muted)]">{employee.branch}</td>
@@ -98,45 +98,45 @@ export default function EmployeesTable({
                   {employee.accountStatus}
                 </span>
                 <div className="mt-2 text-xs text-[var(--text-muted)]">
-                  {employee.phoneVerified ? "الجوال موثق" : "الجوال غير موثق"}
+                  {employee.phoneVerified ? "������ ����" : "������ ��� ����"}
                 </div>
               </td>
               <td className="px-4 py-4 text-sm text-[var(--text-muted)]">
-                {employee.lastLoginAt ? new Date(employee.lastLoginAt).toLocaleString("ar-YE") : "لم يسجل دخول بعد"}
+                {employee.lastLoginAt ? new Date(employee.lastLoginAt).toLocaleString("ar-YE") : "�� ���� ���� ���"}
               </td>
               <td className="px-4 py-4">
                 <div className="flex flex-wrap gap-2">
                   {canEdit ? (
                     <button type="button" onClick={() => onEdit(employee)} className={actionClass("sky")}>
-                      تعديل
+                      �����
                     </button>
                   ) : null}
                   {canApproveAccounts ? (
                     <>
                       <button type="button" onClick={() => onApprove(employee)} className={actionClass("emerald")}>
-                        اعتماد
+                        ������
                       </button>
                       <button type="button" onClick={() => onSuspend(employee)} className={actionClass("amber")}>
-                        تعطيل
+                        �����
                       </button>
                       <button type="button" onClick={() => onReject(employee)} className={actionClass("rose")}>
-                        رفض
+                        ���
                       </button>
                     </>
                   ) : null}
                   {canEdit ? (
                     <>
                       <button type="button" onClick={() => onResendCode(employee)} className={actionClass("slate")}>
-                        إعادة رمز
+                        ����� ���
                       </button>
                       <button type="button" onClick={() => onResetPassword(employee)} className={actionClass("violet")}>
-                        إعادة كلمة المرور
+                        ����� ���� ������
                       </button>
                     </>
                   ) : null}
                   {canDelete ? (
                     <button type="button" onClick={() => onDelete(employee)} className={actionClass("roseSoft")}>
-                      حذف
+                      ���
                     </button>
                   ) : null}
                 </div>

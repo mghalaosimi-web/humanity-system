@@ -24,9 +24,11 @@ class ApiClient {
       baseUrl: baseUrl,
       connectTimeout: const Duration(seconds: 15),
       receiveTimeout: const Duration(seconds: 15),
+      responseType: ResponseType.json,
+      responseDecoder: _utf8ResponseDecoder,
       headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
+        'Accept': 'application/json; charset=utf-8',
+        'Content-Type': 'application/json; charset=utf-8',
       },
     ));
 
@@ -69,7 +71,7 @@ class ApiClient {
         return handler.next(response);
       },
       onError: (DioException e, handler) {
-        print('API Error: ${e.message}');
+        debugPrint('API Error: ${e.message}');
         return handler.next(e);
       },
     ));
@@ -132,5 +134,29 @@ class ApiClient {
     if (_cookieJar != null) {
       await _cookieJar!.deleteAll();
     }
+  }
+}
+
+String _utf8ResponseDecoder(
+  List<int> responseBytes,
+  RequestOptions options,
+  ResponseBody responseBody,
+) {
+  if (responseBytes.isEmpty) {
+    return '';
+  }
+
+  final contentTypeHeader =
+      responseBody.headers[Headers.contentTypeHeader]?.join(',').toLowerCase() ?? '';
+  final isTextualResponse = contentTypeHeader.contains('json') || contentTypeHeader.contains('text');
+
+  if (!isTextualResponse) {
+    return utf8.decode(responseBytes, allowMalformed: true);
+  }
+
+  try {
+    return utf8.decode(responseBytes);
+  } on FormatException {
+    return latin1.decode(responseBytes, allowInvalid: true);
   }
 }

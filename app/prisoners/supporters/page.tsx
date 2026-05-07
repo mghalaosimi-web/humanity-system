@@ -1,9 +1,10 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import ProtectedPage from "@/components/layout/protected-page";
 import LoadingBlock from "@/components/feedback/loading-block";
 import EmptyState from "@/components/feedback/empty-state";
+import ConfirmDialog from "@/components/feedback/confirm-dialog";
 import { useToast } from "@/components/feedback/toast-provider";
 // Missing api-client imports replaced with local fetch wrappers to preserve full feature set
 async function fetchSupporters() {
@@ -53,9 +54,10 @@ export default function SupportersPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [name, setName] = useState("");
-  const [type, setType] = useState("فرد");
+  const [type, setType] = useState("ظپط±ط¯");
   const [contactInfo, setContactInfo] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const toast = useToast();
 
   useEffect(() => {
@@ -68,7 +70,7 @@ export default function SupportersPage() {
       const data = await fetchSupporters();
       setSupporters(data);
     } catch (error) {
-      toast.error("فشل التحميل", "تعذر جلب بيانات الداعمين.");
+      toast.error("ظپط´ظ„ ط§ظ„طھط­ظ…ظٹظ„", "طھط¹ط°ط± ط¬ظ„ط¨ ط¨ظٹط§ظ†ط§طھ ط§ظ„ط¯ط§ط¹ظ…ظٹظ†.");
     } finally {
       setIsLoading(false);
     }
@@ -81,19 +83,19 @@ export default function SupportersPage() {
     try {
       if (editingId) {
         await updateSupporter(editingId, { name, type, contactInfo });
-        toast.success("تم التعديل", "تم تحديث بيانات الداعم بنجاح.");
+        toast.success("طھظ… ط§ظ„طھط¹ط¯ظٹظ„", "طھظ… طھط­ط¯ظٹط« ط¨ظٹط§ظ†ط§طھ ط§ظ„ط¯ط§ط¹ظ… ط¨ظ†ط¬ط§ط­.");
       } else {
         await createSupporter({ name, type, contactInfo });
-        toast.success("تمت الإضافة", "تمت إضافة الداعم بنجاح.");
+        toast.success("طھظ…طھ ط§ظ„ط¥ط¶ط§ظپط©", "طھظ…طھ ط¥ط¶ط§ظپط© ط§ظ„ط¯ط§ط¹ظ… ط¨ظ†ط¬ط§ط­.");
       }
       setName("");
-      setType("فرد");
+      setType("ظپط±ط¯");
       setContactInfo("");
       setShowForm(false);
       setEditingId(null);
       loadSupporters();
     } catch (error) {
-      toast.error("فشل الحفظ", "حدث خطأ أثناء حفظ البيانات.");
+      toast.error("ظپط´ظ„ ط§ظ„ط­ظپط¸", "ط­ط¯ط« ط®ط·ط£ ط£ط«ظ†ط§ط، ط­ظپط¸ ط§ظ„ط¨ظٹط§ظ†ط§طھ.");
     } finally {
       setIsSubmitting(false);
     }
@@ -108,11 +110,16 @@ export default function SupportersPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleDelete = async (id: number) => {
-    if (!confirm("هل أنت متأكد من حذف هذا الداعم؟")) return;
+  const requestDelete = (id: number) => {
+    setPendingDeleteId(id);
+  };
+
+  const handleDelete = async () => {
+    if (pendingDeleteId === null) return;
     try {
-      await deleteSupporter(id);
-      toast.success("تم الحذف", "تم حذف الداعم بنجax.");
+      await deleteSupporter(pendingDeleteId);
+      setPendingDeleteId(null);
+      toast.success("تم الحذف", "تم حذف الداعم بنجاح.");
       loadSupporters();
     } catch (error) {
       toast.error("فشل الحذف", "تعذر حذف الداعم.");
@@ -125,44 +132,44 @@ export default function SupportersPage() {
         <div className="space-y-6">
           <header className="glass-panel rounded-[2rem] p-6 flex flex-col md:flex-row justify-between items-center gap-4">
             <div>
-              <h1 className="text-3xl font-black">إدارة الداعمين</h1>
-              <p className="mt-2 text-[var(--text-muted)]">إدارة الجهات والأفراد الذين يدعمون ملفات السجناء مالياً.</p>
+              <h1 className="text-3xl font-black">ط¥ط¯ط§ط±ط© ط§ظ„ط¯ط§ط¹ظ…ظٹظ†</h1>
+              <p className="mt-2 text-[var(--text-muted)]">ط¥ط¯ط§ط±ط© ط§ظ„ط¬ظ‡ط§طھ ظˆط§ظ„ط£ظپط±ط§ط¯ ط§ظ„ط°ظٹظ† ظٹط¯ط¹ظ…ظˆظ† ظ…ظ„ظپط§طھ ط§ظ„ط³ط¬ظ†ط§ط، ظ…ط§ظ„ظٹط§ظ‹.</p>
             </div>
             <button
               onClick={() => { setShowForm(!showForm); setEditingId(null); setName(""); setContactInfo(""); }}
               className="accent-button rounded-2xl px-6 py-3 font-black"
             >
-              {showForm ? "إلغاء" : "إضافة داعم جديد"}
+              {showForm ? "ط¥ظ„ط؛ط§ط،" : "ط¥ط¶ط§ظپط© ط¯ط§ط¹ظ… ط¬ط¯ظٹط¯"}
             </button>
           </header>
 
           {showForm && (
             <form onSubmit={handleSave} className="glass-panel rounded-[2rem] p-6 space-y-4">
-              <h2 className="text-xl font-black">{editingId ? "تعديل داعم" : "إضافة داعم"}</h2>
+              <h2 className="text-xl font-black">{editingId ? "طھط¹ط¯ظٹظ„ ط¯ط§ط¹ظ…" : "ط¥ط¶ط§ظپط© ط¯ط§ط¹ظ…"}</h2>
               <div className="grid gap-4 md:grid-cols-3">
                 <div>
-                  <label className="mb-2 block text-sm font-bold">الاسم *</label>
-                  <input value={name} onChange={e => setName(e.target.value)} className={fieldClass} placeholder="اسم الداعم أو الجهة" required />
+                  <label className="mb-2 block text-sm font-bold">ط§ظ„ط§ط³ظ… *</label>
+                  <input value={name} onChange={e => setName(e.target.value)} className={fieldClass} placeholder="ط§ط³ظ… ط§ظ„ط¯ط§ط¹ظ… ط£ظˆ ط§ظ„ط¬ظ‡ط©" required />
                 </div>
                 <div>
-                  <label className="mb-2 block text-sm font-bold">النوع</label>
+                  <label className="mb-2 block text-sm font-bold">ط§ظ„ظ†ظˆط¹</label>
                   <select value={type} onChange={e => setType(e.target.value)} className={fieldClass}>
                     {SUPPORTER_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="mb-2 block text-sm font-bold">بيانات التواصل</label>
-                  <input value={contactInfo} onChange={e => setContactInfo(e.target.value)} className={fieldClass} placeholder="رقم الهاتف أو العنوان" />
+                  <label className="mb-2 block text-sm font-bold">ط¨ظٹط§ظ†ط§طھ ط§ظ„طھظˆط§طµظ„</label>
+                  <input value={contactInfo} onChange={e => setContactInfo(e.target.value)} className={fieldClass} placeholder="ط±ظ‚ظ… ط§ظ„ظ‡ط§طھظپ ط£ظˆ ط§ظ„ط¹ظ†ظˆط§ظ†" />
                 </div>
               </div>
               <button type="submit" disabled={isSubmitting} className="accent-button rounded-2xl px-8 py-3 font-black disabled:opacity-50">
-                {isSubmitting ? "جارٍ الحفظ..." : "حفظ"}
+                {isSubmitting ? "ط¬ط§ط±ظچ ط§ظ„ط­ظپط¸..." : "ط­ظپط¸"}
               </button>
             </form>
           )}
 
-          {isLoading ? <LoadingBlock label="جارٍ تحميل الداعمين..." /> : (
-            supporters.length === 0 ? <EmptyState title="لا يوجد داعمين" description="أضف أول داعم لتبدأ إدارة المساهمات." /> : (
+          {isLoading ? <LoadingBlock label="ط¬ط§ط±ظچ طھط­ظ…ظٹظ„ ط§ظ„ط¯ط§ط¹ظ…ظٹظ†..." /> : (
+            supporters.length === 0 ? <EmptyState title="ظ„ط§ ظٹظˆط¬ط¯ ط¯ط§ط¹ظ…ظٹظ†" description="ط£ط¶ظپ ط£ظˆظ„ ط¯ط§ط¹ظ… ظ„طھط¨ط¯ط£ ط¥ط¯ط§ط±ط© ط§ظ„ظ…ط³ط§ظ‡ظ…ط§طھ." /> : (
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {supporters.map(s => (
                   <div key={s.id} className="glass-panel rounded-[2rem] p-6 flex flex-col justify-between">
@@ -172,12 +179,12 @@ export default function SupportersPage() {
                           {s.type}
                         </span>
                         <div className="flex gap-2">
-                          <button onClick={() => handleEdit(s)} className="text-sky-400 hover:text-sky-300">تعديل</button>
-                          <button onClick={() => handleDelete(s.id)} className="text-rose-400 hover:text-rose-300">حذف</button>
+                          <button onClick={() => handleEdit(s)} className="text-sky-400 hover:text-sky-300">طھط¹ط¯ظٹظ„</button>
+                          <button onClick={() => requestDelete(s.id)} className="text-rose-400 hover:text-rose-300">ط­ط°ظپ</button>
                         </div>
                       </div>
                       <h3 className="mt-4 text-xl font-black">{s.name}</h3>
-                      <p className="mt-2 text-sm text-[var(--text-muted)]">{s.contactInfo || "لا توجد بيانات تواصل"}</p>
+                      <p className="mt-2 text-sm text-[var(--text-muted)]">{s.contactInfo || "ظ„ط§ طھظˆط¬ط¯ ط¨ظٹط§ظ†ط§طھ طھظˆط§طµظ„"}</p>
                     </div>
                   </div>
                 ))}
@@ -186,6 +193,16 @@ export default function SupportersPage() {
           )}
         </div>
       </div>
+        <ConfirmDialog
+          open={pendingDeleteId !== null}
+          title="تأكيد حذف الداعم"
+          description="سيتم حذف هذا الداعم من سجل داعمي السجناء."
+          confirmLabel="حذف"
+          cancelLabel="إلغاء"
+          tone="danger"
+          onCancel={() => setPendingDeleteId(null)}
+          onConfirm={() => void handleDelete()}
+        />
     </ProtectedPage>
   );
 }

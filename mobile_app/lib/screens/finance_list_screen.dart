@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:dio/dio.dart';
-import '../services/api_service.dart';
-import '../components/premium_scaffold.dart';
+
 import '../components/premium_app_header.dart';
-import '../components/premium_list_card.dart';
 import '../components/premium_empty_state.dart';
-import '../components/premium_error_state.dart';
+import '../components/premium_list_card.dart';
+import '../components/premium_scaffold.dart';
+import '../services/api_service.dart';
+import '../utils/text_utils.dart';
+import 'finance_details_screen.dart';
 
 class FinanceListScreen extends StatefulWidget {
   const FinanceListScreen({super.key});
@@ -15,7 +16,8 @@ class FinanceListScreen extends StatefulWidget {
 }
 
 class _FinanceListScreenState extends State<FinanceListScreen> {
-  List<dynamic> _items = [];
+  Map<String, dynamic>? _summary;
+  List<Map<String, dynamic>> _items = [];
   bool _isLoading = true;
   String? _error;
 
@@ -26,30 +28,32 @@ class _FinanceListScreenState extends State<FinanceListScreen> {
   }
 
   Future<void> _fetchData() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
     try {
-      final response = await ApiService().dio.get('/employee-allowances');
-      if (response.statusCode == 200) {
-        if (mounted) {
-          setState(() {
-            final data = response.data;
-            if (data is List) {
-               _items = data;
-            } else if (data is Map && data.containsKey('data')) {
-               _items = data['data'];
-            } else {
-               _items = [];
-            }
-            _isLoading = false;
-          });
-        }
-      }
-    } on DioException catch (e) {
-      if (mounted) setState(() => _error = 'تعذر تحميل المالية');
-    } catch (e) {
-      if (mounted) setState(() => _error = 'تعذر تحميل المالية');
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
+      final summary = await ApiService().getFinanceSummary();
+      final recentApprovals = ((summary['recentApprovals'] as List?) ?? const <dynamic>[])
+          .whereType<Map>()
+          .map((item) => {'kind': 'approval', ...Map<String, dynamic>.from(item)})
+          .toList();
+      final recentExpenses = ((summary['recentExpenses'] as List?) ?? const <dynamic>[])
+          .whereType<Map>()
+          .map((item) => {'kind': 'expense', ...Map<String, dynamic>.from(item)})
+          .toList();
+
+      setState(() {
+        _summary = summary;
+        _items = [...recentApprovals, ...recentExpenses];
+        _isLoading = false;
+      });
+    } catch (_) {
+      setState(() {
+        _error = 'تعذر تحميل المالية.';
+        _isLoading = false;
+      });
     }
   }
 
@@ -60,27 +64,71 @@ class _FinanceListScreenState extends State<FinanceListScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator(color: Color(0xFF10B981)))
           : _error != null
-              ? PremiumErrorState(subtitle: _error!, onRetry: _fetchData)
-              : _items.isEmpty
-                  ? const PremiumEmptyState(title: 'لا توجد بيانات مالية', icon: Icons.attach_money)
+              ? Center(child: Text(_error!, style: const TextStyle(color: Colors.white70)))
+              : _summary == null
+                  ? const PremiumEmptyState(title: 'لا توجد بيانات مالية.', icon: Icons.account_balance_wallet_outlined)
                   : RefreshIndicator(
                       color: const Color(0xFF10B981),
                       backgroundColor: const Color(0xFF111C2E),
                       onRefresh: _fetchData,
-                      child: ListView.builder(
+                      child: ListView(
                         padding: const EdgeInsets.all(16),
-                        itemCount: _items.length,
-                        itemBuilder: (context, index) {
-                          final f = _items[index];
-                          return PremiumListCard(
-                            title: 'المبلغ: ${f['amount'] ?? 0} ريال',
-                            subtitle: 'السبب: ${f['reason'] ?? ''}',
-                            icon: Icons.account_balance_wallet,
-                            iconColor: const Color(0xFFF59E0B),
-                          );
-                        },
+                        children: [
+                          _buildMetric('إجمالي الاعتمادات', asDouble(_summary!['totalApproved']).toStringAsFixed(0)),
+                          _buildMetric('إجمالي المصروفات', asDouble(_summary!['totalSpent']).toStringAsFixed(0)),
+                          _buildMetric('المتبقي', asDouble(_summary!['remaining']).toStringAsFixed(0)),
+                          const SizedBox(height: 16),
+                          if (_items.isEmpty)
+                            const PremiumEmptyState(
+                              title: 'لا توجد عمليات أو اعتمادات حديثة.',
+                              icon: Icons.receipt_long_outlined,
+                            )
+                          else
+                            ..._items.map(
+                              (item) => PremiumListCard(
+                                title: item['kind'] == 'approval'
+                                    ? 'اعتماد ${asText(item['type'] ?? item['approvalType'])}'
+                                    : 'مصروف ${asText(item['category'] ?? item['expenseType'])}',
+                                subtitle: item['kind'] == 'approval'
+                                    ? '${asText(item['patientCase']?['patient']?['fullName'])} • ${asDouble(item['amount']).toStringAsFixed(0)}'
+                                    : '${asText(item['patientCase']?['patient']?['fullName'])} • ${asDouble(item['total']).toStringAsFixed(0)}',
+                                icon: item['kind'] == 'approval'
+                                    ? Icons.verified_outlined
+                                    : Icons.payments_outlined,
+                                iconColor: item['kind'] == 'approval'
+                                    ? Colors.amber
+                                    : const Color(0xFF10B981),
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => FinanceDetailsScreen(
+                                      summary: _summary!,
+                                      item: item,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
+    );
+  }
+
+  Widget _buildMetric(String title, String value) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF111C2E),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(title, style: const TextStyle(color: Colors.white70)),
+          Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        ],
+      ),
     );
   }
 }

@@ -5,6 +5,7 @@ class PremiumButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool isLoading;
   final Color color;
+  final IconData? icon;
 
   const PremiumButton({
     super.key,
@@ -12,6 +13,7 @@ class PremiumButton extends StatelessWidget {
     required this.onPressed,
     this.isLoading = false,
     this.color = const Color(0xFF10B981),
+    this.icon,
   });
 
   @override
@@ -36,9 +38,19 @@ class PremiumButton extends StatelessWidget {
                 height: 24,
                 child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
               )
-            : Text(
-                label,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 18),
+                    const SizedBox(width: 8),
+                  ],
+                  Text(
+                    label,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ],
               ),
       ),
     );

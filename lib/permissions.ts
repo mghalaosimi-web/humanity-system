@@ -1,4 +1,4 @@
-﻿import type {
+import type {
   AppSection,
   AppUser,
   EmployeePermissionRecord,
@@ -11,26 +11,28 @@ export const OWNER_ROLE = USER_ROLES[0];
 export const MANAGER_ROLE = USER_ROLES[1];
 
 export const SECTION_LABELS: Record<AppSection, string> = {
-  dashboard: "ط§ظ„ط±ط¦ظٹط³ظٹط©",
-  cases: "ط§ظ„ط­ط§ظ„ط§طھ",
-  prisoners: "ط§ظ„ط³ط¬ظ†ط§ط،",
-  employees: "ط§ظ„ظ…ظˆط¸ظپظˆظ†",
-  finance: "ط§ظ„ظ…ط§ظ„ظٹط©",
-  pharmacy: "ط§ظ„طµظٹط¯ظ„ظٹط©",
-  supplies: "ط§ظ„ظ…ط³طھظ„ط²ظ…ط§طھ ط§ظ„ط·ط¨ظٹط©",
-  foodBaskets: "ط§ظ„ط³ظ„ط§طھ ط§ظ„ط؛ط°ط§ط¦ظٹط©",
+  dashboard: "الرئيسية",
+  patients: "المرضى",
+  cases: "الحالات",
+  prisoners: "السجناء",
+  employees: "المستخدمون",
+  finance: "المالية",
+  pharmacy: "الصيدلية",
+  supplies: "المستلزمات الطبية",
+  foodBaskets: "السلال الغذائية",
   attachments: "المرفقات",
-  reports: "ط§ظ„طھظ‚ط§ط±ظٹط±",
-  activity: "ط³ط¬ظ„ ط§ظ„ظ†ط´ط§ط·",
-  chat: "الدردشة",
-  ai: "ط§ظ„ظ…ط³ط§ط¹ط¯ ط§ظ„ط°ظƒظٹ",
-  hospitalServices: "ط®ط¯ظ…ط§طھ ط§ظ„ظ…ط³طھط´ظپظ‰",
-  settings: "ط§ظ„ط¥ط¹ط¯ط§ط¯ط§طھ",
+  reports: "التقارير",
+  activity: "سجل النشاط",
+  chat: "المحادثات",
+  ai: "المساعد الذكي",
+  hospitalServices: "الخدمات الطبية",
+  settings: "الإعدادات",
   workflow: "سير العمل",
 };
 
 export const SECTION_PATHS: Record<AppSection, string> = {
   dashboard: "/",
+  patients: "/patients",
   cases: "/cases",
   prisoners: "/prisoners",
   employees: "/employees",
@@ -73,7 +75,8 @@ const emptySectionAccess = createSectionAccess();
 
 function buildEmptyPermissions(): PermissionMap {
   return {
-    dashboard: createSectionAccess(true, false, false, false, false, false),
+    dashboard: createSectionAccess(true),
+    patients: { ...emptySectionAccess },
     cases: { ...emptySectionAccess },
     prisoners: { ...emptySectionAccess },
     employees: { ...emptySectionAccess },
@@ -95,6 +98,7 @@ function buildEmptyPermissions(): PermissionMap {
 export const rolePermissionMatrix: Record<UserRole, PermissionMap> = {
   [OWNER_ROLE]: {
     dashboard: createSectionAccess(true, true, true, true, true, true),
+    patients: createSectionAccess(true, true, true, true, true, true),
     cases: createSectionAccess(true, true, true, true, true, true),
     prisoners: createSectionAccess(true, true, true, true, true, true),
     employees: createSectionAccess(true, true, true, true, true, true),
@@ -113,6 +117,7 @@ export const rolePermissionMatrix: Record<UserRole, PermissionMap> = {
   },
   [MANAGER_ROLE]: {
     ...buildEmptyPermissions(),
+    patients: createSectionAccess(true, true, true, true, true, true),
     cases: createSectionAccess(true, true, true, true, true, true),
     prisoners: createSectionAccess(true, true, true, true, true, true),
     employees: createSectionAccess(true, true, true, true, true, true),
@@ -131,6 +136,7 @@ export const rolePermissionMatrix: Record<UserRole, PermissionMap> = {
   },
   [USER_ROLES[2]]: {
     ...buildEmptyPermissions(),
+    patients: createSectionAccess(true, true, true, false, true, true),
     cases: createSectionAccess(true, true, true, false, true, true),
     prisoners: createSectionAccess(true, true, true, false, true, true),
     finance: createSectionAccess(true, false, false, false, false, true),
@@ -145,19 +151,21 @@ export const rolePermissionMatrix: Record<UserRole, PermissionMap> = {
   },
   [USER_ROLES[3]]: {
     ...buildEmptyPermissions(),
+    patients: createSectionAccess(true, false, false, false, false, true),
     finance: createSectionAccess(true, false, false, false, false, true),
-    foodBaskets: createSectionAccess(true, false, false, false, false, true),
     reports: createSectionAccess(true, false, false, false, false, true),
     activity: createSectionAccess(true, false, false, false, false, true),
     attachments: createSectionAccess(true, false, false, false, false, false),
   },
   [USER_ROLES[4]]: {
     ...buildEmptyPermissions(),
+    patients: createSectionAccess(true, false, false, false, false, false),
     cases: createSectionAccess(true, false, false, false, false, false),
     pharmacy: createSectionAccess(true, true, true, true, false, true),
   },
   [USER_ROLES[5]]: {
     ...buildEmptyPermissions(),
+    patients: createSectionAccess(true, true, true, false, false, false),
     cases: createSectionAccess(true, true, true, false, false, false),
     prisoners: createSectionAccess(true, true, true, false, false, false),
     foodBaskets: createSectionAccess(true, true, true, false, false, false),
@@ -179,21 +187,33 @@ export function canManageSystem(role: UserRole) {
 }
 
 export function getDefaultPermissions(role: UserRole) {
-  return rolePermissionMatrix[role];
+  return rolePermissionMatrix[role] ?? rolePermissionMatrix[USER_ROLES[5]];
+}
+
+function buildPermissionsFromAllowedModules(allowedModules: AppSection[] = []): PermissionMap {
+  const permissions = buildEmptyPermissions();
+
+  for (const section of allowedModules) {
+    if (!(section in permissions)) {
+      continue;
+    }
+
+    permissions[section] = createSectionAccess(true);
+  }
+
+  return permissions;
 }
 
 export function getEffectivePermissions(
   role: UserRole,
   overrides: EmployeePermissionRecord[] = [],
+  allowedModules: AppSection[] = [],
 ) {
-  let defaults = getDefaultPermissions(role);
-  if (!defaults) {
-    console.error(`Error: Unknown role "${role}" provided. Falling back to "ط¥ط¯ط§ط±ظٹ" permissions temporarily to prevent crash.`);
-    defaults = getDefaultPermissions(USER_ROLES[5]);
-  }
+  const defaults = getDefaultPermissions(role);
 
   const merged: PermissionMap = {
     dashboard: { ...defaults.dashboard },
+    patients: { ...defaults.patients },
     cases: { ...defaults.cases },
     prisoners: { ...defaults.prisoners },
     employees: { ...defaults.employees },
@@ -211,34 +231,53 @@ export function getEffectivePermissions(
     workflow: { ...defaults.workflow },
   };
 
-  // ظ…ط§ظ„ظƒ ط§ظ„ظ†ط¸ط§ظ… ظ„ظ‡ ظƒط§ظ…ظ„ ط§ظ„طµظ„ط§ط­ظٹط§طھ ط¯ط§ط¦ظ…ط§ظ‹طŒ ظˆطھظڈطھط¬ط§ظ‡ظ„ ط£ظٹ طھط¬ط§ظˆط²ط§طھ (overrides) ظ‚ط¯ طھظƒظˆظ† ظ…ط­ظپظˆط¸ط© ط¨ط§ظ„ط®ط·ط£
   if (role === OWNER_ROLE) {
     return merged;
   }
 
-  for (const permission of overrides) {
-    if (!(permission.module in merged)) {
-      continue;
+  if (overrides.length > 0) {
+    for (const permission of overrides) {
+      if (!(permission.module in merged)) {
+        continue;
+      }
+
+      merged[permission.module as AppSection] = {
+        read: permission.canRead,
+        create: permission.canCreate,
+        update: permission.canUpdate,
+        delete: permission.canDelete,
+        approve: permission.canApprove,
+        export: permission.canExport,
+      };
     }
 
-    merged[permission.module as AppSection] = {
-      read: permission.canRead,
-      create: permission.canCreate,
-      update: permission.canUpdate,
-      delete: permission.canDelete,
-      approve: permission.canApprove,
-      export: permission.canExport,
+    return merged;
+  }
+
+  if (allowedModules.length > 0) {
+    return {
+      ...merged,
+      ...buildPermissionsFromAllowedModules(allowedModules),
     };
   }
 
   return merged;
 }
 
-export function getAllowedSections(role: UserRole, overrides: EmployeePermissionRecord[] = []) {
-  const permissions = getEffectivePermissions(role, overrides);
-  return Object.entries(permissions)
+type UserPermissionContext = Pick<AppUser, "role"> & {
+  permissions?: EmployeePermissionRecord[];
+  allowedModules?: AppSection[];
+};
+
+export function getAllowedSections(
+  role: UserRole,
+  overrides: EmployeePermissionRecord[] = [],
+  allowedModules: AppSection[] = [],
+) {
+  const permissions = getEffectivePermissions(role, overrides, allowedModules);
+  return (Object.entries(permissions) as Array<[AppSection, SectionAccess]>)
     .filter(([, access]) => access.read)
-    .map(([section]) => section as AppSection);
+    .map(([section]) => section);
 }
 
 export function buildPermissionOverrides(
@@ -282,18 +321,23 @@ export function canAccessSection(
   role: UserRole,
   section: AppSection,
   overrides: EmployeePermissionRecord[] = [],
+  allowedModules: AppSection[] = [],
 ) {
   if (section === "dashboard") {
     return true;
   }
 
-  return getEffectivePermissions(role, overrides)[section].read;
+  return getEffectivePermissions(role, overrides, allowedModules)[section].read;
 }
 
 export function canUserPerform(
-  user: Pick<AppUser, "role"> & { permissions?: EmployeePermissionRecord[] },
+  user: UserPermissionContext,
   section: AppSection,
   action: PermissionAction,
 ) {
-  return getEffectivePermissions(user.role, user.permissions ?? [])[section][action];
+  return getEffectivePermissions(
+    user.role,
+    user.permissions ?? [],
+    user.allowedModules ?? [],
+  )[section][action];
 }

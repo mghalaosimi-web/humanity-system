@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { jsonUtf8 } from "@/lib/api-response";
 import { buildPermissionOverrides, canUserPerform, isSystemManager } from "@/lib/permissions";
 import { SESSION_COOKIE_NAME, verifyDatabaseSession } from "@/lib/session";
 import { isEmergencyModeActiveForOwner } from "@/lib/system-settings-server";
@@ -7,6 +8,7 @@ import type { AppSection, UserRole } from "@/types/auth";
 export type ApiAction = "read" | "create" | "update" | "delete" | "approve" | "export";
 export type ApiResource =
   | "users"
+  | "patients"
   | "cases"
   | "prisoners"
   | "finance"
@@ -25,15 +27,16 @@ type GuardOptions = {
 };
 
 function unauthorized(message = "يجب تسجيل الدخول أولًا.") {
-  return NextResponse.json({ message }, { status: 401 });
+  return jsonUtf8({ message }, { status: 401 });
 }
 
 function forbidden(message = "ليست لديك صلاحية للوصول إلى هذه العملية.") {
-  return NextResponse.json({ message }, { status: 403 });
+  return jsonUtf8({ message }, { status: 403 });
 }
 
 function mapResourceToSection(resource: ApiResource, entityType?: string | null): AppSection | null {
   if (resource === "attachments") {
+    if (entityType === "patient") return "patients";
     if (entityType === "case") return "cases";
     if (entityType === "prisoner") return "prisoners";
     if (entityType === "employee") return "employees";
@@ -152,4 +155,3 @@ export async function requireAttachmentAccess(
 
   return user;
 }
-

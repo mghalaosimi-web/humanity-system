@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import LoadingBlock from "@/components/feedback/loading-block";
-import { useToast } from "@/components/feedback/toast-provider";
 import ProtectedPage from "@/components/layout/protected-page";
 import ExportActions from "@/components/shared/export-actions";
 import PaginationControls from "@/components/shared/pagination-controls";
@@ -16,11 +15,11 @@ import {
   usePrisonersData,
   useSuppliesData,
 } from "@/hooks/use-system-data";
-import { formatCurrency } from "@/lib/cases";
 import { downloadExcelWorkbook, openPdfReport } from "@/lib/export";
 
 type FinanceRow = {
   id: string;
+  section: "patients" | "prisoners" | "general";
   module: string;
   name: string;
   approved: number;
@@ -30,7 +29,6 @@ type FinanceRow = {
 };
 
 export default function FinancePage() {
-  const toast = useToast();
   const { records: cases, isReady: casesReady } = useCasesData();
   const { records: prisoners, isReady: prisonersReady } = usePrisonersData();
   const { records: pharmacy, isReady: pharmacyReady } = usePharmacyData();
@@ -38,6 +36,7 @@ export default function FinancePage() {
   const { records: allowances, isReady: allowancesReady } = useEmployeeAllowancesData();
   const { records: foodDistributions, isReady: foodReady } = useFoodBasketDistributionsData();
   const [search, setSearch] = useState("");
+  const [sectionFilter, setSectionFilter] = useState<"all" | "patients" | "prisoners" | "general">("all");
   const debouncedSearch = useDebouncedValue(search);
 
   const isReady =
@@ -49,49 +48,45 @@ export default function FinancePage() {
     foodReady;
 
   const financeRows = useMemo<FinanceRow[]>(() => {
-    const caseRows = cases.map((item) => {
-      const approved = (item.approvals ?? []).reduce((sum, approval) => sum + (approval.amount ?? 0), 0);
-      const expenseUsed = (item.expenses ?? []).reduce((sum, expense) => sum + expense.amount, 0);
-      const deathExpenses = (item.deathExpenses ?? []).reduce((sum, expense) => sum + expense.amount, 0);
-      const remaining = approved - expenseUsed - deathExpenses;
-
-      return {
-        id: `case-${item.id}`,
-        module: "الحالات",
-        name: item.name,
-        approved,
-        used: expenseUsed + deathExpenses,
-        remaining,
-        notes:
-          item.beneficiaryStatus === "متوفى"
-            ? `وفاة مسجلة - مصروفات الوفاة: ${formatCurrency(deathExpenses)}`
-            : item.approvedType,
-      };
-    });
-
-    const prisonerRows = prisoners.map((item) => ({
-      id: `prisoner-${item.id}`,
-      module: "السجناء",
+    const patientRows = cases.map((item) => ({
+      id: `case-${item.id}`,
+      section: "patients" as const,
+      module: "الحالات الطبية",
       name: item.name,
       approved: item.approvedAmount,
       used: item.usedAmount,
-      remaining: item.approvedType.includes("مفتوح") ? 0 : item.approvedAmount - item.usedAmount,
+      remaining: Math.max(item.approvedAmount - item.usedAmount, 0),
+      notes: item.approvedType,
+    }));
+
+    const prisonerRows = prisoners.map((item) => ({
+      id: `prisoner-${item.id}`,
+      section: "prisoners" as const,
+      module: "مالية السجناء",
+      name: item.name,
+      approved: item.approvedAmount,
+      used: item.usedAmount,
+      remaining: item.approvedType.includes("مفتوح")
+        ? 0
+        : Math.max(item.approvedAmount - item.usedAmount, 0),
       notes: item.approvedType,
     }));
 
     const pharmacyRows = pharmacy.map((item) => ({
       id: `pharmacy-${item.id}`,
+      section: "general" as const,
       module: "الصيدلية",
       name: `${item.patientName} - ${item.medicineName}`,
       approved: 0,
       used: item.price,
       remaining: 0,
-      notes: item.sourceType === "inside" ? "خدمة داخلية" : "تسعير خارجي يدوي",
+      notes: item.sourceType === "inside" ? "صرف مرتبط بحالة" : "صرف مباشر",
     }));
 
     const suppliesRows = supplies.map((item) => ({
       id: `supply-${item.id}`,
-      module: "المستلزمات",
+      section: "general" as const,
+      module: "المستلزمات الطبية",
       name: `${item.patientName} - ${item.supplyName}`,
       approved: 0,
       used: item.price,
@@ -101,6 +96,7 @@ export default function FinancePage() {
 
     const allowanceRows = allowances.map((item) => ({
       id: `allowance-${item.id}`,
+      section: "general" as const,
       module: "اعتمادات الموظفين",
       name: item.employeeName || `موظف #${item.employeeId}`,
       approved: item.amount,
@@ -111,7 +107,8 @@ export default function FinancePage() {
 
     const foodRows = foodDistributions.map((item) => ({
       id: `food-${item.id}`,
-      module: "السلات الغذائية",
+      section: "general" as const,
+      module: "السلال الغذائية",
       name: item.beneficiaryName || "مستفيد",
       approved: 0,
       used: item.totalCost,
@@ -120,7 +117,7 @@ export default function FinancePage() {
     }));
 
     return [
-      ...caseRows,
+      ...patientRows,
       ...prisonerRows,
       ...pharmacyRows,
       ...suppliesRows,
@@ -129,121 +126,103 @@ export default function FinancePage() {
     ];
   }, [allowances, cases, foodDistributions, pharmacy, prisoners, supplies]);
 
-  const filteredRows = useMemo(() => financeRows.filter((row) => {
+  const filteredRows = useMemo(() => {
     const query = debouncedSearch.trim().toLowerCase();
-    if (!query) return true;
-    return `${row.module} ${row.name} ${row.notes}`.toLowerCase().includes(query);
-  }), [debouncedSearch, financeRows]);
+
+    return financeRows.filter((row) => {
+      const matchesSection = sectionFilter === "all" || row.section === sectionFilter;
+      const matchesSearch =
+        !query ||
+        `${row.module} ${row.name} ${row.notes}`.toLowerCase().includes(query);
+
+      return matchesSection && matchesSearch;
+    });
+  }, [debouncedSearch, financeRows, sectionFilter]);
+
   const financePagination = usePagination(filteredRows, 12);
 
   const totals = useMemo(() => {
-    const totalApproved = financeRows.reduce((sum, item) => sum + item.approved, 0);
-    const totalUsed = financeRows.reduce((sum, item) => sum + item.used, 0);
-    const totalRemaining = financeRows.reduce((sum, item) => sum + Math.max(item.remaining, 0), 0);
-    const deathCosts = cases.reduce(
-      (sum, item) => sum + (item.deathExpenses ?? []).reduce((itemSum, expense) => itemSum + expense.amount, 0),
-      0,
-    );
-    const patientExpenses = cases.reduce(
-      (sum, item) =>
-        sum +
-        (item.expenses ?? [])
-          .filter((expense) => expense.expenseType === "مصروف مريض")
-          .reduce((itemSum, expense) => itemSum + expense.amount, 0),
-      0,
-    );
-    const companionExpenses = cases.reduce(
-      (sum, item) =>
-        sum +
-        (item.expenses ?? [])
-          .filter((expense) => expense.expenseType === "مصروف مرافق")
-          .reduce((itemSum, expense) => itemSum + expense.amount, 0),
-      0,
-    );
+    const bySection = (section: FinanceRow["section"]) =>
+      financeRows.filter((row) => row.section === section);
+
+    const sumBy = (rows: FinanceRow[], key: keyof Pick<FinanceRow, "approved" | "used" | "remaining">) =>
+      rows.reduce((sum, row) => sum + row[key], 0);
+
+    const patientRows = bySection("patients");
+    const prisonerRows = bySection("prisoners");
+    const generalRows = bySection("general");
 
     return {
-      totalApproved,
-      totalUsed,
-      totalRemaining,
-      deathCosts,
-      patientExpenses,
-      companionExpenses,
-      pharmacyTotal: pharmacy.reduce((sum, item) => sum + item.price, 0),
-      suppliesTotal: supplies.reduce((sum, item) => sum + item.price, 0),
-      allowancesTotal: allowances.reduce((sum, item) => sum + item.amount, 0),
-      foodTotal: foodDistributions.reduce((sum, item) => sum + item.totalCost, 0),
+      patientsApproved: sumBy(patientRows, "approved"),
+      patientsUsed: sumBy(patientRows, "used"),
+      patientsRemaining: sumBy(patientRows, "remaining"),
+      prisonersApproved: sumBy(prisonerRows, "approved"),
+      prisonersUsed: sumBy(prisonerRows, "used"),
+      prisonersRemaining: sumBy(prisonerRows, "remaining"),
+      generalUsed: sumBy(generalRows, "used"),
+      grandApproved: sumBy(financeRows, "approved"),
+      grandUsed: sumBy(financeRows, "used"),
+      grandRemaining: sumBy(financeRows, "remaining"),
     };
-  }, [allowances, cases, financeRows, foodDistributions, pharmacy, supplies]);
+  }, [financeRows]);
 
   const exportRows = filteredRows.map((row) => ({
-    module: row.module,
-    name: row.name,
-    approved: formatCurrency(row.approved),
-    used: formatCurrency(row.used),
-    remaining: formatCurrency(row.remaining),
-    notes: row.notes,
+    القسم: row.section === "patients" ? "المرضى" : row.section === "prisoners" ? "السجناء" : "عام",
+    الوحدة: row.module,
+    الاسم: row.name,
+    الاعتماد: formatCurrency(row.approved),
+    المصروف: formatCurrency(row.used),
+    المتبقي: formatCurrency(row.remaining),
+    ملاحظات: row.notes,
   }));
 
   const handleExportExcel = async () => {
-    await downloadExcelWorkbook("finance-report.xlsx", [
+    await downloadExcelWorkbook("finance-separated-report.xlsx", [
       {
-        name: "الملخص المالي",
+        name: "الملخص",
         rows: [
           {
-            "إجمالي الاعتمادات": formatCurrency(totals.totalApproved),
-            "إجمالي المصروف": formatCurrency(totals.totalUsed),
-            المتبقي: formatCurrency(totals.totalRemaining),
-            "مصروفات الوفاة": formatCurrency(totals.deathCosts),
-            "مصروف المريض": formatCurrency(totals.patientExpenses),
-            "مصروف المرافق": formatCurrency(totals.companionExpenses),
-            "الصيدلية": formatCurrency(totals.pharmacyTotal),
-            "المستلزمات": formatCurrency(totals.suppliesTotal),
-            "اعتمادات الموظفين": formatCurrency(totals.allowancesTotal),
-            "السلات الغذائية": formatCurrency(totals.foodTotal),
+            "اعتماد المرضى": formatCurrency(totals.patientsApproved),
+            "مصروف المرضى": formatCurrency(totals.patientsUsed),
+            "متبقي المرضى": formatCurrency(totals.patientsRemaining),
+            "اعتماد السجناء": formatCurrency(totals.prisonersApproved),
+            "مصروف السجناء": formatCurrency(totals.prisonersUsed),
+            "متبقي السجناء": formatCurrency(totals.prisonersRemaining),
+            "مصروف عام": formatCurrency(totals.generalUsed),
           },
         ],
       },
       {
         name: "التفاصيل",
-        rows: exportRows.map((row) => ({
-          الوحدة: row.module,
-          الاسم: row.name,
-          الاعتماد: row.approved,
-          المصروف: row.used,
-          المتبقي: row.remaining,
-          ملاحظات: row.notes,
-        })),
+        rows: exportRows,
       },
     ]);
-
-    toast.success("تم تصدير المالية", "تم إنشاء ملف Excel يشمل الملخص والتفاصيل المالية.");
   };
 
   const handleExportPdf = () => {
     openPdfReport({
-      title: "التقرير المالي الشامل",
-      fileName: "finance-report",
-      filtersLabel: search ? `بحث: ${search}` : "كل السجلات المالية",
+      title: "التقرير المالي المفصول",
+      fileName: "finance-separated-report",
+      filtersLabel: search ? `بحث: ${search}` : "كل السجلات",
       stats: [
-        { label: "إجمالي الاعتمادات", value: formatCurrency(totals.totalApproved) },
-        { label: "إجمالي المصروف", value: formatCurrency(totals.totalUsed) },
-        { label: "المتبقي", value: formatCurrency(totals.totalRemaining) },
-        { label: "مصروفات الوفاة", value: formatCurrency(totals.deathCosts) },
-        { label: "اعتمادات الموظفين", value: formatCurrency(totals.allowancesTotal) },
-        { label: "السلات الغذائية", value: formatCurrency(totals.foodTotal) },
+        { label: "اعتماد المرضى", value: formatCurrency(totals.patientsApproved) },
+        { label: "مصروف المرضى", value: formatCurrency(totals.patientsUsed) },
+        { label: "اعتماد السجناء", value: formatCurrency(totals.prisonersApproved) },
+        { label: "مصروف السجناء", value: formatCurrency(totals.prisonersUsed) },
+        { label: "المصروف العام", value: formatCurrency(totals.generalUsed) },
       ],
       columns: [
-        { key: "module", label: "الوحدة" },
-        { key: "name", label: "الاسم" },
-        { key: "approved", label: "الاعتماد" },
-        { key: "used", label: "المصروف" },
-        { key: "remaining", label: "المتبقي" },
-        { key: "notes", label: "ملاحظات" },
+        { key: "القسم", label: "القسم" },
+        { key: "الوحدة", label: "الوحدة" },
+        { key: "الاسم", label: "الاسم" },
+        { key: "الاعتماد", label: "الاعتماد" },
+        { key: "المصروف", label: "المصروف" },
+        { key: "المتبقي", label: "المتبقي" },
+        { key: "ملاحظات", label: "ملاحظات" },
       ],
       rows: exportRows,
-      note: "التقرير المالي يجمع اعتمادات الحالات والسجناء، مصروفات الوفاة، مصروفات المرضى والمرافقين، الصيدلية، المستلزمات، اعتمادات الموظفين، والسلات الغذائية.",
+      note: "تم فصل مالية المرضى عن مالية السجناء، مع إبقاء المصروفات العامة في قسم مستقل.",
     });
-    toast.success("تم تجهيز PDF", "تم فتح التقرير المالي الشامل للطباعة.");
   };
 
   return (
@@ -251,40 +230,52 @@ export default function FinancePage() {
       <div className="page-shell space-y-8">
         <section className="hero-panel p-6 lg:p-8">
           <p className="text-sm font-bold text-[var(--accent-strong)]">الإدارة المالية</p>
-          <h1 className="mt-3 text-3xl font-black md:text-5xl">لوحة مالية تربط الاعتمادات والمصروفات بكل وحدات النظام</h1>
+          <h1 className="mt-3 text-3xl font-black md:text-5xl">مالية مفصولة حسب الوحدات</h1>
           <p className="mt-4 max-w-4xl leading-8 text-[var(--muted)]">
-            تعرض هذه الصفحة اعتمادات الحالات والسجناء، مصروفات الوفاة، مصروف المريض والمرافق، الصيدلية، المستلزمات الطبية، اعتمادات الموظفين، والسلات الغذائية.
+            هذه الصفحة تفصل بين مالية المرضى ومالية السجناء والمصروفات العامة، ثم تعرض
+            التقرير العام دون خلط غير واضح.
           </p>
         </section>
 
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-          <MetricCard title="إجمالي الاعتمادات" value={formatCurrency(totals.totalApproved)} />
-          <MetricCard title="إجمالي المصروف" value={formatCurrency(totals.totalUsed)} />
-          <MetricCard title="المتبقي" value={formatCurrency(totals.totalRemaining)} />
-          <MetricCard title="مصروفات الوفاة" value={formatCurrency(totals.deathCosts)} />
-          <MetricCard title="اعتمادات الموظفين" value={formatCurrency(totals.allowancesTotal)} />
-        </div>
+        <section className="grid gap-4 xl:grid-cols-3">
+          <MetricCard title="اعتماد المرضى" value={formatCurrency(totals.patientsApproved)} />
+          <MetricCard title="مصروف المرضى" value={formatCurrency(totals.patientsUsed)} />
+          <MetricCard title="متبقي المرضى" value={formatCurrency(totals.patientsRemaining)} />
+          <MetricCard title="اعتماد السجناء" value={formatCurrency(totals.prisonersApproved)} />
+          <MetricCard title="مصروف السجناء" value={formatCurrency(totals.prisonersUsed)} />
+          <MetricCard title="متبقي السجناء" value={formatCurrency(totals.prisonersRemaining)} />
+          <MetricCard title="المصروف العام" value={formatCurrency(totals.generalUsed)} />
+          <MetricCard title="إجمالي الاعتماد العام" value={formatCurrency(totals.grandApproved)} />
+          <MetricCard title="إجمالي المصروف العام" value={formatCurrency(totals.grandUsed)} />
+        </section>
 
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-          <MetricCard title="الصيدلية" value={formatCurrency(totals.pharmacyTotal)} />
-          <MetricCard title="المستلزمات" value={formatCurrency(totals.suppliesTotal)} />
-          <MetricCard title="السلات الغذائية" value={formatCurrency(totals.foodTotal)} />
-          <MetricCard title="مصروف المريض" value={formatCurrency(totals.patientExpenses)} />
-          <MetricCard title="مصروف المرافق" value={formatCurrency(totals.companionExpenses)} />
-        </div>
-
-        {!isReady ? <LoadingBlock label="جارٍ تحميل البيانات المالية..." /> : null}
+        {!isReady ? <LoadingBlock label="جارٍ تحميل السجلات المالية..." /> : null}
 
         <section className="glass-panel p-6">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <h2 className="text-2xl font-black">الجدول المالي</h2>
+              <h2 className="text-2xl font-black">التفاصيل المالية</h2>
               <p className="mt-2 text-sm text-[var(--muted)]">
-                بحث موحد في الاعتمادات والمصروفات التشغيلية مع تصدير فوري.
+                ابحث وفلتر حسب القسم ثم راجع السجلات المالية المفصولة.
               </p>
             </div>
-            <div className="flex w-full flex-col gap-3 lg:max-w-4xl lg:flex-row lg:items-end lg:justify-end">
+
+            <div className="flex w-full flex-col gap-3 lg:max-w-5xl lg:flex-row lg:items-end lg:justify-end">
               <ExportActions onExportPdf={handleExportPdf} onExportExcel={handleExportExcel} />
+              <select
+                value={sectionFilter}
+                onChange={(event) =>
+                  setSectionFilter(
+                    event.target.value as "all" | "patients" | "prisoners" | "general",
+                  )
+                }
+                className={`${fieldClass} lg:max-w-[12rem]`}
+              >
+                <option value="all">كل الأقسام</option>
+                <option value="patients">المرضى</option>
+                <option value="prisoners">السجناء</option>
+                <option value="general">عام</option>
+              </select>
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
@@ -295,11 +286,14 @@ export default function FinancePage() {
           </div>
 
           <div className="table-shell mt-6">
-            <table className="w-full min-w-[1180px] text-right">
+            <table className="w-full min-w-[1100px] text-right">
               <thead>
                 <tr>
-                  {["الوحدة", "الاسم", "إجمالي الاعتماد", "إجمالي المصروف", "المتبقي", "ملاحظات"].map((head) => (
-                    <th key={head} className="border-b border-[var(--border-color)] px-4 py-4 text-sm font-bold text-[var(--muted)]">
+                  {["القسم", "الوحدة", "الاسم", "الاعتماد", "المصروف", "المتبقي", "ملاحظات"].map((head) => (
+                    <th
+                      key={head}
+                      className="border-b border-[var(--border-color)] px-4 py-4 text-sm font-bold text-[var(--muted)]"
+                    >
                       {head}
                     </th>
                   ))}
@@ -309,11 +303,14 @@ export default function FinancePage() {
                 {financePagination.paginatedItems.map((row) => (
                   <tr key={row.id}>
                     <td className="border-b border-[var(--border-color)] px-4 py-4">
-                      <span className="rounded-full border border-[var(--border-color)] bg-[var(--surface-2)] px-3 py-1 text-xs font-bold">
-                        {row.module}
-                      </span>
+                      {row.section === "patients"
+                        ? "المرضى"
+                        : row.section === "prisoners"
+                          ? "السجناء"
+                          : "عام"}
                     </td>
-                    <td className="border-b border-[var(--border-color)] px-4 py-4 font-bold">{row.name}</td>
+                    <td className="border-b border-[var(--border-color)] px-4 py-4">{row.module}</td>
+                    <td className="border-b border-[var(--border-color)] px-4 py-4 font-black">{row.name}</td>
                     <td className="border-b border-[var(--border-color)] px-4 py-4">{formatCurrency(row.approved)}</td>
                     <td className="border-b border-[var(--border-color)] px-4 py-4">{formatCurrency(row.used)}</td>
                     <td className="border-b border-[var(--border-color)] px-4 py-4">{formatCurrency(row.remaining)}</td>
@@ -323,9 +320,10 @@ export default function FinancePage() {
               </tbody>
             </table>
             {filteredRows.length === 0 ? (
-              <div className="p-8 text-center text-sm text-[var(--muted)]">لا توجد نتائج مطابقة للبحث الحالي.</div>
+              <div className="p-8 text-center text-sm text-[var(--muted)]">لا توجد نتائج مطابقة.</div>
             ) : null}
           </div>
+
           <PaginationControls
             page={financePagination.page}
             totalPages={financePagination.totalPages}
@@ -349,6 +347,14 @@ function MetricCard({ title, value }: { title: string; value: string }) {
       <h2 className="mt-3 text-3xl font-black">{value}</h2>
     </div>
   );
+}
+
+function formatCurrency(value: number) {
+  return new Intl.NumberFormat("ar-YE", {
+    style: "currency",
+    currency: "YER",
+    maximumFractionDigits: 0,
+  }).format(value || 0);
 }
 
 const fieldClass =

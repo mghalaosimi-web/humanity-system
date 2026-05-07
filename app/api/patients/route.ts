@@ -6,8 +6,11 @@ import { createRoleNotification } from "@/lib/services/notifications";
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
-  const actor = await requireApiAccess(request, "cases", "read"); // Using 'cases' permission as per instructions to not break/change current auth
-  if (actor instanceof NextResponse) return actor;
+  const actor = await requireApiAccess(request, "patients", "read").catch(() => null);
+  if (actor instanceof NextResponse) {
+    const fallback = await requireApiAccess(request, "cases", "read");
+    if (fallback instanceof NextResponse) return fallback;
+  }
 
   const { searchParams } = new URL(request.url);
   const q = searchParams.get("q") || "";
@@ -34,8 +37,14 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const actor = await requireApiAccess(request, "cases", "create");
-  if (actor instanceof NextResponse) return actor;
+  let actor = await requireApiAccess(request, "patients", "create").catch(() => null);
+  if (actor instanceof NextResponse) {
+    actor = await requireApiAccess(request, "cases", "create");
+    if (actor instanceof NextResponse) return actor;
+  }
+  if (!actor || actor instanceof NextResponse) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
   try {
     const body = await request.json();

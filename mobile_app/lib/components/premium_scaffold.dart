@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 class PremiumScaffold extends StatelessWidget {
+  final GlobalKey<ScaffoldState>? scaffoldKey;
   final Widget? appBar;
   final Widget body;
   final Widget? drawer;
@@ -9,6 +10,7 @@ class PremiumScaffold extends StatelessWidget {
 
   const PremiumScaffold({
     super.key,
+    this.scaffoldKey,
     this.appBar,
     required this.body,
     this.drawer,
@@ -19,6 +21,7 @@ class PremiumScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      key: scaffoldKey,
       extendBodyBehindAppBar: false,
       backgroundColor: Colors.transparent,
       drawer: drawer,

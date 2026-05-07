@@ -6,12 +6,12 @@ interface PrisonersStatsProps {
 
 export default function PrisonersStats({ prisoners }: PrisonersStatsProps) {
   const isEndingSoon = (approvedAmount: number, usedAmount: number, approvedType: string) =>
-    !approvedType.includes("ط§ط¹طھظ…ط§ط¯ ظ…ظپطھظˆط­") &&
+    !approvedType.includes("مفتوح") &&
     approvedAmount > 0 &&
     usedAmount < approvedAmount &&
     usedAmount >= approvedAmount * 0.8;
   const isEnded = (approvedAmount: number, usedAmount: number, approvedType: string) =>
-    !approvedType.includes("ط§ط¹طھظ…ط§ط¯ ظ…ظپطھظˆط­") &&
+    !approvedType.includes("مفتوح") &&
     approvedAmount > 0 &&
     usedAmount >= approvedAmount;
   const stats = [
@@ -55,4 +55,3 @@ export default function PrisonersStats({ prisoners }: PrisonersStatsProps) {
     </div>
   );
 }
-

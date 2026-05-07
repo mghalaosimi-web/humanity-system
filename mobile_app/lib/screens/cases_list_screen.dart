@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:dio/dio.dart';
-import '../services/api_service.dart';
-import '../components/premium_scaffold.dart';
+
 import '../components/premium_app_header.dart';
-import '../components/premium_list_card.dart';
 import '../components/premium_empty_state.dart';
-import '../components/premium_error_state.dart';
-import 'case_details_screen.dart';
+import '../components/premium_list_card.dart';
+import '../components/premium_scaffold.dart';
+import '../services/api_service.dart';
+import '../utils/permissions.dart';
+import '../utils/text_utils.dart';
 import 'add_case_screen.dart';
+import 'case_details_screen.dart';
 
 class CasesListScreen extends StatefulWidget {
   const CasesListScreen({super.key});
@@ -17,16 +18,20 @@ class CasesListScreen extends StatefulWidget {
 }
 
 class _CasesListScreenState extends State<CasesListScreen> {
+  final TextEditingController _searchController = TextEditingController();
+
   List<dynamic> _items = [];
   List<dynamic> _filteredItems = [];
   bool _isLoading = true;
   String? _error;
-  final TextEditingController _searchController = TextEditingController();
   String _selectedStatus = 'الكل';
+
+  bool get _canCreate => Permissions.can(ApiService().currentUser, 'cases', 'create');
 
   @override
   void initState() {
     super.initState();
+    _searchController.addListener(_applyFilters);
     _fetchData();
   }
 
@@ -36,169 +41,134 @@ class _CasesListScreenState extends State<CasesListScreen> {
       _error = null;
     });
     try {
-      final response = await ApiService().dio.get('/cases');
-      if (response.statusCode == 200) {
-        if (mounted) {
-          setState(() {
-            final data = response.data;
-            if (data is List) {
-               _items = data;
-            } else if (data is Map && data.containsKey('data')) {
-               _items = data['data'];
-            } else {
-               _items = [];
-            }
-            _isLoading = false;
-            _applyFilters();
-          });
-        }
-      }
-    } on DioException catch (e) {
-      if (mounted) setState(() {
-        _error = 'تعذر تحميل بيانات الحالات';
+      final items = await ApiService().getCases();
+      setState(() {
+        _items = items;
+        _filteredItems = List<dynamic>.from(items);
         _isLoading = false;
       });
-    } catch (e) {
-      if (mounted) setState(() {
-        _error = 'تعذر تحميل بيانات الحالات';
+      _applyFilters();
+    } catch (_) {
+      setState(() {
+        _error = 'تعذر تحميل الحالات.';
         _isLoading = false;
       });
     }
   }
 
   void _applyFilters() {
+    final query = _searchController.text.trim().toLowerCase();
     setState(() {
-      String query = _searchController.text.toLowerCase();
       _filteredItems = _items.where((item) {
-        final name = item['name']?.toString().toLowerCase() ?? '';
-        final hospital = item['hospital']?.toString().toLowerCase() ?? '';
-        final status = item['status']?.toString() ?? '';
-        
-        bool matchesSearch = name.contains(query) || hospital.contains(query);
-        bool matchesStatus = _selectedStatus == 'الكل' || status == _selectedStatus;
-        
-        return matchesSearch && matchesStatus;
+        final map = Map<String, dynamic>.from(item as Map);
+        final status = asText(map['status'], fallback: 'غير محدد');
+        final matchesStatus = _selectedStatus == 'الكل' || status == _selectedStatus;
+        final matchesSearch = asText(map['name'], fallback: '').toLowerCase().contains(query) ||
+            asText(map['hospital'], fallback: '').toLowerCase().contains(query) ||
+            asText(map['branch'], fallback: '').toLowerCase().contains(query);
+        return matchesStatus && matchesSearch;
       }).toList();
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final statuses = <String>{
+      'الكل',
+      ..._items.map((item) => asText((item as Map)['status'], fallback: 'غير محدد')),
+    }.toList();
+
     return PremiumScaffold(
       appBar: const PremiumAppHeader(title: 'الحالات'),
       body: Column(
         children: [
-          if (!_isLoading && _error == null && _items.isNotEmpty)
+          if (!_isLoading && _error == null && _items.isNotEmpty) ...[
             Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    controller: _searchController,
-                    onChanged: (_) => _applyFilters(),
-                    style: const TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      hintText: 'البحث باسم المريض أو المستشفى...',
-                      hintStyle: const TextStyle(color: Colors.white38),
-                      prefixIcon: const Icon(Icons.search, color: Color(0xFF10B981)),
-                      suffixIcon: _searchController.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear, color: Colors.white54),
-                              onPressed: () {
-                                _searchController.clear();
-                                _applyFilters();
-                              },
-                            )
-                          : null,
-                      filled: true,
-                      fillColor: const Color(0xFF111C2E),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    ),
+              padding: const EdgeInsets.all(16),
+              child: TextField(
+                controller: _searchController,
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  hintText: 'ابحث بالمريض أو المستشفى أو الفرع...',
+                  hintStyle: const TextStyle(color: Colors.white38),
+                  prefixIcon: const Icon(Icons.search, color: Color(0xFF10B981)),
+                  filled: true,
+                  fillColor: const Color(0xFF111C2E),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide.none,
                   ),
-                  const SizedBox(height: 12),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: ['الكل', 'نشط', 'قيد المراجعة', 'مكتمل'].map((status) {
-                        final isSelected = _selectedStatus == status;
-                        return Padding(
-                          padding: const EdgeInsets.only(left: 8.0),
-                          child: ChoiceChip(
-                            label: Text(status),
-                            selected: isSelected,
-                            onSelected: (selected) {
-                              if (selected) {
-                                setState(() {
-                                  _selectedStatus = status;
-                                  _applyFilters();
-                                });
-                              }
-                            },
-                            backgroundColor: const Color(0xFF111C2E),
-                            selectedColor: const Color(0xFF10B981).withOpacity(0.3),
-                            labelStyle: TextStyle(
-                              color: isSelected ? const Color(0xFF10B981) : Colors.white54,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              side: BorderSide(color: isSelected ? const Color(0xFF10B981) : Colors.white10),
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                    child: Text(
-                      'تم العثور على ${_filteredItems.length} حالة',
-                      style: const TextStyle(color: Colors.white38, fontSize: 12),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: statuses
+                    .map(
+                      (status) => Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: ChoiceChip(
+                          label: Text(status),
+                          selected: _selectedStatus == status,
+                          onSelected: (_) {
+                            setState(() => _selectedStatus = status);
+                            _applyFilters();
+                          },
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator(color: Color(0xFF10B981)))
                 : _error != null
-                    ? PremiumErrorState(subtitle: _error!, onRetry: _fetchData)
+                    ? Center(child: Text(_error!, style: const TextStyle(color: Colors.white70)))
                     : _items.isEmpty
                         ? PremiumEmptyState(
-                            title: 'لا توجد حالات مسجلة حالياً',
-                            icon: Icons.folder_shared,
-                            actionLabel: 'إضافة حالة جديدة',
-                            onAction: () async {
-                              final result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddCaseScreen()));
-                              if (result == true) _fetchData();
-                            },
+                            title: 'لا توجد حالات مسجلة حاليًا.',
+                            icon: Icons.folder_open_outlined,
+                            actionLabel: _canCreate ? 'إضافة حالة' : null,
+                            onAction: _canCreate
+                                ? () async {
+                                    final created = await Navigator.of(context).push(
+                                      MaterialPageRoute(builder: (_) => AddCaseScreen()),
+                                    );
+                                    if (created == true) {
+                                      _fetchData();
+                                    }
+                                  }
+                                : null,
                           )
                         : RefreshIndicator(
                             color: const Color(0xFF10B981),
                             backgroundColor: const Color(0xFF111C2E),
                             onRefresh: _fetchData,
                             child: ListView.builder(
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
                               itemCount: _filteredItems.length,
                               itemBuilder: (context, index) {
-                                final f = _filteredItems[index];
+                                final item = Map<String, dynamic>.from(_filteredItems[index] as Map);
                                 return PremiumListCard(
-                                  title: f['name'] ?? '',
-                                  subtitle: '${f['hospital'] ?? ''} | ${f['branch'] ?? ''}',
-                                  statusText: f['status'],
-                                  icon: Icons.personal_injury,
-                                  onTap: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => CaseDetailsScreen(caseData: f),
+                                  title: asText(item['name'], fallback: 'بدون اسم'),
+                                  subtitle:
+                                      '${asText(item['hospital'])} • ${asText(item['branch'])}',
+                                  statusText: asText(item['status'], fallback: 'غير محدد'),
+                                  icon: Icons.personal_injury_outlined,
+                                  iconColor: const Color(0xFFF59E0B),
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => CaseDetailsScreen(
+                                        caseId: asInt(item['id']),
+                                        initialData: item,
                                       ),
-                                    );
-                                  },
+                                    ),
+                                  ),
                                 );
                               },
                             ),

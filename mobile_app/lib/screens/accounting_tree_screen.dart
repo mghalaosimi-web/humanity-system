@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
-import '../services/api_service.dart';
-import '../components/premium_scaffold.dart';
+
 import '../components/premium_app_header.dart';
 import '../components/premium_empty_state.dart';
+import '../components/premium_list_card.dart';
+import '../components/premium_scaffold.dart';
+import '../services/api_service.dart';
+import '../utils/text_utils.dart';
 
 class AccountingTreeScreen extends StatefulWidget {
   const AccountingTreeScreen({super.key});
@@ -32,6 +35,33 @@ class _AccountingTreeScreenState extends State<AccountingTreeScreen> {
     }
   }
 
+  void _showAccountDetails(Map<String, dynamic> account) {
+    showDialog<void>(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: const Color(0xFF111C2E),
+        title: Text(asText(account['name']), style: const TextStyle(color: Colors.white)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('الرمز: ${asText(account['code'])}', style: const TextStyle(color: Colors.white70)),
+            const SizedBox(height: 8),
+            Text('النوع: ${asText(account['type'])}', style: const TextStyle(color: Colors.white70)),
+            const SizedBox(height: 8),
+            Text('الحالة: ${account['isActive'] == true ? 'فعال' : 'غير فعال'}', style: const TextStyle(color: Colors.white70)),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('إغلاق'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return PremiumScaffold(
@@ -39,28 +69,22 @@ class _AccountingTreeScreenState extends State<AccountingTreeScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator(color: Color(0xFF10B981)))
           : _accounts.isEmpty
-              ? PremiumEmptyState(
+              ? const PremiumEmptyState(
                   title: 'لا يوجد حسابات',
                   icon: Icons.account_tree_outlined,
-                  actionLabel: 'إضافة حساب',
-                  onAction: () {},
                 )
               : ListView.builder(
                   padding: const EdgeInsets.all(16),
                   itemCount: _accounts.length,
                   itemBuilder: (context, index) {
-                    final account = _accounts[index];
-                    return Card(
-                      color: const Color(0xFF111C2E),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        leading: const Icon(Icons.account_balance_wallet, color: Color(0xFF10B981)),
-                        title: Text('${account['code']} - ${account['name']}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                        subtitle: Text('النوع: ${account['type']} | فعال: ${account['isActive']}', style: const TextStyle(color: Colors.white54, fontSize: 12)),
-                        trailing: const Icon(Icons.chevron_right, color: Colors.white54),
-                        onTap: () {},
-                      ),
+                    final account = Map<String, dynamic>.from(_accounts[index] as Map);
+                    return PremiumListCard(
+                      title: '${asText(account['code'])} - ${asText(account['name'])}',
+                      subtitle:
+                          'النوع: ${asText(account['type'])} • ${account['isActive'] == true ? 'فعال' : 'غير فعال'}',
+                      icon: Icons.account_balance_wallet_outlined,
+                      iconColor: const Color(0xFF10B981),
+                      onTap: () => _showAccountDetails(account),
                     );
                   },
                 ),

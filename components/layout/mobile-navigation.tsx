@@ -19,7 +19,16 @@ export function MobileBottomNav({ user }: { user: AuthSession | null }) {
   const pathname = usePathname();
 
   const items = mobilePrimarySections
-    .filter((section) => (user ? canAccessSection(user.role, section, user.permissions ?? []) : section === "dashboard"))
+    .filter((section) =>
+      user
+        ? canAccessSection(
+            user.role,
+            section,
+            user.permissions ?? [],
+            user.allowedModules ?? [],
+          )
+        : section === "dashboard",
+    )
     .map((section) => {
       const config = navigationGroups.flatMap((group) => group.items).find((item) => item.section === section);
       return config;

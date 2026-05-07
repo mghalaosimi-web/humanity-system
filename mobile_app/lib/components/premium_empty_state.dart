@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'premium_button.dart';
 
 class PremiumEmptyState extends StatelessWidget {
@@ -19,7 +20,7 @@ class PremiumEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32.0),
+        padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -34,12 +35,16 @@ class PremiumEmptyState extends StatelessWidget {
             const SizedBox(height: 24),
             Text(
               title,
-              style: const TextStyle(color: Colors.white70, fontSize: 18, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             const Text(
-              'لا توجد بيانات لعرضها حالياً. يمكنك البدء بإضافة سجل جديد.',
+              'لا توجد بيانات لعرضها حاليًا. يمكنك البدء بإضافة سجل جديد.',
               style: TextStyle(color: Colors.white30, fontSize: 14),
               textAlign: TextAlign.center,
             ),

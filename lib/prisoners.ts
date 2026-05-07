@@ -1,17 +1,17 @@
 import type { PrisonerRecord } from "@/types/prisoner";
 
 export const ATTACHMENT_TYPES = [
-  "ط­ظƒظ… ظ‚ط¶ط§ط¦ظٹ",
-  "طھظ‚ط±ظٹط± ط·ط¨ظٹ",
-  "ظ…ط³طھظ†ط¯ ظ…ط§ظ„ظٹ",
-  "ظ‡ظˆظٹط© ط´ط®طµظٹط©",
-  "ط£ط®ط±ظ‰",
+  "حكم قضائي",
+  "تقرير طبي",
+  "مستند مالي",
+  "هوية شخصية",
+  "أخرى",
 ];
 
-export const SUPPORTER_TYPES = ["ظپط±ط¯", "ط¬ظ‡ط©", "ظ…ط­ط³ظ†"];
+export const SUPPORTER_TYPES = ["فرد", "جهة", "محسن"];
 
 function isOpenApproval(prisoner: PrisonerRecord) {
-  return prisoner.approvedType.includes("ظ…ظپطھظˆط­");
+  return prisoner.approvedType.includes("مفتوح");
 }
 
 export function getPrisonerRemainingAmount(prisoner: PrisonerRecord) {
@@ -24,26 +24,26 @@ export function getPrisonerRemainingAmount(prisoner: PrisonerRecord) {
 
 export function getPrisonerFinancialStatus(prisoner: PrisonerRecord) {
   if (isOpenApproval(prisoner)) {
-    return "ظ†ط´ط·";
+    return "نشط";
   }
 
   if (prisoner.usedAmount >= prisoner.approvedAmount) {
-    return "ظ…ظ†طھظ‡ظٹ";
+    return "منتهي";
   }
 
   if (prisoner.usedAmount >= prisoner.approvedAmount * 0.8) {
-    return "ظ‚ط§ط±ط¨ ط¹ظ„ظ‰ ط§ظ„ط§ظ†طھظ‡ط§ط،";
+    return "قارب على الانتهاء";
   }
 
-  return "ظ†ط´ط·";
+  return "نشط";
 }
 
 export function getPrisonerStatusTone(status: string) {
-  if (status === "ظ…ظ†طھظ‡ظٹ") {
+  if (status === "منتهي") {
     return "border-rose-500/30 bg-rose-500/10 text-rose-300";
   }
 
-  if (status === "ظ‚ط§ط±ط¨ ط¹ظ„ظ‰ ط§ظ„ط§ظ†طھظ‡ط§ط،") {
+  if (status === "قارب على الانتهاء") {
     return "border-amber-500/30 bg-amber-500/10 text-amber-300";
   }
 

@@ -1,342 +1,263 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import '../components/premium_scaffold.dart';
+
 import '../components/premium_app_header.dart';
-import '../components/premium_snackbar.dart';
+import '../components/premium_scaffold.dart';
 import '../services/api_service.dart';
+import '../utils/permissions.dart';
+import '../utils/text_utils.dart';
+import 'screen_helpers.dart';
 
 class PrisonerDetailsScreen extends StatefulWidget {
-  final Map<String, dynamic> prisonerData;
+  final int prisonerId;
+  final Map<String, dynamic>? initialData;
 
-  const PrisonerDetailsScreen({super.key, required this.prisonerData});
+  const PrisonerDetailsScreen({
+    super.key,
+    required this.prisonerId,
+    this.initialData,
+  });
 
   @override
   State<PrisonerDetailsScreen> createState() => _PrisonerDetailsScreenState();
 }
 
 class _PrisonerDetailsScreenState extends State<PrisonerDetailsScreen> {
+  Map<String, dynamic>? _prisoner;
+  List<dynamic> _cases = [];
+  List<dynamic> _transactions = [];
+  List<dynamic> _contributions = [];
+  List<dynamic> _logs = [];
   List<dynamic> _attachments = [];
-  bool _isLoadingAttachments = true;
+  bool _isLoading = true;
   bool _isUploading = false;
+  String? _error;
+
+  bool get _canRead => Permissions.canAccessSection(ApiService().currentUser, 'prisoners');
+  bool get _canCreate => Permissions.can(ApiService().currentUser, 'prisoners', 'create');
 
   @override
   void initState() {
     super.initState();
-    _fetchAttachments();
+    _prisoner = widget.initialData;
+    _fetchData();
   }
 
-  Future<void> _fetchAttachments() async {
-    setState(() => _isLoadingAttachments = true);
-    final prisonerId = widget.prisonerData['id'];
-    if (prisonerId == null) {
-      if (mounted) {
-        setState(() {
-          _attachments = [];
-          _isLoadingAttachments = false;
-        });
-      }
+  Future<void> _fetchData() async {
+    if (!_canRead) {
+      setState(() {
+        _isLoading = false;
+        _error = Permissions.deniedMessage('تفاصيل السجين');
+      });
       return;
     }
-    final attachments = await ApiService().getAttachments('prisoner', prisonerId);
-    if (mounted) {
+
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    try {
+      final results = await Future.wait([
+        ApiService().getPrisonerById(widget.prisonerId),
+        ApiService().getPrisonerCases(widget.prisonerId),
+        ApiService().getPrisonerTransactions(widget.prisonerId),
+        ApiService().getPrisonerContributions(widget.prisonerId),
+        ApiService().getPrisonerLogs(widget.prisonerId),
+        ApiService().getAttachments('prisoner', widget.prisonerId),
+      ]);
+
       setState(() {
-        _attachments = attachments;
-        _isLoadingAttachments = false;
+        _prisoner = results[0] as Map<String, dynamic>;
+        _cases = results[1] as List<dynamic>;
+        _transactions = results[2] as List<dynamic>;
+        _contributions = results[3] as List<dynamic>;
+        _logs = results[4] as List<dynamic>;
+        _attachments = results[5] as List<dynamic>;
+        _isLoading = false;
+      });
+    } catch (_) {
+      setState(() {
+        _error = 'تعذر تحميل تفاصيل السجين.';
+        _isLoading = false;
       });
     }
   }
 
-  Future<void> _pickAndUpload() async {
-    final picker = ImagePicker();
-    final image = await picker.pickImage(source: ImageSource.gallery, imageQuality: 70);
-    
-    if (image == null) return;
+  Future<void> _uploadAttachment() async {
+    final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 70);
+    if (picked == null) {
+      return;
+    }
 
     setState(() => _isUploading = true);
-
     try {
-      final bytes = await image.readAsBytes();
-      final base64String = base64Encode(bytes);
-      final fileName = image.name;
-      final size = bytes.length;
-
-      final prisonerId = widget.prisonerData['id'];
-      if (prisonerId == null) throw 'Prisoner ID is missing';
-
+      final bytes = await picked.readAsBytes();
       await ApiService().uploadAttachment(
         entityType: 'prisoner',
-        entityId: prisonerId,
-        title: 'مرفق جديد',
-        fileName: fileName,
+        entityId: widget.prisonerId,
+        title: 'مرفق سجين',
+        fileName: picked.name,
         mimeType: 'image/jpeg',
         fileKind: 'image',
-        sizeBytes: size,
-        contentBase64: base64String,
+        sizeBytes: bytes.length,
+        contentBase64: base64Encode(bytes),
       );
-
-      if (mounted) {
-        PremiumSnackbar.showSuccess(context, 'تم رفع المرفق بنجاح');
-        _fetchAttachments();
+      await _fetchData();
+      if (!mounted) {
+        return;
       }
-    } catch (e) {
-      if (mounted) PremiumSnackbar.showError(context, 'تعذر رفع المرفق');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم رفع المرفق بنجاح')),
+      );
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر رفع المرفق')),
+      );
     } finally {
-      if (mounted) setState(() => _isUploading = false);
-    }
-  }
-
-  Future<void> _deleteAttachment(int id) async {
-    try {
-      await ApiService().deleteAttachment(id);
       if (mounted) {
-        PremiumSnackbar.showSuccess(context, 'تم حذف المرفق');
-        _fetchAttachments();
+        setState(() => _isUploading = false);
       }
-    } catch (e) {
-      if (mounted) PremiumSnackbar.showError(context, 'تعذر حذف المرفق');
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isReferred = widget.prisonerData['referredToSanaa'] == true;
-    final statusColor = isReferred ? Colors.amber : const Color(0xFF00D4FF);
-    final statusText = isReferred ? 'محول لصنعاء' : 'محلي';
-
     return PremiumScaffold(
-      appBar: const PremiumAppHeader(title: 'تفاصيل السجين', showMenu: false),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            // Header Card
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: const Color(0xFF111C2E),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.white.withOpacity(0.05)),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 10, offset: const Offset(0, 4)),
-                ],
-              ),
-              child: Column(
-                children: [
-                  const CircleAvatar(
-                    radius: 40,
-                    backgroundColor: Color(0xFF1E293B),
-                    child: Icon(Icons.person, size: 40, color: Color(0xFF00D4FF)),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    widget.prisonerData['name'] ?? 'بدون اسم',
-                    style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: statusColor.withOpacity(0.3)),
+      appBar: const PremiumAppHeader(title: 'تفاصيل السجين'),
+      body: AsyncBody(
+        isLoading: _isLoading,
+        error: _error,
+        onRetry: _fetchData,
+        child: _prisoner == null
+            ? const AccessDeniedView(target: 'تفاصيل السجين')
+            : SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    buildSectionCard(
+                      title: asText(_prisoner!['name'], fallback: 'بدون اسم'),
+                      children: [
+                        buildInfoRow('السجن', _prisoner!['prisonName']),
+                        buildInfoRow('المستشفى', _prisoner!['hospital']),
+                        buildInfoRow('التشخيص', _prisoner!['diagnosis']),
+                        buildInfoRow(
+                          'الحالة',
+                          _prisoner!['referredToSanaa'] == true ? 'محول إلى صنعاء' : 'محلي',
+                        ),
+                        buildInfoRow('تاريخ التسجيل', formatDate(_prisoner!['createdAt'])),
+                      ],
                     ),
-                    child: Text(
-                      statusText,
-                      style: TextStyle(color: statusColor, fontSize: 14, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            
-            // Details Card
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: const Color(0xFF111C2E),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.white.withOpacity(0.05)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('البيانات الأساسية', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 16),
-                  _buildDetailRow(Icons.account_balance, 'السجن', widget.prisonerData['prisonName'] ?? '-'),
-                  _buildDetailRow(Icons.local_hospital, 'المستشفى', widget.prisonerData['hospital'] ?? '-'),
-                  _buildDetailRow(Icons.medical_information, 'التشخيص', widget.prisonerData['diagnosis'] ?? '-'),
-                  if (widget.prisonerData['createdAt'] != null)
-                    _buildDetailRow(Icons.calendar_today, 'تاريخ التسجيل', widget.prisonerData['createdAt'].toString().substring(0, 10)),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Attachments Section
-            Container(
-              padding: const EdgeInsets.all(24),
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: const Color(0xFF111C2E),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.white.withOpacity(0.05)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('المرفقات والتوثيق', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                      if (!_isUploading)
-                        IconButton(
-                          icon: const Icon(Icons.add_a_photo, color: Color(0xFF10B981)),
-                          onPressed: _pickAndUpload,
-                        )
-                      else
-                        const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF10B981))),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  if (_isLoadingAttachments)
-                    const Center(child: CircularProgressIndicator(color: Color(0xFF10B981)))
-                  else if (_attachments.isEmpty)
-                    const Center(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(vertical: 20),
-                        child: Text('لا توجد مرفقات حالياً', style: TextStyle(color: Colors.white38)),
-                      ),
-                    )
-                  else
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
-                        childAspectRatio: 0.8,
-                      ),
-                      itemCount: _attachments.length,
-                      itemBuilder: (context, index) {
-                        final att = _attachments[index];
-                        final rawKind = att['fileKind']?.toString() ?? '';
-                        final rawMime = att['mimeType']?.toString() ?? '';
-                        final isImage = rawKind == 'image' || rawMime.startsWith('image/');
-                        final contentUrl = att['contentUrl']?.toString();
-                        
-                        return Container(
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF07111F),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: Colors.white.withOpacity(0.05)),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: ClipRRect(
-                                  borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-                                  child: isImage && contentUrl != null && contentUrl.isNotEmpty
-                                      ? Builder(builder: (ctx) {
-                                          try {
-                                            final rawBase64 = contentUrl.contains(',')
-                                                ? contentUrl.split(',').last
-                                                : contentUrl;
-                                            return Image.memory(
-                                              base64Decode(rawBase64),
-                                              fit: BoxFit.cover,
-                                              width: double.infinity,
-                                              errorBuilder: (_, __, ___) => const Center(
-                                                child: Icon(Icons.broken_image, color: Colors.white24, size: 32),
-                                              ),
-                                            );
-                                          } catch (_) {
-                                            return const Center(
-                                              child: Icon(Icons.broken_image, color: Colors.white24, size: 32),
-                                            );
-                                          }
-                                        })
-                                      : Center(
-                                          child: Column(
-                                            mainAxisAlignment: MainAxisAlignment.center,
-                                            children: [
-                                              Icon(
-                                                contentUrl == null || contentUrl.isEmpty
-                                                    ? Icons.error_outline
-                                                    : Icons.insert_drive_file,
-                                                color: Colors.white24,
-                                                size: 32,
-                                              ),
-                                              if (contentUrl == null || contentUrl.isEmpty)
-                                                const Padding(
-                                                  padding: EdgeInsets.only(top: 4),
-                                                  child: Text('لا يمكن عرض هذا المرفق', style: TextStyle(color: Colors.white24, fontSize: 9), textAlign: TextAlign.center),
-                                                ),
-                                            ],
-                                          ),
-                                        ),
-                                ),
+                    const SizedBox(height: 16),
+                    buildSectionCard(
+                      title: 'إجراءات',
+                      children: [
+                        buildActionButtons(
+                          [
+                            if (_canCreate)
+                              buildPrimaryAction(
+                                label: 'إضافة مرفق',
+                                onPressed: _isUploading ? null : _uploadAttachment,
+                                icon: Icons.add_a_photo_outlined,
+                                isLoading: _isUploading,
                               ),
-                              Padding(
-                                padding: const EdgeInsets.all(8.0),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        att['title']?.toString() ?? 'مرفق',
-                                        style: const TextStyle(color: Colors.white, fontSize: 12),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 18),
-                                      onPressed: () => _deleteAttachment(att['id']),
-                                      padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints(),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
+                          ],
+                        ),
+                      ],
                     ),
-                ],
+                    const SizedBox(height: 16),
+                    buildSectionCard(
+                      title: 'قضايا السجين',
+                      children: _cases.isEmpty
+                          ? [const Text('لا توجد قضايا مرتبطة.', style: TextStyle(color: Colors.white54))]
+                          : _cases
+                              .map(
+                                (item) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: Text(
+                                    '${asText(item['caseNumber'])} • ${asText(item['caseType'])} • ${asText(item['status'])}',
+                                    style: const TextStyle(color: Colors.white70),
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                    ),
+                    const SizedBox(height: 16),
+                    buildSectionCard(
+                      title: 'المعاملات المالية',
+                      children: _transactions.isEmpty
+                          ? [const Text('لا توجد معاملات مالية.', style: TextStyle(color: Colors.white54))]
+                          : _transactions
+                              .map(
+                                (item) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: Text(
+                                    '${asText(item['description'])} • ${asDouble(item['amount']).toStringAsFixed(0)}',
+                                    style: const TextStyle(color: Colors.white70),
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                    ),
+                    const SizedBox(height: 16),
+                    buildSectionCard(
+                      title: 'الداعمون',
+                      children: _contributions.isEmpty
+                          ? [const Text('لا توجد مساهمات بعد.', style: TextStyle(color: Colors.white54))]
+                          : _contributions
+                              .map(
+                                (item) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: Text(
+                                    '${asText(item['supporterName'] ?? item['supporter']?['name'])} • ${asDouble(item['amount']).toStringAsFixed(0)}',
+                                    style: const TextStyle(color: Colors.white70),
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                    ),
+                    const SizedBox(height: 16),
+                    buildSectionCard(
+                      title: 'السجل',
+                      children: _logs.isEmpty
+                          ? [const Text('لا توجد سجلات متابعة.', style: TextStyle(color: Colors.white54))]
+                          : _logs
+                              .map(
+                                (item) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: Text(
+                                    '${formatDate(item['date'])} • ${asText(item['action'] ?? item['title'])}',
+                                    style: const TextStyle(color: Colors.white70),
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                    ),
+                    const SizedBox(height: 16),
+                    buildSectionCard(
+                      title: 'المرفقات',
+                      children: _attachments.isEmpty
+                          ? [const Text('لا توجد مرفقات.', style: TextStyle(color: Colors.white54))]
+                          : _attachments
+                              .map(
+                                (item) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: Text(
+                                    asText(item['title']),
+                                    style: const TextStyle(color: Colors.white70),
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 100),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDetailRow(IconData icon, String label, String value, {Color color = const Color(0xFF00D4FF)}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16.0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 100,
-            child: Text(label, style: const TextStyle(color: Colors.white54, fontSize: 14)),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
       ),
     );
   }

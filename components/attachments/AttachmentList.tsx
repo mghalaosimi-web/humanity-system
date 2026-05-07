@@ -1,5 +1,8 @@
 "use client";
 
+import { useState } from "react";
+import ConfirmDialog from "@/components/feedback/confirm-dialog";
+
 interface Attachment {
   id: number;
   fileName: string;
@@ -29,76 +32,107 @@ const CATEGORY_LABELS: Record<string, string> = {
   transfer_document: "مستند تحويل",
   approval_document: "مستند اعتماد",
   identity: "هوية",
-  other: "أخرى"
+  other: "أخرى",
 };
 
-export default function AttachmentList({ attachments, onDelete, onSetPrimary, canEdit = false }: AttachmentListProps) {
-  
+export default function AttachmentList({
+  attachments,
+  onDelete,
+  onSetPrimary,
+  canEdit = false,
+}: AttachmentListProps) {
+  const [pendingDelete, setPendingDelete] = useState<Attachment | null>(null);
+
   if (!attachments || attachments.length === 0) {
-    return <div className="p-8 text-center text-slate-500 bg-slate-900 rounded-2xl border border-white/5">لا توجد مرفقات حالياً.</div>;
+    return (
+      <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] p-8 text-center text-[var(--muted)]">
+        لا توجد مرفقات حالية.
+      </div>
+    );
   }
 
   return (
-    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-      {attachments.map(att => (
-        <div key={att.id} className="relative rounded-2xl border border-white/10 bg-slate-900 p-4 hover:border-white/20 transition-all flex flex-col">
-          {att.isPrimary && (
-             <span className="absolute -top-2 -right-2 bg-emerald-500 text-white text-[10px] font-bold px-2 py-1 rounded-full shadow-lg">
-               أساسي
-             </span>
-          )}
-          
-          <div className="flex items-start gap-3 mb-4">
-            <div className={`h-12 w-12 shrink-0 rounded-xl flex items-center justify-center font-bold text-lg
-              ${['jpg', 'jpeg', 'png', 'webp'].includes(att.fileType || '') ? 'bg-sky-500/20 text-sky-400' : 
-                att.fileType === 'pdf' ? 'bg-rose-500/20 text-rose-400' : 'bg-slate-700 text-slate-400'}`}
-            >
-              {att.fileType?.toUpperCase() || '?'}
-            </div>
-            
-            <div className="flex-1 min-w-0">
-              <h4 className="text-white font-bold text-sm truncate" title={att.originalName || att.fileName}>
-                {att.originalName || att.fileName}
-              </h4>
-              <p className="text-xs text-slate-400 mt-1">{CATEGORY_LABELS[att.category || "other"] || "أخرى"}</p>
-              <p className="text-[10px] text-slate-500 mt-1">{(att.sizeBytes / 1024 / 1024).toFixed(2)} MB • {new Date(att.createdAt).toLocaleDateString('ar-YE')}</p>
-            </div>
-          </div>
+    <>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {attachments.map((att) => (
+          <div
+            key={att.id}
+            className="relative flex flex-col rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] p-4 transition hover:border-[var(--accent)]/20"
+          >
+            {att.isPrimary ? (
+              <span className="absolute -top-2 -right-2 rounded-full bg-emerald-500 px-2 py-1 text-[10px] font-black text-white">
+                أساسي
+              </span>
+            ) : null}
 
-          <div className="mt-auto pt-4 border-t border-white/5 flex gap-2">
-            <a 
-              href={att.fileUrl || "#"} 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="flex-1 text-center py-2 bg-white/5 hover:bg-white/10 rounded-xl text-xs font-bold text-white transition-colors"
-            >
-              عرض / تحميل
-            </a>
-            
-            {canEdit && (
-              <>
-                {!att.isPrimary && onSetPrimary && (
-                  <button 
-                    onClick={() => onSetPrimary(att.id)}
-                    className="px-3 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 rounded-xl text-xs font-bold transition-colors"
-                    title="تعيين كأساسي"
-                  >
-                    ★
-                  </button>
-                )}
-                {onDelete && (
-                  <button 
-                    onClick={() => { if(window.confirm('هل أنت متأكد من الحذف؟')) onDelete(att.id) }}
-                    className="px-3 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 rounded-xl text-xs font-bold transition-colors"
-                  >
-                    حذف
-                  </button>
-                )}
-              </>
-            )}
+            <div className="mb-4 flex items-start gap-3">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-1)] font-black text-[var(--accent)]">
+                {(att.fileType || "?").toUpperCase()}
+              </div>
+              <div className="min-w-0 flex-1">
+                <h4 className="truncate text-sm font-black" title={att.originalName || att.fileName}>
+                  {att.originalName || att.fileName}
+                </h4>
+                <p className="mt-1 text-xs text-[var(--muted)]">
+                  {CATEGORY_LABELS[att.category || "other"] || "أخرى"}
+                </p>
+                <p className="mt-1 text-[10px] text-[var(--muted)]">
+                  {(att.sizeBytes / 1024 / 1024).toFixed(2)} MB •{" "}
+                  {new Date(att.createdAt).toLocaleDateString("ar-YE")}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-auto flex gap-2 border-t border-[var(--border-color)] pt-4">
+              {att.fileUrl ? (
+                <a
+                  href={att.fileUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 rounded-xl border border-[var(--border-color)] px-3 py-2 text-center text-xs font-black transition hover:border-[var(--accent)]/30"
+                >
+                  عرض / تحميل
+                </a>
+              ) : null}
+
+              {canEdit && !att.isPrimary && onSetPrimary ? (
+                <button
+                  type="button"
+                  onClick={() => onSetPrimary(att.id)}
+                  className="rounded-xl border border-emerald-500/30 px-3 py-2 text-xs font-black text-emerald-300 transition hover:bg-emerald-500/10"
+                  title="تعيين كأساسي"
+                >
+                  أساسي
+                </button>
+              ) : null}
+
+              {canEdit && onDelete ? (
+                <button
+                  type="button"
+                  onClick={() => setPendingDelete(att)}
+                  className="rounded-xl border border-rose-500/30 px-3 py-2 text-xs font-black text-rose-300 transition hover:bg-rose-500/10"
+                >
+                  حذف
+                </button>
+              ) : null}
+            </div>
           </div>
-        </div>
-      ))}
-    </div>
+        ))}
+      </div>
+
+      <ConfirmDialog
+        open={!!pendingDelete}
+        title="حذف المرفق"
+        description={`هل تريد حذف ${pendingDelete?.originalName || pendingDelete?.fileName || "هذا المرفق"}؟`}
+        confirmLabel="حذف"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (pendingDelete && onDelete) {
+            onDelete(pendingDelete.id);
+          }
+          setPendingDelete(null);
+        }}
+      />
+    </>
   );
 }

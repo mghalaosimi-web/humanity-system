@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { jsonUtf8 } from "@/lib/api-response";
 import { getAuthenticatedUser } from "@/lib/guards";
 import { buildSessionForUser } from "@/lib/session";
 import type { AppSection } from "@/types/auth";
@@ -65,5 +66,5 @@ export async function GET(request: NextRequest) {
     mobilePermissions: flatPermissions, // Use mobilePermissions to not conflict with AuthSession.permissions array
   };
 
-  return NextResponse.json(responseData);
+  return jsonUtf8(responseData);
 }

@@ -6,50 +6,56 @@ export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
   const actor = await requireApiAccess(request, "reports", "read").catch(() => null);
-  if (actor instanceof NextResponse) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  const { searchParams } = new URL(request.url);
-  const startDate = searchParams.get("startDate");
-  const endDate = searchParams.get("endDate");
-
-  const dateFilter: any = {};
-  if (startDate) dateFilter.gte = new Date(startDate);
-  if (endDate) dateFilter.lte = new Date(endDate);
-  const createdAtFilter = Object.keys(dateFilter).length > 0 ? { createdAt: dateFilter } : {};
+  if (actor instanceof NextResponse) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
   try {
-    const totalPatients = await prisma.patient.count({ where: createdAtFilter });
-    const totalCases = await prisma.patientCase.count({ where: createdAtFilter });
-    
-    const caseApprovals = await prisma.patientCaseApproval.aggregate({
-      _sum: { amount: true },
-      where: createdAtFilter
-    });
-    const caseTotals = await prisma.patientCase.aggregate({
-      _sum: { spentAmount: true, remainingAmount: true },
-      where: createdAtFilter
-    });
-    
-    const treatmentApprovals = await prisma.treatmentApproval.aggregate({
-      _sum: { amount: true, spentAmount: true, remainingAmount: true },
-      where: createdAtFilter
-    });
-
-    const totalApproved = (caseApprovals._sum.amount || 0) + (treatmentApprovals._sum.amount || 0);
-    const totalSpent = (caseTotals._sum.spentAmount || 0) + (treatmentApprovals._sum.spentAmount || 0);
-    const totalRemaining = (caseTotals._sum.remainingAmount || 0) + (treatmentApprovals._sum.remainingAmount || 0);
+    const [totalPatients, totalCases, totalPrisoners, patientTotals, prisonerTotals, treatmentTotals] =
+      await Promise.all([
+        prisma.patient.count(),
+        prisma.patientCase.count(),
+        prisma.prisoner.count(),
+        prisma.patientCase.aggregate({
+          _sum: { approvedAmount: true, spentAmount: true, remainingAmount: true },
+        }),
+        prisma.prisoner.aggregate({
+          _sum: { approvedAmount: true, usedAmount: true },
+        }),
+        prisma.treatmentApproval.aggregate({
+          _sum: { amount: true, spentAmount: true, remainingAmount: true },
+        }),
+      ]);
 
     return NextResponse.json({
       data: {
-        totalPatients,
-        totalCases,
-        totalApproved,
-        totalSpent,
-        totalRemaining,
-      }
+        totals: {
+          patients: totalPatients,
+          cases: totalCases,
+          prisoners: totalPrisoners,
+        },
+        patientFinance: {
+          approved: patientTotals._sum.approvedAmount || 0,
+          spent: patientTotals._sum.spentAmount || 0,
+          remaining: patientTotals._sum.remainingAmount || 0,
+        },
+        prisonerFinance: {
+          approved: prisonerTotals._sum.approvedAmount || 0,
+          spent: prisonerTotals._sum.usedAmount || 0,
+          remaining: Math.max(
+            (prisonerTotals._sum.approvedAmount || 0) - (prisonerTotals._sum.usedAmount || 0),
+            0,
+          ),
+        },
+        treatmentApprovals: {
+          approved: treatmentTotals._sum.amount || 0,
+          spent: treatmentTotals._sum.spentAmount || 0,
+          remaining: treatmentTotals._sum.remainingAmount || 0,
+        },
+      },
     });
-  } catch (error: any) {
-    console.error("Reports API Error:", error);
+  } catch (error) {
+    console.error("Reports overview error:", error);
     return NextResponse.json({ error: "Failed to generate report" }, { status: 500 });
   }
 }

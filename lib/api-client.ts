@@ -21,6 +21,7 @@ import type {
 import type { HospitalServiceRecord } from "@/types/hospital-service";
 import type { TreatmentRecord } from "@/types/pharmacy";
 import type { PrisonerRecord } from "@/types/prisoner";
+import type { PatientRecord } from "@/types/patient";
 import type { MedicalSupplyRecord } from "@/types/supply";
 import type { SystemSettings } from "@/hooks/use-system-settings";
 
@@ -70,7 +71,8 @@ async function requestJson<T>(input: string, init?: RequestInit) {
     ...init,
     credentials: "same-origin",
     headers: {
-      "Content-Type": "application/json",
+      "Content-Type": "application/json; charset=utf-8",
+      Accept: "application/json; charset=utf-8",
       ...(init?.headers ?? {}),
     },
     cache: "no-store",
@@ -222,6 +224,50 @@ export async function upsertCaseSettlement(caseId: number, payload: Record<strin
 
 export async function fetchPrisoners() {
   return requestJson<PrisonerRecord[]>("/api/prisoners", { method: "GET" });
+}
+
+export async function fetchPatients(search = "") {
+  const params = new URLSearchParams();
+  if (search.trim()) {
+    params.set("q", search.trim());
+  }
+
+  const payload = await requestJson<{ data?: PatientRecord[] } | PatientRecord[]>(
+    `/api/patients${params.toString() ? `?${params.toString()}` : ""}`,
+    { method: "GET" },
+  );
+
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+
+  return Array.isArray(payload.data) ? payload.data : [];
+}
+
+export async function fetchPatientById(id: number) {
+  const payload = await requestJson<{ data?: PatientRecord } | PatientRecord>(
+    `/api/patients/${id}`,
+    { method: "GET" },
+  );
+
+  if ("data" in payload && payload.data) {
+    return payload.data;
+  }
+
+  return payload as PatientRecord;
+}
+
+export async function createPatient(patient: Record<string, unknown>) {
+  const payload = await requestJson<{ data?: PatientRecord } | PatientRecord>("/api/patients", {
+    method: "POST",
+    body: JSON.stringify(patient),
+  });
+
+  if ("data" in payload && payload.data) {
+    return payload.data;
+  }
+
+  return payload as PatientRecord;
 }
 
 export async function createPrisoner(prisoner: Omit<PrisonerRecord, "id">) {

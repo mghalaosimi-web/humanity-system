@@ -1,14 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter/material.dart';
-import 'package:dio/dio.dart';
 import 'package:image_picker/image_picker.dart';
-import '../services/api_service.dart';
-import '../components/premium_scaffold.dart';
+
 import '../components/premium_app_header.dart';
-import '../components/premium_form_field.dart';
 import '../components/premium_button.dart';
-import '../components/premium_snackbar.dart';
+import '../components/premium_form_field.dart';
+import '../components/premium_scaffold.dart';
+import '../services/api_service.dart';
+import '../utils/text_utils.dart';
 
 class AddPrisonerScreen extends StatefulWidget {
   const AddPrisonerScreen({super.key});
@@ -25,71 +26,62 @@ class _AddPrisonerScreenState extends State<AddPrisonerScreen> {
   final _diagnosisController = TextEditingController();
 
   File? _selectedImage;
-  bool _isLoading = false;
+  bool _isSaving = false;
 
   Future<void> _pickImage() async {
-    final picker = ImagePicker();
-    final image = await picker.pickImage(source: ImageSource.gallery, imageQuality: 70);
+    final image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 75);
     if (image != null) {
       setState(() => _selectedImage = File(image.path));
     }
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
 
-    setState(() => _isLoading = true);
-
-    final payload = {
-      'name': _nameController.text.trim(),
-      'prisonName': _prisonNameController.text.trim(),
-      'hospital': _hospitalController.text.trim(),
-      'diagnosis': _diagnosisController.text.trim(),
-      'referredToSanaa': false,
-    };
-
+    setState(() => _isSaving = true);
     try {
-      final response = await ApiService().dio.post('/prisoners', data: payload);
-      if (response.statusCode == 201) {
-        final newPrisoner = response.data;
-        final prisonerId = newPrisoner['id'];
+      final created = await ApiService().createPrisoner({
+        'name': _nameController.text.trim(),
+        'prisonName': _prisonNameController.text.trim(),
+        'hospital': _hospitalController.text.trim(),
+        'diagnosis': _diagnosisController.text.trim(),
+        'referredToSanaa': false,
+      });
 
-        // Upload attachment if image is selected
-        if (_selectedImage != null && prisonerId != null) {
-          try {
-            final bytes = await _selectedImage!.readAsBytes();
-            await ApiService().uploadAttachment(
-              entityType: 'prisoner',
-              entityId: prisonerId,
-              title: 'صورة السجين عند الإضافة',
-              fileName: 'prisoner_initial_${DateTime.now().millisecondsSinceEpoch}.jpg',
-              mimeType: 'image/jpeg',
-              fileKind: 'image',
-              sizeBytes: bytes.length,
-              contentBase64: base64Encode(bytes),
-            );
-          } catch (e) {
-            if (mounted) PremiumSnackbar.showWarning(context, 'تم حفظ السجين، لكن تعذر رفع المرفق');
-          }
-        }
+      final prisonerId = asInt(created['id']);
+      if (_selectedImage != null && prisonerId > 0) {
+        final bytes = await _selectedImage!.readAsBytes();
+        await ApiService().uploadAttachment(
+          entityType: 'prisoner',
+          entityId: prisonerId,
+          title: 'صورة السجين',
+          fileName: 'prisoner_$prisonerId.jpg',
+          mimeType: 'image/jpeg',
+          fileKind: 'image',
+          sizeBytes: bytes.length,
+          contentBase64: base64Encode(bytes),
+        );
+      }
 
-        if (!mounted) return;
-        PremiumSnackbar.showSuccess(context, 'تمت الإضافة بنجاح');
-        Navigator.of(context).pop(true);
+      if (!mounted) {
+        return;
       }
-    } on DioException catch (e) {
-      if (!mounted) return;
-      String errorMsg = 'حدث خطأ أثناء الإضافة';
-      if (e.response?.data is Map && e.response?.data['error'] != null) {
-        errorMsg = e.response?.data['error'];
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم حفظ السجين بنجاح')),
+      );
+      Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted) {
+        return;
       }
-      PremiumSnackbar.showError(context, errorMsg);
-    } catch (e) {
-      if (!mounted) return;
-      PremiumSnackbar.showError(context, 'تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت.');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر حفظ السجين')),
+      );
     } finally {
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() => _isSaving = false);
       }
     }
   }
@@ -97,95 +89,58 @@ class _AddPrisonerScreenState extends State<AddPrisonerScreen> {
   @override
   Widget build(BuildContext context) {
     return PremiumScaffold(
-      appBar: const PremiumAppHeader(title: 'إضافة سجين', showMenu: false),
+      appBar: const PremiumAppHeader(title: 'إضافة سجين'),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
-        child: Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: const Color(0xFF111C2E),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: Colors.white.withOpacity(0.05)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.3),
-                blurRadius: 20,
-                offset: const Offset(0, 10),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              GestureDetector(
+                onTap: _pickImage,
+                child: CircleAvatar(
+                  radius: 52,
+                  backgroundColor: const Color(0xFF111C2E),
+                  backgroundImage: _selectedImage != null ? FileImage(_selectedImage!) : null,
+                  child: _selectedImage == null
+                      ? const Icon(Icons.add_a_photo_outlined, color: Colors.white54)
+                      : null,
+                ),
+              ),
+              const SizedBox(height: 24),
+              PremiumFormField(
+                controller: _nameController,
+                label: 'اسم السجين *',
+                icon: Icons.person_outline,
+                validator: (value) => (value == null || value.trim().isEmpty) ? 'الاسم مطلوب' : null,
+              ),
+              PremiumFormField(
+                controller: _prisonNameController,
+                label: 'اسم السجن *',
+                icon: Icons.account_balance_outlined,
+                validator: (value) => (value == null || value.trim().isEmpty) ? 'اسم السجن مطلوب' : null,
+              ),
+              PremiumFormField(
+                controller: _hospitalController,
+                label: 'المستشفى *',
+                icon: Icons.local_hospital_outlined,
+                validator: (value) => (value == null || value.trim().isEmpty) ? 'المستشفى مطلوب' : null,
+              ),
+              PremiumFormField(
+                controller: _diagnosisController,
+                label: 'التشخيص الطبي *',
+                icon: Icons.medical_information_outlined,
+                maxLines: 3,
+                validator: (value) => (value == null || value.trim().isEmpty) ? 'التشخيص مطلوب' : null,
+              ),
+              const SizedBox(height: 16),
+              PremiumButton(
+                label: 'حفظ السجين',
+                onPressed: _submit,
+                isLoading: _isSaving,
+                color: const Color(0xFF00D4FF),
               ),
             ],
-          ),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('بيانات السجين الأساسية', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 24),
-
-                // Image Picker
-                Center(
-                  child: GestureDetector(
-                    onTap: _pickImage,
-                    child: Container(
-                      width: 120,
-                      height: 120,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF07111F),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: Colors.white10),
-                      ),
-                      child: _selectedImage != null
-                          ? ClipRRect(
-                              borderRadius: BorderRadius.circular(20),
-                              child: Image.file(_selectedImage!, fit: BoxFit.cover),
-                            )
-                          : const Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.add_a_photo, color: Colors.white38, size: 40),
-                                SizedBox(height: 8),
-                                Text('أضف صورة', style: TextStyle(color: Colors.white38, fontSize: 12)),
-                              ],
-                            ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                PremiumFormField(
-                  controller: _nameController,
-                  label: 'اسم السجين *',
-                  icon: Icons.person_outline,
-                  helperText: 'الاسم الرباعي',
-                ),
-                PremiumFormField(
-                  controller: _prisonNameController,
-                  label: 'اسم السجن *',
-                  icon: Icons.account_balance_outlined,
-                  helperText: 'السجن الذي يقبع فيه',
-                ),
-                PremiumFormField(
-                  controller: _hospitalController,
-                  label: 'المستشفى *',
-                  icon: Icons.local_hospital_outlined,
-                  helperText: 'المستشفى المعالج',
-                ),
-                PremiumFormField(
-                  controller: _diagnosisController,
-                  label: 'التشخيص الطبي *',
-                  icon: Icons.medical_information_outlined,
-                  maxLines: 3,
-                  helperText: 'التشخيص الحالي',
-                ),
-                const SizedBox(height: 16),
-                PremiumButton(
-                  label: 'حفظ السجين',
-                  onPressed: _submit,
-                  isLoading: _isLoading,
-                  color: const Color(0xFF00D4FF),
-                ),
-              ],
-            ),
           ),
         ),
       ),

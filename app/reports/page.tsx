@@ -1,235 +1,235 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import Link from "next/link";
+import { useMemo, useState } from "react";
 import ProtectedPage from "@/components/layout/protected-page";
+import {
+  useCasesData,
+  usePharmacyData,
+  usePrisonersData,
+  useSuppliesData,
+} from "@/hooks/use-system-data";
+
+type ReportTab = "overview" | "patients" | "prisoners" | "finance" | "pharmacy";
 
 export default function ReportsPage() {
-  const [activeTab, setActiveTab] = useState("overview");
-  const [dateRange, setDateRange] = useState({ start: "", end: "" });
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [activeTab, setActiveTab] = useState<ReportTab>("overview");
+  const { records: cases } = useCasesData();
+  const { records: prisoners } = usePrisonersData();
+  const { records: pharmacy } = usePharmacyData();
+  const { records: supplies } = useSuppliesData();
 
-  const fetchData = async (tab: string) => {
-    setLoading(true);
-    try {
-      const qs = new URLSearchParams();
-      if (dateRange.start) qs.append("startDate", dateRange.start);
-      if (dateRange.end) qs.append("endDate", dateRange.end);
-      
-      const res = await fetch(`/api/reports/${tab === 'overview' ? 'overview' : tab}?${qs.toString()}`);
-      if (res.ok) {
-        const json = await res.json();
-        setData(json.data);
-      }
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const financeSummary = useMemo(() => {
+    const patientsApproved = cases.reduce((sum, item) => sum + item.approvedAmount, 0);
+    const patientsSpent = cases.reduce((sum, item) => sum + item.usedAmount, 0);
+    const prisonersApproved = prisoners.reduce((sum, item) => sum + item.approvedAmount, 0);
+    const prisonersSpent = prisoners.reduce((sum, item) => sum + item.usedAmount, 0);
+    const pharmacySpent = pharmacy.reduce((sum, item) => sum + item.price, 0);
+    const suppliesSpent = supplies.reduce((sum, item) => sum + item.price, 0);
 
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!searchQuery) return;
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/reports/search?q=${searchQuery}`);
-      if (res.ok) {
-        const data = await res.json();
-        setSearchResults(data.data);
-      }
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
-    }
-  };
+    return {
+      patientsApproved,
+      patientsSpent,
+      prisonersApproved,
+      prisonersSpent,
+      pharmacySpent,
+      suppliesSpent,
+    };
+  }, [cases, pharmacy, prisoners, supplies]);
 
-  useEffect(() => {
-    if (activeTab !== "search") fetchData(activeTab);
-  }, [activeTab, dateRange]);
+  const patientTopCases = useMemo(
+    () =>
+      [...cases]
+        .sort((first, second) => second.usedAmount - first.usedAmount)
+        .slice(0, 5),
+    [cases],
+  );
 
-  const handlePrint = () => {
-    window.print();
-  };
+  const prisonerTopFiles = useMemo(
+    () =>
+      [...prisoners]
+        .sort((first, second) => second.usedAmount - first.usedAmount)
+        .slice(0, 5),
+    [prisoners],
+  );
 
   return (
     <ProtectedPage section="reports">
-      <div className="mx-auto max-w-7xl py-8 print:p-0">
-        <div className="flex items-center justify-between mb-8 print:hidden">
-          <div>
-            <h1 className="text-3xl font-black text-white">نظام التقارير المؤسسي</h1>
-            <p className="mt-2 text-slate-400">تحليلات متقدمة، تقارير مالية وطبية، ومحرك بحث ذكي.</p>
-          </div>
-          <div className="flex gap-3">
-            <button onClick={handlePrint} className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm text-white hover:bg-white/10">
-              🖨️ طباعة التقرير
-            </button>
-            <input 
-              type="date" 
-              value={dateRange.start} 
-              onChange={e => setDateRange(prev => ({ ...prev, start: e.target.value }))}
-              className="rounded-xl border border-white/10 bg-slate-900 px-4 py-2 text-white outline-none focus:border-sky-500 text-sm"
-            />
-            <span className="text-slate-500 self-center">إلى</span>
-            <input 
-              type="date" 
-              value={dateRange.end} 
-              onChange={e => setDateRange(prev => ({ ...prev, end: e.target.value }))}
-              className="rounded-xl border border-white/10 bg-slate-900 px-4 py-2 text-white outline-none focus:border-sky-500 text-sm"
-            />
-          </div>
-        </div>
+      <div className="page-shell space-y-8">
+        <section className="hero-panel p-6 lg:p-8">
+          <p className="text-sm font-bold text-[var(--accent-strong)]">التقارير المؤسسية</p>
+          <h1 className="mt-3 text-3xl font-black md:text-5xl">تقارير مفصولة حسب الوحدات</h1>
+          <p className="mt-4 max-w-4xl leading-8 text-[var(--muted)]">
+            نظرة تنفيذية على المرضى والسجناء والمالية والصيدلية دون بطاقات صامتة أو
+            أماكن Placeholder.
+          </p>
+        </section>
 
-        {/* Tabs */}
-        <div className="flex gap-2 overflow-x-auto pb-4 mb-6 scrollbar-hide print:hidden">
+        <section className="flex flex-wrap gap-2">
           {[
-            { id: "overview", label: "نظرة عامة" },
-            { id: "search", label: "محرك البحث" },
-            { id: "finance", label: "التقارير المالية" },
-            { id: "pharmacy", label: "التقارير الصيدلانية" },
-            { id: "services", label: "تحليل الخدمات" },
-            { id: "cases", label: "إحصائيات الحالات" },
-            { id: "transfers", label: "تقارير التحويل" },
-          ].map(tab => (
+            ["overview", "نظرة عامة"],
+            ["patients", "المرضى"],
+            ["prisoners", "السجناء"],
+            ["finance", "المالية"],
+            ["pharmacy", "الصيدلية"],
+          ].map(([id, label]) => (
             <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`shrink-0 rounded-2xl px-6 py-3 text-sm font-bold transition-all ${
-                activeTab === tab.id 
-                  ? "bg-sky-500 text-white shadow-lg shadow-sky-500/20" 
-                  : "bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white"
+              key={id}
+              type="button"
+              onClick={() => setActiveTab(id as ReportTab)}
+              className={`rounded-2xl px-5 py-3 text-sm font-black transition ${
+                activeTab === id
+                  ? "bg-[var(--accent)] text-slate-950"
+                  : "border border-[var(--border-color)] bg-[var(--surface-2)]"
               }`}
             >
-              {tab.label}
+              {label}
             </button>
           ))}
-        </div>
+        </section>
 
-        {loading && <div className="py-10 text-center text-sky-400">جارٍ جلب البيانات...</div>}
+        {activeTab === "overview" ? (
+          <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <StatCard title="إجمالي الحالات" value={cases.length} />
+            <StatCard title="إجمالي السجناء" value={prisoners.length} />
+            <StatCard title="سجلات الصيدلية" value={pharmacy.length} />
+            <StatCard title="سجلات المستلزمات" value={supplies.length} />
+          </section>
+        ) : null}
 
-        {!loading && activeTab === "overview" && data && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-              <StatCard label="إجمالي المرضى" value={data.totalPatients} />
-              <StatCard label="إجمالي الحالات" value={data.totalCases} />
-              <StatCard label="الاعتمادات" value={data.totalApproved} isCurrency />
-              <StatCard label="المصروفات" value={data.totalSpent} isCurrency color="rose" />
-              <StatCard label="المتبقي" value={data.totalRemaining} isCurrency color="emerald" />
+        {activeTab === "patients" ? (
+          <section className="glass-panel p-6">
+            <h2 className="text-2xl font-black">تقرير المرضى والحالات</h2>
+            <div className="mt-5 grid gap-4 md:grid-cols-3">
+              <StatCard title="اعتماد المرضى" value={formatCurrency(financeSummary.patientsApproved)} />
+              <StatCard title="مصروف المرضى" value={formatCurrency(financeSummary.patientsSpent)} />
+              <StatCard title="أعلى 5 حالات" value={patientTopCases.length} />
             </div>
-            <div className="grid md:grid-cols-2 gap-6 mt-8">
-               <div className="rounded-3xl border border-white/10 bg-slate-900/50 p-8 min-h-[300px] flex items-center justify-center">
-                 <p className="text-slate-500">رسم بياني لتوزيع المصروفات سيظهر هنا</p>
-               </div>
-               <div className="rounded-3xl border border-white/10 bg-slate-900/50 p-8 min-h-[300px] flex items-center justify-center">
-                 <p className="text-slate-500">رسم بياني لحركة الحالات سيظهر هنا</p>
-               </div>
-            </div>
-          </div>
-        )}
+            <ReportList
+              className="mt-6"
+              title="أعلى الحالات تكلفة"
+              rows={patientTopCases.map((item) => ({
+                title: item.name,
+                subtitle: `${item.caseType} - ${item.hospital}`,
+                value: formatCurrency(item.usedAmount),
+              }))}
+              emptyLabel="لا توجد حالات بعد."
+            />
+          </section>
+        ) : null}
 
-        {!loading && activeTab === "finance" && data && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <StatCard label="متوسط تكلفة الحالة" value={data.averageCostPerCase} isCurrency />
-              <StatCard label="إجمالي الاعتماد" value={data.totalApproved} isCurrency />
-              <StatCard label="إجمالي المنفق" value={data.totalSpent} isCurrency color="rose" />
-              <StatCard label="الفائض" value={data.surplus} isCurrency color="emerald" />
+        {activeTab === "prisoners" ? (
+          <section className="glass-panel p-6">
+            <h2 className="text-2xl font-black">تقرير السجناء</h2>
+            <div className="mt-5 grid gap-4 md:grid-cols-3">
+              <StatCard title="اعتماد السجناء" value={formatCurrency(financeSummary.prisonersApproved)} />
+              <StatCard title="مصروف السجناء" value={formatCurrency(financeSummary.prisonersSpent)} />
+              <StatCard title="أعلى 5 ملفات" value={prisonerTopFiles.length} />
             </div>
-            <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
-              <h3 className="text-xl font-bold text-white mb-4">أعلى الحالات تكلفة</h3>
-              <div className="space-y-3">
-                {data.topCases.map((c: any) => (
-                  <div key={c.id} className="flex justify-between items-center p-3 rounded-xl bg-slate-800/50 border border-white/5">
-                    <div>
-                      <p className="font-bold text-white">{c.patient.fullName}</p>
-                      <p className="text-xs text-slate-400">{c.hospital} - {c.caseType}</p>
-                    </div>
-                    <p className="font-black text-rose-500">{c.spentAmount.toLocaleString()} ريال</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
+            <ReportList
+              className="mt-6"
+              title="أعلى ملفات السجناء تكلفة"
+              rows={prisonerTopFiles.map((item) => ({
+                title: item.name,
+                subtitle: `${item.prisonName} - ${item.hospital}`,
+                value: formatCurrency(item.usedAmount),
+              }))}
+              emptyLabel="لا توجد سجلات سجناء بعد."
+            />
+          </section>
+        ) : null}
 
-        {!loading && activeTab === "pharmacy" && data && (
-          <div className="space-y-6">
-             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <StatCard label="عدد الوصفات" value={data.totalPrescriptions} />
-                <StatCard label="صرف مباشر" value={data.totalExternalDispenses} />
-                <StatCard label="تكلفة الصرف المباشر" value={data.totalExternalCost} isCurrency />
-                <StatCard label="تكلفة صرف الحالات" value={data.totalInternalCost} isCurrency color="rose" />
-             </div>
-             <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
-               <h3 className="text-xl font-bold text-white mb-4">أكثر الأدوية استخداماً</h3>
-               <div className="space-y-3">
-                 {data.topMedicines.map((m: any) => (
-                   <div key={m.name} className="flex justify-between items-center p-3 rounded-xl bg-slate-800/50 border border-white/5">
-                     <p className="font-bold text-white">{m.name}</p>
-                     <p className="font-black text-sky-400">{m.count} وحدة</p>
-                   </div>
-                 ))}
-               </div>
-             </div>
-          </div>
-        )}
-
-        {!loading && activeTab === "search" && (
-          <div className="space-y-6">
-            <form onSubmit={handleSearch} className="flex gap-4 print:hidden">
-              <input
-                type="text"
-                placeholder="ابحث بالاسم، رقم الهاتف، التشخيص، رقم الحالة..."
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                className="flex-1 rounded-2xl border border-white/10 bg-slate-900 px-6 py-4 text-lg text-white outline-none focus:border-sky-500"
-              />
-              <button type="submit" className="rounded-2xl bg-sky-500 px-8 py-4 font-bold text-white hover:bg-sky-600 transition">
-                بحث
-              </button>
-            </form>
-            <div className="grid gap-4 mt-8">
-              {searchResults.map(result => (
-                <div key={result.id} className="rounded-3xl border border-white/10 bg-white/5 p-6 hover:border-sky-500/50 transition">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <h3 className="text-xl font-bold text-white">{result.patient.fullName}</h3>
-                      <p className="text-slate-400 mt-1">حالة #{result.id} | {result.hospital} | {result.diagnosis}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm text-slate-400">إجمالي الصرف</p>
-                      <p className="text-xl font-black text-rose-500">{result.spentAmount.toLocaleString()} ريال</p>
-                    </div>
-                  </div>
-                  <div className="mt-4 flex gap-2 print:hidden">
-                     <Link href={`/reports/case/${result.id}`} className="rounded-xl border border-sky-500/30 px-4 py-2 text-xs font-bold text-sky-400 hover:bg-sky-500/10">
-                       عرض التقرير التفصيلي
-                     </Link>
-                  </div>
-                </div>
-              ))}
+        {activeTab === "finance" ? (
+          <section className="glass-panel p-6">
+            <h2 className="text-2xl font-black">التقرير المالي</h2>
+            <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <StatCard title="اعتماد المرضى" value={formatCurrency(financeSummary.patientsApproved)} />
+              <StatCard title="مصروف المرضى" value={formatCurrency(financeSummary.patientsSpent)} />
+              <StatCard title="اعتماد السجناء" value={formatCurrency(financeSummary.prisonersApproved)} />
+              <StatCard title="مصروف السجناء" value={formatCurrency(financeSummary.prisonersSpent)} />
+              <StatCard title="مصروف الصيدلية" value={formatCurrency(financeSummary.pharmacySpent)} />
+              <StatCard title="مصروف المستلزمات" value={formatCurrency(financeSummary.suppliesSpent)} />
             </div>
-          </div>
-        )}
+          </section>
+        ) : null}
+
+        {activeTab === "pharmacy" ? (
+          <section className="glass-panel p-6">
+            <h2 className="text-2xl font-black">تقرير الصيدلية</h2>
+            <div className="mt-5 grid gap-4 md:grid-cols-3">
+              <StatCard title="عمليات الصرف" value={pharmacy.length} />
+              <StatCard title="إجمالي المصروف" value={formatCurrency(financeSummary.pharmacySpent)} />
+              <StatCard title="عمليات المستلزمات" value={supplies.length} />
+            </div>
+            <ReportList
+              className="mt-6"
+              title="آخر عمليات الصرف"
+              rows={pharmacy.slice(0, 5).map((item) => ({
+                title: item.medicineName,
+                subtitle: item.patientName,
+                value: formatCurrency(item.price),
+              }))}
+              emptyLabel="لا توجد عمليات صرف بعد."
+            />
+          </section>
+        ) : null}
       </div>
     </ProtectedPage>
   );
 }
 
-function StatCard({ label, value, isCurrency, color }: { label: string; value: any; isCurrency?: boolean; color?: string }) {
-  const textColor = color === 'rose' ? 'text-rose-500' : color === 'emerald' ? 'text-emerald-500' : 'text-white';
-  const valColor = isCurrency ? (color === 'rose' ? 'text-rose-500' : color === 'emerald' ? 'text-emerald-500' : 'text-sky-500') : 'text-white';
-  
+function StatCard({ title, value }: { title: string; value: string | number }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 p-6">
-      <p className="text-sm text-slate-400 mb-1">{label}</p>
-      <p className={`text-2xl font-black ${valColor}`}>
-        {isCurrency ? value?.toLocaleString() : value} {isCurrency && <span className="text-xs">ريال</span>}
-      </p>
+    <div className="glass-panel p-5">
+      <p className="text-sm text-[var(--muted)]">{title}</p>
+      <h2 className="mt-3 text-3xl font-black">{value}</h2>
     </div>
   );
+}
+
+function ReportList({
+  title,
+  rows,
+  emptyLabel,
+  className = "",
+}: {
+  title: string;
+  rows: Array<{ title: string; subtitle: string; value: string }>;
+  emptyLabel: string;
+  className?: string;
+}) {
+  return (
+    <div className={className}>
+      <h3 className="text-lg font-black">{title}</h3>
+      {rows.length === 0 ? (
+        <div className="mt-4 rounded-2xl border border-dashed border-[var(--border-color)] p-5 text-sm text-[var(--muted)]">
+          {emptyLabel}
+        </div>
+      ) : (
+        <div className="mt-4 space-y-3">
+          {rows.map((row, index) => (
+            <div
+              key={`${row.title}-${row.subtitle}-${index}`}
+              className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] p-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-black">{row.title}</p>
+                  <p className="mt-1 text-sm text-[var(--muted)]">{row.subtitle}</p>
+                </div>
+                <span className="text-sm font-black">{row.value}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function formatCurrency(value: number) {
+  return new Intl.NumberFormat("ar-YE", {
+    style: "currency",
+    currency: "YER",
+    maximumFractionDigits: 0,
+  }).format(value || 0);
 }

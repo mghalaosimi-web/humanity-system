@@ -1,231 +1,192 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
+import EmptyState from "@/components/feedback/empty-state";
+import LoadingBlock from "@/components/feedback/loading-block";
 import ProtectedPage from "@/components/layout/protected-page";
-import { useCurrentUser } from "@/providers/current-user-provider";
+
+type AuditLogRecord = {
+  id: number;
+  action: string;
+  module: string;
+  description: string;
+  userName?: string | null;
+  entityId?: string | null;
+  entityName?: string | null;
+  ipAddress?: string | null;
+  oldValues?: string | null;
+  newValues?: string | null;
+  createdAt: string;
+};
 
 export default function AuditLogPage() {
-  const { user } = useCurrentUser();
-  const [logs, setLogs] = useState<any[]>([]);
-  const [meta, setMeta] = useState<any>(null);
+  const [logs, setLogs] = useState<AuditLogRecord[]>([]);
+  const [meta, setMeta] = useState<{ totalPages: number } | null>(null);
   const [loading, setLoading] = useState(true);
-  
-  // Filters
+  const [error, setError] = useState("");
   const [page, setPage] = useState(1);
   const [actionFilter, setActionFilter] = useState("");
   const [moduleFilter, setModuleFilter] = useState("");
-  const [selectedLogId, setSelectedLogId] = useState<number | null>(null);
-  const [logDetails, setLogDetails] = useState<any>(null);
+  const [selectedLog, setSelectedLog] = useState<AuditLogRecord | null>(null);
 
   const fetchLogs = async () => {
     setLoading(true);
+    setError("");
+
     try {
       const qs = new URLSearchParams({ page: page.toString(), limit: "20" });
       if (actionFilter) qs.append("action", actionFilter);
       if (moduleFilter) qs.append("module", moduleFilter);
 
       const res = await fetch(`/api/audit-log?${qs.toString()}`);
-      if (res.ok) {
-        const json = await res.json();
-        setLogs(json.data);
-        setMeta(json.meta);
+      const json = (await res.json()) as {
+        data?: AuditLogRecord[];
+        meta?: { totalPages: number };
+        error?: string;
+      };
+
+      if (!res.ok) {
+        throw new Error(json.error || "تعذر تحميل السجل.");
       }
-    } catch (e) {
-      console.error(e);
+
+      setLogs(json.data ?? []);
+      setMeta(json.meta ?? null);
+    } catch (fetchError) {
+      setError(fetchError instanceof Error ? fetchError.message : "تعذر تحميل السجل.");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchLogs();
+    void fetchLogs();
   }, [page, actionFilter, moduleFilter]);
-
-  const viewDetails = async (id: number) => {
-    setSelectedLogId(id);
-    setLogDetails(null);
-    try {
-      const res = await fetch(`/api/audit-log/${id}`);
-      if (res.ok) {
-        const json = await res.json();
-        setLogDetails(json.data);
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  // Permissions check
-  const isManager = user?.role === "مدير النظام";
-  const isOwner = user?.role === "مالك النظام";
-  const isAdmin = user?.role === "نائب المدير";
-
-  if (!user || (!isManager && !isOwner && !isAdmin)) {
-    return <ProtectedPage section="activity"><div className="py-20 text-center text-rose-500">غير مصرح لك بمشاهدة هذه الصفحة</div></ProtectedPage>;
-  }
 
   return (
     <ProtectedPage section="activity">
-      <div className="mx-auto max-w-7xl py-8">
-        <div className="mb-8">
-          <h1 className="text-3xl font-black text-white">سجل العمليات المتقدم</h1>
-          <p className="mt-2 text-slate-400">تتبع مفصل لجميع الإجراءات داخل النظام.</p>
-        </div>
+      <div className="page-shell space-y-8">
+        <section className="hero-panel p-6 lg:p-8">
+          <p className="text-sm font-bold text-[var(--accent-strong)]">سجل النشاط</p>
+          <h1 className="mt-3 text-3xl font-black md:text-5xl">السجل التدقيقي</h1>
+          <p className="mt-4 max-w-4xl leading-8 text-[var(--muted)]">
+            تتبع الحركات المهمة داخل النظام مع تفاصيل كاملة للحالة القديمة والجديدة عندما تكون متاحة.
+          </p>
+        </section>
 
-        <div className="flex flex-wrap gap-4 mb-6">
-          <select 
-            value={actionFilter} 
-            onChange={e => { setActionFilter(e.target.value); setPage(1); }}
-            className="rounded-xl border border-white/10 bg-slate-900 px-4 py-2 text-white outline-none focus:border-sky-500"
-          >
-            <option value="">كل العمليات</option>
-            <option value="CREATE">إضافة</option>
-            <option value="UPDATE">تعديل</option>
-            <option value="DELETE">حذف</option>
-            <option value="APPROVE">اعتماد</option>
-            <option value="LOGIN">دخول</option>
-            <option value="EMERGENCY_ACCESS">دخول طوارئ</option>
-            <option value="SETTINGS_CHANGE">تغيير إعدادات</option>
-          </select>
-
-          <select 
-            value={moduleFilter} 
-            onChange={e => { setModuleFilter(e.target.value); setPage(1); }}
-            className="rounded-xl border border-white/10 bg-slate-900 px-4 py-2 text-white outline-none focus:border-sky-500"
-          >
-            <option value="">كل الوحدات</option>
-            <option value="patients">المرضى</option>
-            <option value="finance">المالية</option>
-            <option value="pharmacy">الصيدلية</option>
-            <option value="system">النظام</option>
-            <option value="users">المستخدمين</option>
-          </select>
-        </div>
-
-        <div className="grid lg:grid-cols-3 gap-6">
-          {/* Table Area */}
-          <div className="lg:col-span-2 rounded-3xl border border-white/10 bg-white/5 overflow-hidden">
-             {loading ? (
-               <div className="py-20 text-center text-sky-400 animate-pulse">جارٍ تحميل السجل...</div>
-             ) : (
-               <>
-                 <div className="overflow-x-auto">
-                   <table className="w-full text-right">
-                     <thead className="bg-white/5 text-sm text-slate-400">
-                       <tr>
-                         <th className="p-4 font-bold border-b border-white/10">العملية</th>
-                         <th className="p-4 font-bold border-b border-white/10">الوحدة</th>
-                         <th className="p-4 font-bold border-b border-white/10">التفاصيل</th>
-                         <th className="p-4 font-bold border-b border-white/10">المنفذ</th>
-                         <th className="p-4 font-bold border-b border-white/10">الوقت</th>
-                         <th className="p-4 font-bold border-b border-white/10"></th>
-                       </tr>
-                     </thead>
-                     <tbody className="text-sm">
-                       {logs.map((log) => (
-                         <tr key={log.id} className={`border-b border-white/5 hover:bg-white/5 transition ${selectedLogId === log.id ? 'bg-white/10' : ''}`}>
-                           <td className="p-4">
-                             <span className={`inline-flex rounded-full px-2 py-1 text-xs font-bold ${
-                               log.action === 'DELETE' || log.action === 'EMERGENCY_ACCESS' ? 'bg-rose-500/20 text-rose-400' :
-                               log.action === 'CREATE' || log.action === 'APPROVE' ? 'bg-emerald-500/20 text-emerald-400' :
-                               'bg-sky-500/20 text-sky-400'
-                             }`}>
-                               {log.action}
-                             </span>
-                           </td>
-                           <td className="p-4 text-slate-300 font-bold">{log.module}</td>
-                           <td className="p-4 text-slate-400 truncate max-w-[200px]">{log.description}</td>
-                           <td className="p-4 text-slate-300">{log.userName || 'النظام'}</td>
-                           <td className="p-4 text-slate-500 text-xs" dir="ltr">{new Date(log.createdAt).toLocaleString('ar-YE')}</td>
-                           <td className="p-4">
-                             <button onClick={() => viewDetails(log.id)} className="text-sky-500 hover:text-sky-400 underline text-xs">
-                               التفاصيل
-                             </button>
-                           </td>
-                         </tr>
-                       ))}
-                     </tbody>
-                   </table>
-                 </div>
-                 {meta && meta.totalPages > 1 && (
-                   <div className="flex items-center justify-between p-4 border-t border-white/10">
-                     <button 
-                       disabled={page === 1}
-                       onClick={() => setPage(p => p - 1)}
-                       className="px-4 py-2 text-sm text-slate-300 disabled:opacity-50"
-                     >
-                       السابق
-                     </button>
-                     <span className="text-sm text-slate-500">صفحة {page} من {meta.totalPages}</span>
-                     <button 
-                       disabled={page === meta.totalPages}
-                       onClick={() => setPage(p => p + 1)}
-                       className="px-4 py-2 text-sm text-slate-300 disabled:opacity-50"
-                     >
-                       التالي
-                     </button>
-                   </div>
-                 )}
-               </>
-             )}
+        <section className="glass-panel p-6">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <select value={actionFilter} onChange={(e) => { setActionFilter(e.target.value); setPage(1); }} className={fieldClass}>
+              <option value="">كل العمليات</option>
+              <option value="CREATE">إضافة</option>
+              <option value="UPDATE">تعديل</option>
+              <option value="DELETE">حذف</option>
+              <option value="APPROVE">اعتماد</option>
+              <option value="LOGIN">دخول</option>
+              <option value="SETTINGS_CHANGE">تغيير إعدادات</option>
+            </select>
+            <select value={moduleFilter} onChange={(e) => { setModuleFilter(e.target.value); setPage(1); }} className={fieldClass}>
+              <option value="">كل الوحدات</option>
+              <option value="patients">المرضى</option>
+              <option value="prisoners">السجناء</option>
+              <option value="finance">المالية</option>
+              <option value="pharmacy">الصيدلية</option>
+              <option value="system">النظام</option>
+            </select>
           </div>
 
-          {/* Details Area */}
-          <div className="rounded-3xl border border-white/10 bg-slate-900/50 p-6">
-            <h3 className="text-xl font-bold text-white mb-6 border-b border-white/10 pb-4">تفاصيل العملية</h3>
-            {!selectedLogId ? (
-              <p className="text-slate-500 text-center py-10">اختر عملية من الجدول لعرض التفاصيل الكاملة.</p>
-            ) : !logDetails ? (
-              <p className="text-sky-500 text-center py-10 animate-pulse">جارٍ الجلب...</p>
-            ) : (
-              <div className="space-y-4 text-sm">
-                <div>
-                  <p className="text-slate-500 mb-1">وصف العملية</p>
-                  <p className="text-white font-bold">{logDetails.description}</p>
-                </div>
-                <div className="grid grid-cols-2 gap-4 border-t border-white/5 pt-4">
-                  <div>
-                    <p className="text-slate-500 mb-1">المعرف (ID)</p>
-                    <p className="text-white font-mono">{logDetails.entityId || '-'}</p>
-                  </div>
-                  <div>
-                    <p className="text-slate-500 mb-1">اسم الكيان</p>
-                    <p className="text-white">{logDetails.entityName || '-'}</p>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4 border-t border-white/5 pt-4">
-                  <div>
-                    <p className="text-slate-500 mb-1">المنفذ</p>
-                    <p className="text-white">{logDetails.userName || 'النظام'}</p>
-                  </div>
-                  <div>
-                    <p className="text-slate-500 mb-1">IP Address</p>
-                    <p className="text-white font-mono text-xs">{logDetails.ipAddress || '-'}</p>
-                  </div>
-                </div>
-                
-                {logDetails.oldValues && (
-                  <div className="border-t border-white/5 pt-4">
-                    <p className="text-rose-400 mb-2 font-bold">القيم القديمة (Old Values)</p>
-                    <pre className="bg-black/50 p-4 rounded-xl text-xs text-rose-300 overflow-x-auto whitespace-pre-wrap font-mono" dir="ltr">
-                      {JSON.stringify(JSON.parse(logDetails.oldValues), null, 2)}
-                    </pre>
+          {loading ? <LoadingBlock label="جارٍ تحميل السجل..." /> : null}
+          {error ? <div className="mt-6 rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-200">{error}</div> : null}
+
+          {!loading && !error ? (
+            <div className="mt-6 grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
+              <div>
+                {logs.length === 0 ? (
+                  <EmptyState title="لا توجد نتائج" description="لا توجد سجلات مطابقة للفلاتر الحالية." />
+                ) : (
+                  <div className="space-y-3">
+                    {logs.map((log) => (
+                      <button
+                        key={log.id}
+                        type="button"
+                        onClick={() => setSelectedLog(log)}
+                        className={`block w-full rounded-[1.5rem] border p-4 text-right transition ${
+                          selectedLog?.id === log.id
+                            ? "border-[var(--accent)]/40 bg-[var(--surface-1)]"
+                            : "border-[var(--border-color)] bg-[var(--surface-2)]"
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full border border-[var(--border-color)] px-3 py-1 text-[11px] font-black">{log.action}</span>
+                          <span className="text-xs text-[var(--muted)]">{log.module}</span>
+                        </div>
+                        <p className="mt-3 font-black">{log.entityName || log.description}</p>
+                        <p className="mt-2 text-sm text-[var(--muted)]">{log.description}</p>
+                        <p className="mt-3 text-xs text-[var(--muted)]">{new Date(log.createdAt).toLocaleString("ar-YE")}</p>
+                      </button>
+                    ))}
                   </div>
                 )}
-                
-                {logDetails.newValues && (
-                  <div className="border-t border-white/5 pt-4">
-                    <p className="text-emerald-400 mb-2 font-bold">القيم الجديدة (New Values)</p>
-                    <pre className="bg-black/50 p-4 rounded-xl text-xs text-emerald-300 overflow-x-auto whitespace-pre-wrap font-mono" dir="ltr">
-                      {JSON.stringify(JSON.parse(logDetails.newValues), null, 2)}
-                    </pre>
+
+                {meta && meta.totalPages > 1 ? (
+                  <div className="mt-4 flex items-center justify-between rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+                    <button type="button" disabled={page === 1} onClick={() => setPage((current) => current - 1)} className="rounded-xl border border-[var(--border-color)] px-4 py-2 text-sm font-black disabled:opacity-50">السابق</button>
+                    <span className="text-sm font-black text-[var(--muted)]">صفحة {page} من {meta.totalPages}</span>
+                    <button type="button" disabled={page === meta.totalPages} onClick={() => setPage((current) => current + 1)} className="rounded-xl border border-[var(--border-color)] px-4 py-2 text-sm font-black disabled:opacity-50">التالي</button>
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="glass-panel rounded-[1.75rem] p-5">
+                <h2 className="text-2xl font-black">تفاصيل العملية</h2>
+                {!selectedLog ? (
+                  <div className="mt-6">
+                    <EmptyState title="اختر عملية" description="اختر عنصرًا من القائمة لعرض التفاصيل." />
+                  </div>
+                ) : (
+                  <div className="mt-5 space-y-4 text-sm">
+                    <MetaRow label="الوصف" value={selectedLog.description} />
+                    <MetaRow label="المعرف" value={selectedLog.entityId || "-"} />
+                    <MetaRow label="اسم الكيان" value={selectedLog.entityName || "-"} />
+                    <MetaRow label="المنفذ" value={selectedLog.userName || "النظام"} />
+                    <MetaRow label="IP" value={selectedLog.ipAddress || "-"} />
+                    <JsonBlock label="القيم القديمة" value={selectedLog.oldValues} tone="rose" />
+                    <JsonBlock label="القيم الجديدة" value={selectedLog.newValues} tone="emerald" />
                   </div>
                 )}
               </div>
-            )}
-          </div>
-        </div>
+            </div>
+          ) : null}
+        </section>
       </div>
     </ProtectedPage>
   );
 }
+
+function MetaRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+      <p className="text-sm text-[var(--muted)]">{label}</p>
+      <p className="mt-2 font-black">{value}</p>
+    </div>
+  );
+}
+
+function JsonBlock({ label, value, tone }: { label: string; value?: string | null; tone: "rose" | "emerald" }) {
+  if (!value) return null;
+  let parsed = value;
+  try {
+    parsed = JSON.stringify(JSON.parse(value), null, 2);
+  } catch {}
+
+  return (
+    <div>
+      <p className={`mb-2 font-black ${tone === "rose" ? "text-rose-300" : "text-emerald-300"}`}>{label}</p>
+      <pre className="overflow-x-auto rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] p-4 text-xs leading-6 text-[var(--text-muted)]">
+        {parsed}
+      </pre>
+    </div>
+  );
+}
+
+const fieldClass =
+  "w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)]/60";

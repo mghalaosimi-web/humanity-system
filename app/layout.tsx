@@ -50,6 +50,9 @@ export default function RootLayout({
       dir="rtl"
       className={`${cairo.variable} ${geistMono.variable} h-full scroll-smooth`}
     >
+      <head>
+        <meta charSet="UTF-8" />
+      </head>
       <body className="min-h-screen bg-[var(--app-bg)] text-[var(--text-primary)] antialiased">
         <ThemeProvider>
           <CurrentUserProvider>
