@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'premium_button.dart';
 
 class PremiumErrorState extends StatelessWidget {
@@ -15,22 +16,26 @@ class PremiumErrorState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32.0),
+        padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: Colors.redAccent.withOpacity(0.05),
+                color: Colors.redAccent.withValues(alpha: 0.05),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.cloud_off_rounded, size: 64, color: Colors.redAccent),
+              child: const Icon(Icons.cloud_off_rounded,
+                  size: 64, color: Colors.redAccent),
             ),
             const SizedBox(height: 24),
             const Text(
-              'عذراً، حدث خطأ ما',
-              style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+              'عذرًا، حدث خطأ ما',
+              style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text(

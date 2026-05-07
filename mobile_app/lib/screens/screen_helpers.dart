@@ -15,7 +15,7 @@ Widget buildSectionCard({
     decoration: BoxDecoration(
       color: const Color(0xFF111C2E),
       borderRadius: BorderRadius.circular(24),
-      border: Border.all(color: Colors.white.withOpacity(0.05)),
+      border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -145,7 +145,8 @@ class AsyncBody extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline, color: Colors.redAccent, size: 48),
+              const Icon(Icons.error_outline,
+                  color: Colors.redAccent, size: 48),
               const SizedBox(height: 12),
               Text(
                 error!,

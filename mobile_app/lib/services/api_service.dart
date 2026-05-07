@@ -46,7 +46,8 @@ class ApiService {
           response.data = normalizeApiData(response.data);
 
           if (response.requestOptions.path.contains('/auth/login')) {
-            final setCookies = response.headers['set-cookie'] ?? const <String>[];
+            final setCookies =
+                response.headers['set-cookie'] ?? const <String>[];
             for (final cookie in setCookies) {
               if (!cookie.startsWith('humanity-system.session=')) {
                 continue;
@@ -54,8 +55,11 @@ class ApiService {
 
               final start = 'humanity-system.session='.length;
               final end = cookie.indexOf(';');
-              final token = end == -1 ? cookie.substring(start) : cookie.substring(start, end);
-              await const FlutterSecureStorage().write(key: 'auth_token', value: token);
+              final token = end == -1
+                  ? cookie.substring(start)
+                  : cookie.substring(start, end);
+              await const FlutterSecureStorage()
+                  .write(key: 'auth_token', value: token);
               break;
             }
           }
@@ -81,7 +85,8 @@ class ApiService {
   static final ApiService _instance = ApiService._internal();
   factory ApiService() => _instance;
 
-  static final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+  static final GlobalKey<NavigatorState> navigatorKey =
+      GlobalKey<NavigatorState>();
 
   final String baseUrl = 'https://humanity-system.vercel.app/api';
   late final Dio _dio;
@@ -90,6 +95,7 @@ class ApiService {
   Map<String, dynamic>? currentUser;
 
   Dio get dio => _dio;
+  String get baseOrigin => Uri.parse(baseUrl).origin;
 
   Future<void> init() async {
     if (_initialized) {
@@ -157,74 +163,45 @@ class ApiService {
   }
 
   Future<List<dynamic>> getUsers() => _getList('/users');
-
-  Future<Map<String, dynamic>> getUserById(int id) async {
-    final users = await getUsers();
-    return users
-        .whereType<Map>()
-        .map((item) => Map<String, dynamic>.from(item))
-        .firstWhere(
-          (item) => asInt(item['id']) == id,
-          orElse: () => throw Exception('تعذر العثور على المستخدم المطلوب.'),
-        );
-  }
+  Future<Map<String, dynamic>> getUserById(int id) => _getMap('/users/$id');
 
   Future<List<dynamic>> getPrisoners() => _getList('/prisoners');
-
-  Future<Map<String, dynamic>> getPrisonerById(int id) async {
-    final prisoners = await getPrisoners();
-    return prisoners
-        .whereType<Map>()
-        .map((item) => Map<String, dynamic>.from(item))
-        .firstWhere(
-          (item) => asInt(item['id']) == id,
-          orElse: () => throw Exception('تعذر العثور على السجين المطلوب.'),
-        );
-  }
-
+  Future<Map<String, dynamic>> getPrisonerById(int id) =>
+      _getMap('/prisoners/$id');
   Future<List<dynamic>> getPrisonerCases(int prisonerId) =>
       _getList('/prisoners/$prisonerId/cases');
-
   Future<List<dynamic>> getPrisonerTransactions(int prisonerId) =>
       _getList('/prisoners/$prisonerId/transactions');
-
   Future<List<dynamic>> getPrisonerContributions(int prisonerId) =>
       _getList('/prisoners/$prisonerId/contributions');
-
   Future<List<dynamic>> getPrisonerLogs(int prisonerId) =>
       _getList('/prisoners/$prisonerId/logs');
 
   Future<List<dynamic>> getCases() => _getList('/cases');
-
   Future<Map<String, dynamic>> getCaseById(int id) => _getMap('/cases/$id');
 
-  Future<List<dynamic>> getPatients({String query = ''}) =>
-      _getList('/patients', queryParameters: query.isEmpty ? null : {'q': query});
+  Future<List<dynamic>> getPatients({String query = ''}) {
+    return _getList(
+      '/patients',
+      queryParameters: query.isEmpty ? null : {'q': query},
+    );
+  }
 
   Future<Map<String, dynamic>> getPatientById(int id) async {
     final response = await _dio.get('/patients/$id');
     return _extractMap(response.data, unwrapData: true);
   }
 
-  Future<Map<String, dynamic>> createPatient(Map<String, dynamic> payload) async {
+  Future<Map<String, dynamic>> createPatient(
+      Map<String, dynamic> payload) async {
     final response = await _dio.post('/patients', data: payload);
     return _extractMap(response.data, unwrapData: true);
   }
 
   Future<List<dynamic>> getPharmacyItems() => _getList('/pharmacy');
-
   Future<List<dynamic>> getPharmacy() => getPharmacyItems();
-
-  Future<Map<String, dynamic>> getPharmacyItemById(int id) async {
-    final items = await getPharmacyItems();
-    return items
-        .whereType<Map>()
-        .map((item) => Map<String, dynamic>.from(item))
-        .firstWhere(
-          (item) => asInt(item['id']) == id,
-          orElse: () => throw Exception('تعذر العثور على سجل الصيدلية المطلوب.'),
-        );
-  }
+  Future<Map<String, dynamic>> getPharmacyItemById(int id) =>
+      _getMap('/pharmacy/$id');
 
   Future<List<dynamic>> getNotifications() async {
     final response = await _dio.get('/notifications');
@@ -250,7 +227,6 @@ class ApiService {
   }
 
   Future<List<dynamic>> getAccounts() => _getList('/accounts');
-
   Future<List<dynamic>> getCostCenters() => _getList('/cost-centers');
 
   Future<List<dynamic>> getTransactions({
@@ -266,14 +242,46 @@ class ApiService {
     );
   }
 
-  Future<List<dynamic>> getAttachments(String entityType, int entityId) async {
+  Future<Map<String, dynamic>> getAttachmentsOverview({
+    String? module,
+    int? entityId,
+    String? category,
+    int page = 1,
+    int limit = 20,
+  }) async {
     final response = await _dio.get(
       '/attachments',
       queryParameters: {
-        'entityType': entityType,
-        'entityId': entityId,
+        'page': page,
+        'limit': limit,
+        if (module != null && module.isNotEmpty) 'module': module,
+        if (entityId != null && entityId > 0) 'entityId': entityId,
+        if (category != null && category.isNotEmpty) 'category': category,
       },
     );
+    final map = _extractMap(response.data);
+    return {
+      'data': map['data'] is List
+          ? List<dynamic>.from(map['data'] as List)
+          : const <dynamic>[],
+      'meta': map['meta'] is Map
+          ? Map<String, dynamic>.from(map['meta'] as Map)
+          : <String, dynamic>{},
+    };
+  }
+
+  Future<List<dynamic>> getAttachments(
+      String entityTypeOrModule, int entityId) async {
+    final module = _normalizeAttachmentModule(entityTypeOrModule);
+    final response = await _dio.get(
+      '/attachments',
+      queryParameters: {
+        'module': module,
+        'entityId': entityId,
+        'limit': 100,
+      },
+    );
+
     final data = response.data;
     if (data is List) {
       return List<dynamic>.from(data);
@@ -284,7 +292,7 @@ class ApiService {
     return const <dynamic>[];
   }
 
-  Future<void> uploadAttachment({
+  Future<Map<String, dynamic>> uploadAttachment({
     required String entityType,
     required int entityId,
     required String title,
@@ -293,27 +301,259 @@ class ApiService {
     required String fileKind,
     required int sizeBytes,
     required String contentBase64,
+    String? module,
+    String category = 'other',
+    String notes = '',
+    bool isPrimary = false,
+    String entityName = '',
   }) async {
-    await _dio.post(
-      '/attachments',
-      data: {
-        'entityType': entityType,
-        'entityId': entityId,
-        'title': title,
-        'fileName': fileName,
-        'mimeType': mimeType,
-        'fileKind': fileKind,
-        'sizeBytes': sizeBytes,
-        'content': contentBase64,
-      },
+    final bytes = base64Decode(contentBase64);
+    return uploadAttachmentBytes(
+      entityType: entityType,
+      entityId: entityId,
+      fileName: fileName,
+      mimeType: mimeType,
+      bytes: bytes,
+      module: module ?? _normalizeAttachmentModule(entityType),
+      category: category,
+      notes: notes,
+      isPrimary: isPrimary,
+      entityName: entityName,
+      title: title,
     );
+  }
+
+  Future<Map<String, dynamic>> uploadAttachmentBytes({
+    required String entityType,
+    required int entityId,
+    required String fileName,
+    required String mimeType,
+    required List<int> bytes,
+    String? module,
+    String category = 'other',
+    String notes = '',
+    bool isPrimary = false,
+    String entityName = '',
+    String title = '',
+  }) async {
+    final normalizedModule = module ?? _normalizeAttachmentModule(entityType);
+    final formData = FormData.fromMap({
+      'file': MultipartFile.fromBytes(
+        bytes,
+        filename: fileName,
+      ),
+      'module': normalizedModule,
+      'entityId': entityId.toString(),
+      'entityType': entityType,
+      'entityName': entityName,
+      'category': category,
+      'notes': notes,
+      'isPrimary': isPrimary.toString(),
+      if (title.isNotEmpty) 'title': title,
+    });
+
+    final response = await _dio.post(
+      '/attachments/upload',
+      data: formData,
+      options: Options(
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      ),
+    );
+
+    return _extractMap(response.data, unwrapData: true);
+  }
+
+  Future<Map<String, dynamic>> setAttachmentPrimary(int id) async {
+    final response = await _dio.patch(
+      '/attachments/$id',
+      data: {'action': 'primary'},
+    );
+    return _extractMap(response.data, unwrapData: true);
   }
 
   Future<void> deleteAttachment(int id) async {
     await _dio.delete('/attachments/$id');
   }
 
-  Future<Map<String, dynamic>> createPrisoner(Map<String, dynamic> payload) async {
+  Future<Map<String, dynamic>> getWorkflowEvents({
+    String status = 'pending',
+    int page = 1,
+    int limit = 50,
+  }) async {
+    final response = await _dio.get(
+      '/workflow',
+      queryParameters: {
+        'status': status,
+        'page': page,
+        'limit': limit,
+      },
+    );
+    final map = _extractMap(response.data);
+    return {
+      'data': map['data'] is List
+          ? List<dynamic>.from(map['data'] as List)
+          : const <dynamic>[],
+      'meta': map['meta'] is Map
+          ? Map<String, dynamic>.from(map['meta'] as Map)
+          : <String, dynamic>{},
+    };
+  }
+
+  Future<Map<String, dynamic>> resolveWorkflow(
+    int id,
+    String action, {
+    String resolutionNote = '',
+  }) async {
+    final response = await _dio.post(
+      '/workflow/$id/$action',
+      data: {'resolutionNote': resolutionNote},
+    );
+    return _extractMap(response.data);
+  }
+
+  Future<Map<String, dynamic>> getChatConversations({int? caseId}) async {
+    final response = await _dio.get(
+      '/chat/conversations',
+      queryParameters: {
+        if (caseId != null) 'caseId': caseId,
+      },
+    );
+    final map = _extractMap(response.data);
+    return {
+      'data': map['data'] is List
+          ? List<dynamic>.from(map['data'] as List)
+          : const <dynamic>[],
+      'contacts': map['contacts'] is List
+          ? List<dynamic>.from(map['contacts'] as List)
+          : const <dynamic>[],
+    };
+  }
+
+  Future<Map<String, dynamic>> getChatMessages({
+    required int conversationId,
+    int limit = 50,
+    int? cursor,
+  }) async {
+    final response = await _dio.get(
+      '/chat/messages',
+      queryParameters: {
+        'conversationId': conversationId,
+        'limit': limit,
+        if (cursor != null) 'cursor': cursor,
+      },
+    );
+    final map = _extractMap(response.data);
+    final data = map['data'];
+    if (data is Map) {
+      return {
+        'data': data['data'] is List
+            ? List<dynamic>.from(data['data'] as List)
+            : const <dynamic>[],
+        'nextCursor': data['nextCursor'],
+      };
+    }
+    return {
+      'data': map['data'] is List
+          ? List<dynamic>.from(map['data'] as List)
+          : const <dynamic>[],
+      'nextCursor': map['nextCursor'],
+    };
+  }
+
+  Future<Map<String, dynamic>> sendChatMessage({
+    required int conversationId,
+    required String message,
+    String type = 'text',
+    int? attachmentId,
+  }) async {
+    final response = await _dio.post(
+      '/chat/messages',
+      data: {
+        'conversationId': conversationId,
+        'message': message,
+        'type': type,
+        if (attachmentId != null) 'attachmentId': attachmentId,
+      },
+    );
+    return _extractMap(response.data, unwrapData: true);
+  }
+
+  Future<Map<String, dynamic>> getAuditLog({
+    int page = 1,
+    int limit = 20,
+    String action = '',
+    String module = '',
+  }) async {
+    try {
+      final response = await _dio.get(
+        '/audit-log',
+        queryParameters: {
+          'page': page,
+          'limit': limit,
+          if (action.isNotEmpty) 'action': action,
+          if (module.isNotEmpty) 'module': module,
+        },
+      );
+      final map = _extractMap(response.data);
+      return {
+        'data': map['data'] is List
+            ? List<dynamic>.from(map['data'] as List)
+            : const <dynamic>[],
+        'meta': map['meta'] is Map
+            ? Map<String, dynamic>.from(map['meta'] as Map)
+            : <String, dynamic>{},
+      };
+    } on DioException catch (error) {
+      if (error.response?.statusCode != 403 &&
+          error.response?.statusCode != 404) {
+        rethrow;
+      }
+
+      final fallback = await _dio.get('/audit-logs');
+      final list = fallback.data is List
+          ? List<dynamic>.from(fallback.data as List)
+          : fallback.data is Map && fallback.data['data'] is List
+              ? List<dynamic>.from(fallback.data['data'] as List)
+              : const <dynamic>[];
+      return {
+        'data': list,
+        'meta': {
+          'page': 1,
+          'limit': list.length,
+          'total': list.length,
+          'totalPages': 1,
+        },
+      };
+    }
+  }
+
+  Future<Map<String, dynamic>> askAssistant(String question) async {
+    final response = await _dio.post(
+      '/assistant',
+      data: {'question': question},
+    );
+    return _extractMap(response.data, unwrapData: true);
+  }
+
+  Future<Map<String, dynamic>> globalSearch(String query,
+      {int limit = 10}) async {
+    final response = await _dio.get(
+      '/search',
+      queryParameters: {
+        'q': query,
+        'limit': limit,
+      },
+    );
+    final map = _extractMap(response.data);
+    return map['data'] is Map
+        ? Map<String, dynamic>.from(map['data'] as Map)
+        : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> createPrisoner(
+      Map<String, dynamic> payload) async {
     final response = await _dio.post('/prisoners', data: payload);
     return _extractMap(response.data);
   }
@@ -328,7 +568,8 @@ class ApiService {
     return _extractMap(response.data);
   }
 
-  Future<Map<String, dynamic>> updateUser(int id, Map<String, dynamic> payload) async {
+  Future<Map<String, dynamic>> updateUser(
+      int id, Map<String, dynamic> payload) async {
     final response = await _dio.put('/users/$id', data: payload);
     return _extractMap(response.data);
   }
@@ -350,7 +591,8 @@ class ApiService {
 
   Future<Map<String, dynamic>> _getMap(String path) async {
     final response = await _dio.get(path);
-    return _extractMap(response.data);
+    return _extractMap(response.data,
+        unwrapData: response.data is Map && response.data['data'] is Map);
   }
 
   Map<String, dynamic> _extractMap(dynamic data, {bool unwrapData = false}) {
@@ -365,7 +607,8 @@ class ApiService {
 
   Map<String, dynamic> _normalizeSession(dynamic data) {
     final raw = _extractMap(data);
-    final rawPermissions = raw['permissions'] is List ? raw['permissions'] as List : const [];
+    final rawPermissions =
+        raw['permissions'] is List ? raw['permissions'] as List : const [];
     final permissions = rawPermissions
         .whereType<Map>()
         .map((item) => Map<String, dynamic>.from(item))
@@ -376,18 +619,56 @@ class ApiService {
       'user': raw['user'] ?? raw,
       'name': asText(raw['name'] ?? raw['user']?['name'], fallback: ''),
       'role': asText(raw['role'] ?? raw['user']?['role'], fallback: ''),
-      'jobTitle': asText(raw['jobTitle'] ?? raw['user']?['jobTitle'], fallback: ''),
+      'jobTitle':
+          asText(raw['jobTitle'] ?? raw['user']?['jobTitle'], fallback: ''),
       'permissions': permissions,
       'allowedModules': raw['allowedModules'] is List
           ? List<String>.from(raw['allowedModules'])
           : permissions
-              .where((item) => item['canRead'] == true && item['module'] != null)
+              .where(
+                  (item) => item['canRead'] == true && item['module'] != null)
               .map((item) => item['module'].toString())
               .toList(),
       'mobilePermissions': raw['mobilePermissions'] is List
           ? List<String>.from(raw['mobilePermissions'])
           : <String>[],
     };
+  }
+
+  String resolveAbsoluteUrl(String fileUrl) {
+    if (fileUrl.startsWith('http://') || fileUrl.startsWith('https://')) {
+      return fileUrl;
+    }
+    if (fileUrl.startsWith('/')) {
+      return '$baseOrigin$fileUrl';
+    }
+    return '$baseOrigin/$fileUrl';
+  }
+
+  String _normalizeAttachmentModule(String value) {
+    switch (value) {
+      case 'case':
+      case 'cases':
+        return 'cases';
+      case 'patient':
+      case 'patients':
+        return 'patients';
+      case 'prisoner':
+      case 'prisoners':
+        return 'prisoners';
+      case 'employee':
+      case 'employees':
+      case 'users':
+        return 'employees';
+      case 'finance':
+        return 'finance';
+      case 'pharmacy':
+        return 'pharmacy';
+      case 'chat':
+        return 'chat';
+      default:
+        return value;
+    }
   }
 
   String _extractErrorMessage(Object error) {
