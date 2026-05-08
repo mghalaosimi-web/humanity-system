@@ -38,7 +38,29 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       return NextResponse.json({ error: "Patient not found" }, { status: 404 });
     }
 
-    return NextResponse.json({ data: patient });
+    const patientPhoto = await prisma.attachment.findFirst({
+      where: {
+        entityType: "patient",
+        entityId: patientId,
+        category: "patient_photo",
+        isDeleted: false,
+      },
+      orderBy: [{ isPrimary: "desc" }, { createdAt: "desc" }],
+      select: {
+        id: true,
+        content: true,
+        isPrimary: true,
+        createdAt: true,
+      },
+    });
+
+    return NextResponse.json({
+      data: {
+        ...patient,
+        photoUrl: patientPhoto?.content ?? null,
+        patientPhotoId: patientPhoto?.id ?? null,
+      },
+    });
   } catch (error: any) {
     console.error("Error fetching patient:", error);
     return NextResponse.json({ error: error.message || "Failed to fetch patient" }, { status: 500 });

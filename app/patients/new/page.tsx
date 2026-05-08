@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { ReactNode } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SmartSelectWithCreate, {
@@ -103,6 +103,8 @@ export default function NewPatientPage() {
   const [referencesError, setReferencesError] = useState("");
   const [openCareFile, setOpenCareFile] = useState(false);
   const [openInitialApproval, setOpenInitialApproval] = useState(false);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string>("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -193,6 +195,10 @@ export default function NewPatientPage() {
         throw new Error("تعذر إنشاء ملف المريض.");
       }
 
+      if (photoFile) {
+        await uploadPatientPhoto(patientId, patientForm.fullName, photoFile);
+      }
+
       let caseId: number | null = null;
 
       if (openCareFile && canCreateCases) {
@@ -261,6 +267,31 @@ export default function NewPatientPage() {
         ) : null}
 
         <form onSubmit={handleSubmit} className="space-y-6">
+          <FormSection
+            title="صورة المريض"
+            description="ارفع صورة المريض الآن لتظهر مباشرة في بطاقة الملف وقائمة المرضى."
+          >
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+              <PatientAvatarPreview name={patientForm.fullName || "مريض جديد"} photoPreview={photoPreview} />
+              <div className="space-y-3">
+                <label className="inline-flex cursor-pointer items-center justify-center rounded-2xl border border-white/10 bg-white/5 px-5 py-3 text-sm font-bold text-slate-200 transition hover:bg-white/10">
+                  اختيار صورة
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoSelection(setPhotoFile, setPhotoPreview)}
+                    className="hidden"
+                  />
+                </label>
+                {photoFile ? (
+                  <p className="text-sm text-slate-400">{photoFile.name}</p>
+                ) : (
+                  <p className="text-sm text-slate-400">يمكنك إنشاء المريض بدون صورة إذا لزم الأمر.</p>
+                )}
+              </div>
+            </div>
+          </FormSection>
+
           <FormSection
             title="بطاقة بيانات المريض"
             description="البيانات الأساسية التي سيعتمد عليها ملف المريض داخل النظام."
@@ -684,6 +715,26 @@ function Toggle({
   );
 }
 
+function PatientAvatarPreview({
+  name,
+  photoPreview,
+}: {
+  name: string;
+  photoPreview?: string;
+}) {
+  const initial = name.trim().charAt(0).toUpperCase() || "م";
+
+  if (photoPreview) {
+    return <img src={photoPreview} alt={name} className="h-24 w-24 rounded-[1.75rem] object-cover ring-1 ring-white/10" />;
+  }
+
+  return (
+    <div className="grid h-24 w-24 place-items-center rounded-[1.75rem] bg-[linear-gradient(135deg,#22d3ee,#0f172a)] text-3xl font-black text-slate-950">
+      {initial}
+    </div>
+  );
+}
+
 function updateState<T extends Record<string, string>>(
   setter: React.Dispatch<React.SetStateAction<T>>,
   key: keyof T,
@@ -693,6 +744,58 @@ function updateState<T extends Record<string, string>>(
     ...current,
     [key]: value,
   }));
+}
+
+function handlePhotoSelection(
+  setFile: (file: File | null) => void,
+  setPreview: (value: string) => void,
+) {
+  return (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    setFile(file);
+    if (!file) {
+      setPreview("");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setPreview(typeof reader.result === "string" ? reader.result : "");
+    };
+    reader.readAsDataURL(file);
+  };
+}
+
+async function uploadPatientPhoto(patientId: number, patientName: string, file: File) {
+  const formData = new FormData();
+  formData.set("file", file);
+  formData.set("module", "patients");
+  formData.set("entityType", "patient");
+  formData.set("entityId", String(patientId));
+  formData.set("entityName", patientName);
+  formData.set("category", "patient_photo");
+  formData.set("isPrimary", "true");
+
+  const response = await fetch("/api/attachments/upload", {
+    method: "POST",
+    body: formData,
+  });
+  const payload = (await response.json()) as { data?: { id: number }; error?: string; message?: string };
+  if (!response.ok) {
+    throw new Error(payload.error || payload.message || "تعذر رفع صورة المريض.");
+  }
+
+  if (payload.data?.id) {
+    await fetch(`/api/attachments/${payload.data.id}`, {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        Accept: "application/json; charset=utf-8",
+      },
+      body: JSON.stringify({ action: "primary" }),
+    });
+  }
 }
 
 async function fetchReferenceOptions(type: ReferenceOptionType) {

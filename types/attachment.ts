@@ -1,4 +1,4 @@
-export const ATTACHMENT_ENTITY_TYPES = ["case", "prisoner", "employee"] as const;
+export const ATTACHMENT_ENTITY_TYPES = ["case", "prisoner", "employee", "patient"] as const;
 
 export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
 
@@ -16,5 +16,16 @@ export interface AttachmentRecord {
   fileKind: AttachmentFileKind;
   sizeBytes: number;
   contentUrl: string;
+  originalName?: string | null;
+  fileUrl?: string | null;
+  fileType?: string | null;
+  module?: string | null;
+  entityName?: string | null;
+  category?: string | null;
+  notes?: string | null;
+  isPrimary?: boolean;
+  isDeleted?: boolean;
+  uploadedById?: number | null;
+  uploadedByName?: string | null;
   createdAt: string;
 }

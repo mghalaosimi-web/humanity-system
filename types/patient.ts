@@ -71,6 +71,7 @@ export interface PatientCaseRecord {
 export interface PatientRecord {
   id: number;
   fullName: string;
+  photoUrl?: string | null;
   phone?: string | null;
   age?: number | null;
   gender?: string | null;

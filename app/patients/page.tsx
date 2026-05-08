@@ -20,17 +20,23 @@ export default function PatientsPage() {
   const [patients, setPatients] = useState<PatientRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
+  const [searchName, setSearchName] = useState("");
+  const [searchPhone, setSearchPhone] = useState("");
+  const [cityFilter, setCityFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [hospitalFilter, setHospitalFilter] = useState("");
+  const [withoutCaseOnly, setWithoutCaseOnly] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
     let active = true;
 
-    const timerId = window.setTimeout(async () => {
+    const loadPatients = async () => {
       setLoading(true);
       setError("");
 
       try {
-        const nextPatients = await fetchPatients(search);
+        const nextPatients = await fetchPatients();
         if (!active) {
           return;
         }
@@ -45,15 +51,62 @@ export default function PatientsPage() {
           setLoading(false);
         }
       }
-    }, 250);
+    };
+
+    void loadPatients();
 
     return () => {
       active = false;
-      window.clearTimeout(timerId);
     };
-  }, [search]);
+  }, []);
 
   const canCreatePatient = !!user && canUserPerform(user, "patients", "create");
+
+  const filterOptions = useMemo(() => {
+    const cities = Array.from(new Set(patients.map((patient) => patient.city).filter(Boolean))).sort();
+    const hospitals = Array.from(
+      new Set(patients.map((patient) => getCurrentCase(patient)?.hospital).filter(Boolean)),
+    ).sort();
+    const statuses = Array.from(
+      new Set(patients.map((patient) => getCurrentCase(patient)?.status).filter(Boolean)),
+    ).sort();
+
+    return { cities, hospitals, statuses };
+  }, [patients]);
+
+  const filteredPatients = useMemo(() => {
+    return patients.filter((patient) => {
+      const currentCase = getCurrentCase(patient);
+      const normalizedName = searchName.trim().toLowerCase();
+      const normalizedPhone = searchPhone.trim();
+
+      if (normalizedName && !patient.fullName.toLowerCase().includes(normalizedName)) {
+        return false;
+      }
+
+      if (normalizedPhone && !(patient.phone || "").includes(normalizedPhone)) {
+        return false;
+      }
+
+      if (cityFilter && (patient.city || "") !== cityFilter) {
+        return false;
+      }
+
+      if (statusFilter && (currentCase?.status || "") !== statusFilter) {
+        return false;
+      }
+
+      if (hospitalFilter && (currentCase?.hospital || "") !== hospitalFilter) {
+        return false;
+      }
+
+      if (withoutCaseOnly && currentCase) {
+        return false;
+      }
+
+      return true;
+    });
+  }, [patients, searchName, searchPhone, cityFilter, statusFilter, hospitalFilter, withoutCaseOnly]);
 
   const stats = useMemo(() => {
     const totalCases = patients.reduce((sum, patient) => sum + (patient.cases?.length ?? 0), 0);
@@ -80,19 +133,19 @@ export default function PatientsPage() {
               <p className="text-sm font-bold text-[var(--accent-strong)]">مركز العمل الطبي</p>
               <h1 className="mt-3 text-3xl font-black md:text-5xl">المرضى والحالات الطبية</h1>
               <p className="mt-4 leading-8 text-[var(--muted)]">
-                نقطة العمل اليومية لإدارة المرضى وملفاتهم العلاجية من مكان واحد. افتح ملف المريض
-                لتسجيل الاعتمادات والخدمات اليومية والمرفقات والسجل الزمني بدون التنقل بين صفحات
-                مشتتة.
+                قائمة عملية وواضحة لملفات المرضى، مع صورة المريض والتشخيص الحالي والمؤشرات
+                المالية وآخر خدمة من نفس الشاشة.
               </p>
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row">
-              <Link
-                href="/patients"
-                className="inline-flex items-center justify-center rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-3 text-sm font-black transition hover:border-[var(--accent)]/40"
+              <button
+                type="button"
+                onClick={() => setShowFilters((current) => !current)}
+                className="inline-flex items-center justify-center rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-3 text-sm font-black transition hover:border-[var(--accent)]/40 md:hidden"
               >
-                فتح ملف مريض
-              </Link>
+                فلترة
+              </button>
               {canCreatePatient ? (
                 <Link
                   href="/patients/new"
@@ -117,17 +170,60 @@ export default function PatientsPage() {
             <div className="max-w-2xl">
               <h2 className="text-2xl font-black">البحث والمتابعة</h2>
               <p className="mt-2 text-sm leading-7 text-[var(--muted)]">
-                ابحث باسم المريض أو هاتفه، ثم افتح الملف مباشرة لإدارة التشخيص والخدمات اليومية
-                والاعتمادات والمصروفات والمرفقات من نفس الصفحة.
+                ابحث بالاسم أو الهاتف، وفلتر حسب المدينة أو المستشفى أو حالة الملف.
               </p>
             </div>
+          </div>
 
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="ابحث باسم المريض أو رقم الهاتف"
-              className="w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)]/60 lg:max-w-sm"
-            />
+          <div className={`mt-5 space-y-4 ${showFilters ? "block" : "hidden md:block"}`}>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+              <input
+                value={searchName}
+                onChange={(event) => setSearchName(event.target.value)}
+                placeholder="بحث بالاسم"
+                className={inputClassName}
+              />
+              <input
+                value={searchPhone}
+                onChange={(event) => setSearchPhone(event.target.value)}
+                placeholder="بحث بالهاتف"
+                className={inputClassName}
+              />
+              <select value={cityFilter} onChange={(event) => setCityFilter(event.target.value)} className={inputClassName}>
+                <option value="">كل المدن</option>
+                {filterOptions.cities.map((city) => (
+                  <option key={city} value={city!}>
+                    {city}
+                  </option>
+                ))}
+              </select>
+              <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className={inputClassName}>
+                <option value="">كل الحالات</option>
+                {filterOptions.statuses.map((status) => (
+                  <option key={status} value={status!}>
+                    {status}
+                  </option>
+                ))}
+              </select>
+              <select value={hospitalFilter} onChange={(event) => setHospitalFilter(event.target.value)} className={inputClassName}>
+                <option value="">كل المستشفيات</option>
+                {filterOptions.hospitals.map((hospital) => (
+                  <option key={hospital} value={hospital!}>
+                    {hospital}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <label className="inline-flex items-center gap-3 rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm font-bold">
+              <input
+                type="checkbox"
+                checked={withoutCaseOnly}
+                onChange={(event) => setWithoutCaseOnly(event.target.checked)}
+                className="h-4 w-4 rounded border-[var(--border-color)]"
+              />
+              ملفات بدون حالة علاجية
+            </label>
           </div>
 
           {loading ? <LoadingBlock label="جارٍ تحميل ملفات المرضى..." /> : null}
@@ -140,14 +236,11 @@ export default function PatientsPage() {
 
           {!loading && !error ? (
             <div className="mt-6">
-              {patients.length === 0 ? (
-                <EmptyState
-                  title="لا توجد نتائج"
-                  description="لم يتم العثور على مرضى مطابقين للبحث الحالي."
-                />
+              {filteredPatients.length === 0 ? (
+                <EmptyState title="لا توجد نتائج" description="لم يتم العثور على مرضى مطابقين للفلاتر الحالية." />
               ) : (
                 <div className="grid gap-4 xl:grid-cols-2">
-                  {patients.map((patient) => (
+                  {filteredPatients.map((patient) => (
                     <PatientCard key={patient.id} patient={patient} />
                   ))}
                 </div>
@@ -167,16 +260,19 @@ function PatientCard({ patient }: { patient: PatientRecord }) {
     currentCase?.disease?.name ||
     currentCase?.diagnosis ||
     currentCase?.caseType ||
-    "لا يوجد ملف علاجي بعد";
+    "بدون ملف علاجي";
   const latestService = currentCase?.services?.[0];
 
   return (
     <article className="rounded-[2rem] border border-[var(--border-color)] bg-[var(--surface-1)] p-5 shadow-[var(--panel-shadow)]">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div className="space-y-2">
-          <p className="text-sm font-bold text-[var(--accent-strong)]">ملف مريض</p>
-          <h3 className="text-2xl font-black">{patient.fullName}</h3>
-          <p className="text-sm text-[var(--muted)]">{patient.phone || "بدون هاتف"}</p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex items-start gap-4">
+          <PatientAvatar name={patient.fullName} photoUrl={patient.photoUrl || null} size="lg" />
+          <div className="space-y-2">
+            <p className="text-sm font-bold text-[var(--accent-strong)]">ملف مريض</p>
+            <h3 className="text-2xl font-black">{patient.fullName}</h3>
+            <p className="text-sm text-[var(--muted)]">{patient.phone || "بدون هاتف"}</p>
+          </div>
         </div>
 
         <Link
@@ -190,22 +286,47 @@ function PatientCard({ patient }: { patient: PatientRecord }) {
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         <InfoBlock label="التشخيص الحالي" value={currentDiagnosis} />
         <InfoBlock label="المستشفى" value={currentCase?.hospital || "-"} />
-        <InfoBlock label="إجمالي الاعتماد" value={formatCurrency(financial.approved)} />
         <InfoBlock label="إجمالي المصروف" value={formatCurrency(financial.spent)} />
         <InfoBlock label="المتبقي" value={formatCurrency(financial.remaining)} />
-        <InfoBlock label="حالة الملف" value={currentCase?.status || "لم يبدأ"} />
       </div>
 
       <div className="mt-4 rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-4">
         <p className="text-xs font-bold text-[var(--muted)]">آخر خدمة</p>
-        <p className="mt-2 font-black">
-          {latestService?.service?.name || "لا توجد خدمات مسجلة بعد"}
-        </p>
+        <p className="mt-2 font-black">{latestService?.service?.name || "لا توجد خدمات مسجلة بعد"}</p>
         <p className="mt-1 text-sm text-[var(--muted)]">
           {latestService?.service?.category || currentCase?.caseType || "ملف علاجي عام"}
         </p>
       </div>
     </article>
+  );
+}
+
+function PatientAvatar({
+  name,
+  photoUrl,
+  size = "md",
+}: {
+  name: string;
+  photoUrl?: string | null;
+  size?: "sm" | "md" | "lg";
+}) {
+  const sizeClass = size === "lg" ? "h-16 w-16 text-2xl" : size === "sm" ? "h-10 w-10 text-sm" : "h-12 w-12 text-lg";
+  const initial = name.trim().charAt(0).toUpperCase() || "م";
+
+  if (photoUrl) {
+    return (
+      <img
+        src={photoUrl}
+        alt={name}
+        className={`${sizeClass} rounded-2xl object-cover ring-1 ring-white/10`}
+      />
+    );
+  }
+
+  return (
+    <div className={`${sizeClass} grid place-items-center rounded-2xl bg-[linear-gradient(135deg,var(--accent),#0f172a)] font-black text-slate-950`}>
+      {initial}
+    </div>
   );
 }
 
@@ -261,3 +382,6 @@ function formatCurrency(value: number) {
     maximumFractionDigits: 0,
   }).format(value || 0);
 }
+
+const inputClassName =
+  "w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)]/60";

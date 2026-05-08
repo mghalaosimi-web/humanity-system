@@ -67,7 +67,33 @@ export async function GET(request: NextRequest) {
       }
     });
 
-    return NextResponse.json({ data: patients });
+    const patientIds = patients.map((patient) => patient.id);
+    const patientPhotos =
+      patientIds.length > 0
+        ? await prisma.attachment.findMany({
+            where: {
+              entityType: "patient",
+              entityId: { in: patientIds },
+              category: "patient_photo",
+              isDeleted: false,
+            },
+            orderBy: [{ isPrimary: "desc" }, { createdAt: "desc" }],
+          })
+        : [];
+
+    const photoMap = new Map<number, string>();
+    for (const attachment of patientPhotos) {
+      if (!photoMap.has(attachment.entityId)) {
+        photoMap.set(attachment.entityId, attachment.content);
+      }
+    }
+
+    const normalizedPatients = patients.map((patient) => ({
+      ...patient,
+      photoUrl: photoMap.get(patient.id) ?? null,
+    }));
+
+    return NextResponse.json({ data: normalizedPatients });
   } catch (error: any) {
     console.error("Error fetching patients:", error);
     return NextResponse.json({ error: error.message || "Failed to fetch patients" }, { status: 500 });

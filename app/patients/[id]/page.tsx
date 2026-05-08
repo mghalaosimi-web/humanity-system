@@ -100,6 +100,8 @@ type PatientCase = {
 type PatientDetails = {
   id: number;
   fullName: string;
+  photoUrl?: string | null;
+  patientPhotoId?: number | null;
   phone?: string | null;
   age?: number | null;
   gender?: string | null;
@@ -150,7 +152,7 @@ type NoteFormState = {
   note: string;
 };
 
-type ComposerMode = "case" | "service" | "approval" | "attachment" | "note" | null;
+type ComposerMode = "case" | "service" | "approval" | "attachment" | "note" | "photo" | null;
 type TabId = "summary" | "services" | "finance" | "treatments" | "attachments" | "timeline";
 type ReferenceCollections = Record<ReferenceOptionType, SmartSelectOption[]>;
 
@@ -232,6 +234,8 @@ export default function PatientDetailsPage({
   const [attachmentCategory, setAttachmentCategory] = useState("medical-report");
   const [attachmentNotes, setAttachmentNotes] = useState("");
   const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState("");
   const [noteForm, setNoteForm] = useState(defaultNoteForm);
 
   const canCreateCases =
@@ -248,6 +252,11 @@ export default function PatientDetailsPage({
   const canUploadAttachments =
     !!user &&
     (canUserPerform(user, "attachments", "create") || canUserPerform(user, "cases", "create"));
+  const canChangePhoto =
+    !!user &&
+    (canUserPerform(user, "attachments", "create") ||
+      canUserPerform(user, "patients", "create") ||
+      canUserPerform(user, "patients", "update"));
   const canAddNotes =
     !!user &&
     (canUserPerform(user, "cases", "create") || canUserPerform(user, "cases", "update"));
@@ -581,6 +590,60 @@ export default function PatientDetailsPage({
     }
   };
 
+  const handleUploadPhoto = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!patient || !photoFile) {
+      toast.error("الصورة مطلوبة", "اختر صورة المريض قبل الحفظ.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const formData = new FormData();
+      formData.set("file", photoFile);
+      formData.set("module", "patients");
+      formData.set("entityType", "patient");
+      formData.set("entityId", String(patient.id));
+      formData.set("entityName", patient.fullName);
+      formData.set("category", "patient_photo");
+      formData.set("isPrimary", "true");
+
+      const response = await fetch("/api/attachments/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const payload = (await response.json()) as { data?: { id: number }; error?: string; message?: string };
+      if (!response.ok) {
+        throw new Error(payload.error || payload.message || "تعذر رفع الصورة.");
+      }
+
+      if (payload.data?.id) {
+        await fetch(`/api/attachments/${payload.data.id}`, {
+          method: "PATCH",
+          credentials: "same-origin",
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            Accept: "application/json; charset=utf-8",
+          },
+          body: JSON.stringify({ action: "primary" }),
+        });
+      }
+
+      setPhotoFile(null);
+      setPhotoPreview("");
+      setActiveComposer(null);
+      await loadPatient(activeCaseId);
+      toast.success("تم تحديث صورة المريض", "ظهرت الصورة الجديدة في بطاقة المريض وقائمة المرضى.");
+    } catch (uploadFailure) {
+      toast.error(
+        "تعذر تغيير الصورة",
+        uploadFailure instanceof Error ? uploadFailure.message : "فشل رفع صورة المريض.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleAddNote = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedCase || !noteForm.note.trim()) {
@@ -631,30 +694,59 @@ export default function PatientDetailsPage({
       <div className="mx-auto max-w-7xl overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8">
         <div className="space-y-6">
           <section className="rounded-[2rem] border border-white/10 bg-[#07111f]/95 p-6 shadow-[0_24px_80px_rgba(2,8,23,0.35)]">
-            <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
-              <div className="space-y-4">
-                <div>
-                  <p className="text-sm font-bold tracking-[0.22em] text-cyan-300/80">PATIENT FILE</p>
-                  <h1 className="mt-3 text-3xl font-black text-white md:text-4xl">{patient.fullName}</h1>
-                  <p className="mt-2 text-sm text-slate-400">
-                    ملف طبي موحد يضم الحالة الحالية والخدمات اليومية والاعتمادات والمرفقات والسجل الزمني.
-                  </p>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                  <IdentityCard label="الهاتف" value={patient.phone || "-"} />
-                  <IdentityCard label="العمر" value={patient.age ? `${patient.age} سنة` : "-"} />
-                  <IdentityCard label="المدينة" value={patient.city || "-"} />
-                  <IdentityCard label="المرافق" value={patient.companionName || "-"} />
+            <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
+              <div className="rounded-[1.75rem] border border-white/10 bg-slate-900/55 p-5">
+                <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
+                  <div className="flex flex-col items-start gap-3">
+                    <PatientHeroAvatar name={patient.fullName} photoUrl={patient.photoUrl || null} />
+                    {canChangePhoto ? (
+                      <button
+                        type="button"
+                        onClick={() => setActiveComposer("photo")}
+                        className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-bold text-slate-200"
+                      >
+                        تغيير الصورة
+                      </button>
+                    ) : null}
+                  </div>
+
+                  <div className="min-w-0 flex-1 space-y-4">
+                    <div>
+                      <p className="text-sm font-bold tracking-[0.22em] text-cyan-300/80">PATIENT FILE</p>
+                      <h1 className="mt-3 text-3xl font-black text-white md:text-4xl">{patient.fullName}</h1>
+                      <p className="mt-2 text-sm text-slate-400">
+                        ملف طبي موحد يضم الحالة الحالية والخدمات اليومية والاعتمادات والمرفقات والسجل الزمني.
+                      </p>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                      <IdentityCard label="الهاتف" value={patient.phone || "-"} />
+                      <IdentityCard label="العمر" value={patient.age ? `${patient.age} سنة` : "-"} />
+                      <IdentityCard label="الجنس" value={patient.gender || "-"} />
+                      <IdentityCard label="المدينة" value={patient.city || "-"} />
+                      <IdentityCard label="المرافق" value={patient.companionName || "-"} />
+                      <IdentityCard label="آخر تحديث" value={getLatestUpdate(patient, selectedCase)} />
+                      <IdentityCard label="الحالة الحالية" value={selectedCase?.disease?.name || selectedCase?.caseType || "بدون ملف"} />
+                      <IdentityCard label="المستشفى" value={selectedCase?.hospital || "-"} />
+                      <IdentityCard label="الطبيب" value={selectedCase?.doctor || "-"} />
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div className="w-full max-w-xl space-y-4">
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                  <SummaryCard label="الحالة الحالية" value={selectedCase?.status || "بدون ملف"} />
+              <div className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <SummaryCard label="حالة الملف" value={selectedCase?.status || "بدون ملف"} />
+                  <SummaryCard label="حالة الاعتماد" value={financialSummary.status} />
                   <SummaryCard label="إجمالي الاعتماد" value={formatCurrency(financialSummary.approved)} />
                   <SummaryCard label="إجمالي المصروف" value={formatCurrency(financialSummary.spent)} />
                   <SummaryCard label="المتبقي" value={formatCurrency(financialSummary.remaining)} />
+                  <SummaryCard label="نسبة الصرف" value={`${getSpendPercentage(financialSummary)}%`} />
                 </div>
+                {financialSummary.warning ? (
+                  <div className="rounded-[1.5rem] border border-amber-400/20 bg-amber-400/10 px-4 py-4 text-sm text-amber-100">
+                    {financialSummary.warning}
+                  </div>
+                ) : null}
                 {(patient.cases?.length ?? 0) > 0 ? (
                   <div className="rounded-[1.5rem] border border-white/10 bg-slate-900/60 p-4">
                     <label className="mb-2 block text-sm font-bold text-slate-300">الملف العلاجي الحالي</label>
@@ -686,13 +778,24 @@ export default function PatientDetailsPage({
                 </div>
 
                 {canCreateCases ? (
-                  <button
-                    type="button"
-                    onClick={() => setActiveComposer("case")}
-                    className="inline-flex items-center justify-center rounded-2xl bg-cyan-300 px-6 py-3 text-sm font-black text-slate-950"
-                  >
-                    فتح ملف علاجي
-                  </button>
+                  <div className="flex flex-wrap items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setActiveComposer("case")}
+                      className="inline-flex items-center justify-center rounded-2xl bg-cyan-300 px-6 py-3 text-sm font-black text-slate-950"
+                    >
+                      فتح ملف علاجي
+                    </button>
+                    {canChangePhoto ? (
+                      <button
+                        type="button"
+                        onClick={() => setActiveComposer("photo")}
+                        className="inline-flex items-center justify-center rounded-2xl border border-white/10 bg-white/5 px-6 py-3 text-sm font-black text-slate-200"
+                      >
+                        تغيير الصورة
+                      </button>
+                    ) : null}
+                  </div>
                 ) : (
                   <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-4 text-sm text-slate-300">
                     ليس لديك صلاحية لتنفيذ هذا الإجراء.
@@ -727,6 +830,9 @@ export default function PatientDetailsPage({
                     ) : null}
                     {canAddNotes ? (
                       <QuickAction onClick={() => setActiveComposer("note")}>تسجيل ملاحظة</QuickAction>
+                    ) : null}
+                    {canChangePhoto ? (
+                      <QuickAction onClick={() => setActiveComposer("photo")}>تغيير الصورة</QuickAction>
                     ) : null}
                   </div>
                 </div>
@@ -779,6 +885,11 @@ export default function PatientDetailsPage({
                     title="الخدمات الطبية اليومية"
                     description="الخدمات تظهر داخل الملف حسب اليوم العلاجي وتاريخ التنفيذ."
                   >
+                    {canAddServices ? (
+                      <div className="flex flex-wrap gap-3">
+                        <QuickAction onClick={() => openServiceComposer("all")}>إضافة خدمات جديدة</QuickAction>
+                      </div>
+                    ) : null}
                     {servicesByDay.length === 0 ? (
                       <EmptyState
                         title="لا توجد خدمات يومية"
@@ -787,7 +898,18 @@ export default function PatientDetailsPage({
                     ) : (
                       <div className="space-y-4">
                         {servicesByDay.map((group) => (
-                          <ServiceDayCard key={group.date} dayLabel={group.label} services={group.services} />
+                          <ServiceDayCard
+                            key={group.date}
+                            dayLabel={group.label}
+                            dayDate={group.date}
+                            services={group.services}
+                            totalCost={group.totalCost}
+                            canAddServices={canAddServices}
+                            onAddForDay={() => {
+                              setServiceDate(group.date);
+                              openServiceComposer("all");
+                            }}
+                          />
                         ))}
                       </div>
                     )}
@@ -918,9 +1040,14 @@ export default function PatientDetailsPage({
                         {selectedCase.timelines?.map((timeline) => (
                           <div key={timeline.id} className="rounded-[1.3rem] border border-white/10 bg-slate-900/70 p-4">
                             <div className="flex flex-wrap items-start justify-between gap-3">
-                              <div>
-                                <p className="font-black text-white">{timeline.action}</p>
-                                <p className="mt-1 text-sm text-slate-400">{timeline.description || "-"}</p>
+                              <div className="flex items-start gap-3">
+                                <span className="grid h-10 w-10 place-items-center rounded-2xl bg-cyan-300/10 text-cyan-200">
+                                  {timelineIcon(timeline.action)}
+                                </span>
+                                <div>
+                                  <p className="font-black text-white">{timeline.action}</p>
+                                  <p className="mt-1 text-sm text-slate-400">{timeline.description || "-"}</p>
+                                </div>
                               </div>
                               <div className="text-left text-xs text-slate-400">
                                 <p>{timeline.createdBy?.name || "النظام"}</p>
@@ -1424,6 +1551,42 @@ export default function PatientDetailsPage({
           </form>
         </OverlayPanel>
       ) : null}
+      {activeComposer === "photo" && patient ? (
+        <OverlayPanel
+          title="تغيير صورة المريض"
+          description="ارفع صورة واضحة للمريض، وستظهر مباشرة في بطاقة الملف وقائمة المرضى."
+          onClose={() => setActiveComposer(null)}
+        >
+          <form onSubmit={handleUploadPhoto} className="space-y-5">
+            <div className="flex flex-col items-center gap-4 rounded-[1.5rem] border border-white/10 bg-slate-900/60 p-5 text-center">
+              <PatientHeroAvatar
+                name={patient.fullName}
+                photoUrl={photoPreview || patient.photoUrl || null}
+                size="lg"
+              />
+              <div className="space-y-1">
+                <p className="text-base font-black text-white">{patient.fullName}</p>
+                <p className="text-sm text-slate-400">حدّث الصورة لتصعيد جودة عرض ملف المريض.</p>
+              </div>
+            </div>
+
+            <Field label="اختيار صورة">
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoSelection(setPhotoFile, setPhotoPreview)}
+                className={inputClassName}
+              />
+            </Field>
+
+            <PanelActions
+              onClose={() => setActiveComposer(null)}
+              disabled={saving || !photoFile}
+              submitLabel={saving ? "جارٍ الرفع..." : "حفظ الصورة"}
+            />
+          </form>
+        </OverlayPanel>
+      ) : null}
     </ProtectedPage>
   );
 }
@@ -1475,6 +1638,38 @@ function IdentityCard({ label, value }: { label: string; value: string }) {
     <div className="rounded-[1.35rem] border border-white/10 bg-slate-900/65 p-4">
       <p className="text-xs font-bold tracking-[0.2em] text-slate-500">{label}</p>
       <p className="mt-2 text-sm font-black text-white">{value}</p>
+    </div>
+  );
+}
+
+function PatientHeroAvatar({
+  name,
+  photoUrl,
+  size = "md",
+}: {
+  name: string;
+  photoUrl?: string | null;
+  size?: "md" | "lg";
+}) {
+  const initial = name.trim().charAt(0).toUpperCase() || "م";
+  const dimensions =
+    size === "lg" ? "h-28 w-28 rounded-[2rem] text-4xl" : "h-24 w-24 rounded-[1.75rem] text-3xl";
+
+  if (photoUrl) {
+    return (
+      <img
+        src={photoUrl}
+        alt={name}
+        className={`${dimensions} object-cover ring-1 ring-white/10`}
+      />
+    );
+  }
+
+  return (
+    <div
+      className={`grid ${dimensions} place-items-center bg-[linear-gradient(135deg,#67e8f9,#0f172a)] font-black text-slate-950 shadow-[0_18px_40px_rgba(103,232,249,0.18)]`}
+    >
+      {initial}
     </div>
   );
 }
@@ -1582,18 +1777,43 @@ function PanelActions({
 
 function ServiceDayCard({
   dayLabel,
+  dayDate,
   services,
+  totalCost,
+  canAddServices,
+  onAddForDay,
 }: {
   dayLabel: string;
+  dayDate: string;
   services: PatientService[];
+  totalCost: number;
+  canAddServices?: boolean;
+  onAddForDay?: () => void;
 }) {
   return (
     <div className="rounded-[1.6rem] border border-white/10 bg-slate-900/70 p-4">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h4 className="text-lg font-black text-white">{dayLabel}</h4>
-        <span className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1 text-xs font-bold text-cyan-200">
-          {services.length} خدمة
-        </span>
+        <div>
+          <h4 className="text-lg font-black text-white">{dayLabel}</h4>
+          <p className="mt-1 text-sm text-slate-400">{dayDate.replaceAll("-", "/")}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1 text-xs font-bold text-cyan-200">
+            {services.length} خدمة
+          </span>
+          <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-bold text-slate-200">
+            {formatCurrency(totalCost)}
+          </span>
+          {canAddServices && onAddForDay ? (
+            <button
+              type="button"
+              onClick={onAddForDay}
+              className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-bold text-slate-100"
+            >
+              إضافة خدمة لهذا اليوم
+            </button>
+          ) : null}
+        </div>
       </div>
       <div className="space-y-3">
         {services.map((service) => (
@@ -1608,6 +1828,9 @@ function ServiceDayCard({
                 <span className="text-cyan-200">{formatCurrency(service.total)}</span>
               </div>
             </div>
+            {service.customName ? (
+              <p className="mt-2 text-sm text-slate-400">{service.customName}</p>
+            ) : null}
           </div>
         ))}
       </div>
@@ -1657,6 +1880,26 @@ function handleAttachmentChange(setter: (file: File | null) => void) {
   };
 }
 
+function handlePhotoSelection(
+  setFile: (file: File | null) => void,
+  setPreview: (value: string) => void,
+) {
+  return (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    setFile(file);
+    if (!file) {
+      setPreview("");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setPreview(typeof reader.result === "string" ? reader.result : "");
+    };
+    reader.readAsDataURL(file);
+  };
+}
+
 function groupServicesByDay(services: PatientService[]) {
   const groups = new Map<string, PatientService[]>();
   services.forEach((service) => {
@@ -1670,6 +1913,7 @@ function groupServicesByDay(services: PatientService[]) {
       date,
       label: `${dayOrdinal(index)} - ${date.replaceAll("-", "/")}`,
       services: items,
+      totalCost: items.reduce((sum, item) => sum + (item.total || 0), 0),
     }));
 }
 
@@ -1691,14 +1935,64 @@ function buildFinancialSummary(selectedCase: PatientCase | null) {
   const approved = selectedCase?.approvals?.reduce((sum, item) => sum + (item.amount || 0), 0) ?? 0;
   const spent = selectedCase?.expenses?.reduce((sum, item) => sum + (item.total || 0), 0) ?? 0;
   const remaining = approved - spent;
+  const spendRatio = approved > 0 ? spent / approved : 0;
+
+  let status = "بدون اعتماد";
+  let warning = "";
+
+  if (approved === 0) {
+    status = "بدون اعتماد";
+  } else if (remaining < 0) {
+    status = "تجاوز السقف";
+  } else if (remaining === 0) {
+    status = "منتهي";
+  } else if (selectedCase?.approvals?.some((item) => item.type.includes("مفتوح"))) {
+    status = "مفتوح";
+  } else if (spendRatio >= 0.85) {
+    status = "قريب من الانتهاء";
+    warning = "هذه الحالة قاربت على انتهاء الاعتماد";
+  } else {
+    status = "نشط";
+  }
 
   return {
     approved,
     spent,
     remaining: remaining > 0 ? remaining : 0,
-    status:
-      approved === 0 ? "بدون اعتماد" : remaining < 0 ? "متجاوز" : remaining === 0 ? "مستنفد" : "ضمن السقف",
+    rawRemaining: remaining,
+    spendRatio,
+    status,
+    warning,
   };
+}
+
+function getSpendPercentage(financialSummary: ReturnType<typeof buildFinancialSummary>) {
+  return Math.max(0, Math.min(100, Math.round(financialSummary.spendRatio * 100)));
+}
+
+function getLatestUpdate(patient: PatientDetails, selectedCase: PatientCase | null) {
+  const latestDate = [
+    selectedCase?.timelines?.[0]?.createdAt,
+    selectedCase?.approvals?.[0]?.createdAt,
+    selectedCase?.expenses?.[0]?.createdAt,
+    selectedCase?.prescriptions?.[0]?.createdAt,
+    selectedCase?.createdAt,
+  ]
+    .filter((value): value is string => Boolean(value))
+    .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0];
+
+  return latestDate ? formatDate(latestDate) : patient.phone || "-";
+}
+
+function timelineIcon(action: string) {
+  const normalized = action.trim().toLowerCase();
+  if (normalized.includes("مريض") || normalized.includes("patient")) return "ش";
+  if (normalized.includes("ملف") || normalized.includes("case")) return "ف";
+  if (normalized.includes("اعتماد") || normalized.includes("approval")) return "ع";
+  if (normalized.includes("خدمة") || normalized.includes("service")) return "خ";
+  if (normalized.includes("مرفق") || normalized.includes("attachment")) return "ر";
+  if (normalized.includes("ملاحظة") || normalized.includes("note")) return "ن";
+  return "•";
 }
 
 function translateCategory(category: string) {
