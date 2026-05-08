@@ -19,7 +19,7 @@ export function useOperationalNotifications() {
   const { records: attachments } = useAttachmentsData();
   const { records: users } = useUsersData();
   const isPrisonerEndingSoon = (approvedAmount: number, usedAmount: number, approvedType: string) =>
-    !approvedType.includes("ط§ط¹طھظ…ط§ط¯ ظ…ظپطھظˆط­") &&
+    !approvedType.includes("اعتماد مفتوح") &&
     approvedAmount > 0 &&
     usedAmount < approvedAmount &&
     usedAmount >= approvedAmount * 0.8;
@@ -49,14 +49,14 @@ export function useOperationalNotifications() {
           id: `prisoner-${item.id}`,
           title: item.name,
           description: item.referredToSanaa
-            ? "ظ…ط­ظˆظ„ ط¥ظ„ظ‰ طµظ†ط¹ط§ط، ظˆظٹط­طھط§ط¬ ظ…طھط§ط¨ط¹ط©"
-            : "ط§ط¹طھظ…ط§ط¯ظ‡ ط§ظ„ظ…ط§ظ„ظٹ ظ‚ط±ظٹط¨ ظ…ظ† ط§ظ„ط§ظ†طھظ‡ط§ط،",
+            ? "محول إلى صنعاء ويحتاج متابعة"
+            : "اعتماده المالي قريب من الانتهاء",
           tone: item.referredToSanaa ? "info" : "warning",
         })),
       ...attachments.slice(0, 2).map((item) => ({
         id: `attachment-${item.id}`,
         title: item.title,
-        description: `طھظ… ط±ظپط¹ ظ…ط±ظپظ‚ ط·ط¨ظٹ ط¬ط¯ظٹط¯: ${item.fileName}`,
+        description: `تم رفع مرفق طبي جديد: ${item.fileName}`,
         tone: "info" as const,
       })),
       ...supplies
@@ -65,7 +65,7 @@ export function useOperationalNotifications() {
         .map((item) => ({
           id: `supply-${item.id}`,
           title: item.supplyName,
-          description: `ظ…ط³طھظ„ط²ظ… ط¹ط§ظ„ظٹ ط§ظ„طھظƒظ„ظپط© ظ„ظ„ظ…ط±ظٹط¶ ${item.patientName}`,
+          description: `مستلزم عالي التكلفة للمريض ${item.patientName}`,
           tone: "warning" as const,
         })),
       ...users
@@ -74,7 +74,7 @@ export function useOperationalNotifications() {
         .map((item) => ({
           id: `user-${item.id}`,
           title: item.name,
-          description: `ط­ط³ط§ط¨ ظ…ظˆط¸ظپ ط¬ط¯ظٹط¯ ط¨ط§ظ†طھط¸ط§ط± ط§ظ„ط§ط¹طھظ…ط§ط¯ ط§ظ„ط¥ط¯ط§ط±ظٹ ظپظٹ ظپط±ط¹ ${item.branch || "ط؛ظٹط± ظ…ط­ط¯ط¯"}`,
+          description: `حساب موظف جديد بانتظار الاعتماد الإداري في فرع ${item.branch || "غير محدد"}`,
           tone: "info" as const,
         })),
     ].slice(0, 8);
@@ -82,4 +82,5 @@ export function useOperationalNotifications() {
 
   return { items, unreadCount: items.length };
 }
+
 

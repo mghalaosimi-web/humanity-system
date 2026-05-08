@@ -106,26 +106,19 @@ export const navigationGroups: NavigationGroup[] = [
   },
   {
     id: "patients",
-    title: "وحدة المرضى",
+    title: "المرضى والحالات الطبية",
     items: [
       {
         section: "patients",
-        label: "المرضى",
+        label: "المرضى والحالات الطبية",
         href: SECTION_PATHS.patients,
         icon: sectionIcons.patients,
         shortLabel: "المرضى",
       },
       {
-        section: "cases",
-        label: "الحالات الطبية",
-        href: SECTION_PATHS.cases,
-        icon: sectionIcons.cases,
-        shortLabel: "الحالات",
-      },
-      {
         section: "hospitalServices",
-        label: "الخدمات الطبية",
-        href: SECTION_PATHS.hospitalServices,
+        label: "تعريف الخدمات الطبية والأسعار",
+        href: "/services",
         icon: sectionIcons.hospitalServices,
         shortLabel: "الخدمات",
       },
@@ -204,10 +197,10 @@ export const mobilePrimarySections: AppSection[] = [
 
 export function getPageTitle(pathname: string) {
   if (pathname === "/") return "لوحة التحكم";
-  if (pathname.startsWith("/patients/")) return "تفاصيل المريض";
-  if (pathname.startsWith("/patients")) return "المرضى";
+  if (pathname.startsWith("/patients/")) return "ملف المريض";
+  if (pathname.startsWith("/patients")) return "المرضى والحالات الطبية";
   if (pathname.startsWith("/cases/")) return "تفاصيل الحالة";
-  if (pathname.startsWith("/cases")) return "الحالات الطبية";
+  if (pathname.startsWith("/cases")) return "تقرير الحالات";
   if (pathname.startsWith("/prisoners/")) return "تفاصيل السجين";
   if (pathname.startsWith("/prisoners")) return "السجناء";
   if (pathname.startsWith("/pharmacy")) return "الصيدلية";
@@ -215,7 +208,8 @@ export function getPageTitle(pathname: string) {
   if (pathname.startsWith("/reports")) return "التقارير";
   if (pathname.startsWith("/employees")) return "المستخدمون";
   if (pathname.startsWith("/settings")) return "الإعدادات";
-  if (pathname.startsWith("/hospital-services")) return "الخدمات الطبية";
+  if (pathname.startsWith("/hospital-services")) return "تعريف الخدمات الطبية";
+  if (pathname.startsWith("/services")) return "تعريف الخدمات الطبية";
   if (pathname.startsWith("/food-baskets")) return "السلال الغذائية";
   if (pathname.startsWith("/supplies")) return "المستلزمات الطبية";
   if (pathname.startsWith("/activity")) return "سجل النشاط";

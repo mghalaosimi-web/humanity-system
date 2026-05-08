@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import ConfirmDialog from "@/components/feedback/confirm-dialog";
+import { useEffect, useState } from "react";
 import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
 import { useToast } from "@/components/feedback/toast-provider";
@@ -63,8 +62,8 @@ export default function ServicesPage() {
     void fetchServices();
   }, [filterCategory, filterProvider]);
 
-  const handleAddService = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleAddService = async (event: React.FormEvent) => {
+    event.preventDefault();
     setSubmitting(true);
 
     try {
@@ -104,10 +103,11 @@ export default function ServicesPage() {
         <section className="hero-panel p-6 lg:p-8">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <p className="text-sm font-bold text-[var(--accent-strong)]">الخدمات الطبية</p>
-              <h1 className="mt-3 text-3xl font-black md:text-5xl">دليل الخدمات</h1>
+              <p className="text-sm font-bold text-[var(--accent-strong)]">تعريف الخدمات الطبية</p>
+              <h1 className="mt-3 text-3xl font-black md:text-5xl">تعريف الخدمات الطبية والأسعار</h1>
               <p className="mt-4 max-w-4xl leading-8 text-[var(--muted)]">
-                دليل موحد للخدمات والفحوصات والعمليات والأدوية المرجعية المستخدمة داخل النظام.
+                هذه الصفحة مخصصة فقط لتعريف الخدمات الطبية، تصنيفها، سعرها الافتراضي، ومقدم
+                الخدمة. إضافة الخدمة للمريض تتم من داخل ملف المريض نفسه.
               </p>
             </div>
 
@@ -125,7 +125,7 @@ export default function ServicesPage() {
 
         <section className="glass-panel p-6">
           <div className="grid gap-4 sm:grid-cols-2">
-            <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)} className={fieldClass}>
+            <select value={filterCategory} onChange={(event) => setFilterCategory(event.target.value)} className={fieldClass}>
               <option value="">كل التصنيفات</option>
               <option value="Medication">أدوية</option>
               <option value="Lab">فحوصات</option>
@@ -133,8 +133,8 @@ export default function ServicesPage() {
               <option value="Medical">خدمات طبية</option>
               <option value="Surgery">عمليات</option>
             </select>
-            <select value={filterProvider} onChange={(e) => setFilterProvider(e.target.value)} className={fieldClass}>
-              <option value="">كل المزودين</option>
+            <select value={filterProvider} onChange={(event) => setFilterProvider(event.target.value)} className={fieldClass}>
+              <option value="">كل مقدمي الخدمة</option>
               <option value="pharmacy">صيدلية</option>
               <option value="lab">مختبر</option>
               <option value="hospital">مستشفى</option>
@@ -142,7 +142,7 @@ export default function ServicesPage() {
             </select>
           </div>
 
-          {loading ? <LoadingBlock label="جارٍ تحميل الخدمات..." /> : null}
+          {loading ? <LoadingBlock label="جارٍ تحميل تعريف الخدمات..." /> : null}
           {error ? (
             <div className="mt-6 rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-200">
               {error}
@@ -158,8 +158,11 @@ export default function ServicesPage() {
                   <table className="w-full min-w-[760px] text-right">
                     <thead>
                       <tr>
-                        {["الخدمة", "التصنيف", "المزود", "السعر الافتراضي"].map((head) => (
-                          <th key={head} className="border-b border-[var(--border-color)] px-4 py-4 text-sm font-bold text-[var(--muted)]">
+                        {["الخدمة", "التصنيف", "مقدم الخدمة", "السعر الافتراضي"].map((head) => (
+                          <th
+                            key={head}
+                            className="border-b border-[var(--border-color)] px-4 py-4 text-sm font-bold text-[var(--muted)]"
+                          >
                             {head}
                           </th>
                         ))}
@@ -188,26 +191,46 @@ export default function ServicesPage() {
           <div className="w-full max-w-md rounded-[2rem] border border-[var(--border-color)] bg-[var(--surface-1)] p-6">
             <h2 className="text-2xl font-black">إضافة خدمة جديدة</h2>
             <form onSubmit={handleAddService} className="mt-5 space-y-4">
-              <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="اسم الخدمة" className={fieldClass} />
-              <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className={fieldClass}>
+              <input
+                required
+                value={form.name}
+                onChange={(event) => setForm({ ...form, name: event.target.value })}
+                placeholder="اسم الخدمة"
+                className={fieldClass}
+              />
+              <select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} className={fieldClass}>
                 <option value="Medication">أدوية</option>
                 <option value="Lab">فحوصات</option>
                 <option value="Radiology">أشعة</option>
                 <option value="Medical">خدمات طبية</option>
                 <option value="Surgery">عمليات</option>
               </select>
-              <select value={form.providerType} onChange={(e) => setForm({ ...form, providerType: e.target.value })} className={fieldClass}>
+              <select value={form.providerType} onChange={(event) => setForm({ ...form, providerType: event.target.value })} className={fieldClass}>
                 <option value="pharmacy">صيدلية</option>
                 <option value="lab">مختبر</option>
                 <option value="hospital">مستشفى</option>
                 <option value="external">خارجي</option>
               </select>
-              <input type="number" value={form.defaultPrice} onChange={(e) => setForm({ ...form, defaultPrice: e.target.value })} placeholder="السعر الافتراضي" className={fieldClass} />
+              <input
+                type="number"
+                value={form.defaultPrice}
+                onChange={(event) => setForm({ ...form, defaultPrice: event.target.value })}
+                placeholder="السعر الافتراضي"
+                className={fieldClass}
+              />
               <div className="flex justify-end gap-3">
-                <button type="button" onClick={() => setShowAddModal(false)} className="rounded-xl border border-[var(--border-color)] px-4 py-2 text-sm font-black">
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(false)}
+                  className="rounded-xl border border-[var(--border-color)] px-4 py-2 text-sm font-black"
+                >
                   إلغاء
                 </button>
-                <button type="submit" disabled={submitting} className="rounded-xl bg-[var(--accent)] px-5 py-2 text-sm font-black text-slate-950 disabled:opacity-60">
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="rounded-xl bg-[var(--accent)] px-5 py-2 text-sm font-black text-slate-950 disabled:opacity-60"
+                >
                   {submitting ? "جارٍ الحفظ..." : "حفظ الخدمة"}
                 </button>
               </div>

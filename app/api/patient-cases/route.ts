@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiAccess } from "@/lib/guards";
+import { syncPatientCaseFinancials } from "@/lib/patient-case-finance";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
+
+function parseNumber(value: unknown, fallback = 0) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
 
 export async function GET(request: NextRequest) {
   const actor = await requireApiAccess(request, "cases", "read");
@@ -12,22 +18,27 @@ export async function GET(request: NextRequest) {
   const patientId = searchParams.get("patientId");
 
   try {
-    const whereClause: any = {};
-    if (patientId) whereClause.patientId = parseInt(patientId);
+    const where: { patientId?: number } = {};
+    if (patientId) {
+      where.patientId = Number.parseInt(patientId, 10);
+    }
 
     const patientCases = await prisma.patientCase.findMany({
-      where: whereClause,
-      orderBy: { createdAt: 'desc' },
+      where,
+      orderBy: { createdAt: "desc" },
       include: {
         patient: true,
         disease: true,
-      }
+      },
     });
 
     return NextResponse.json({ data: patientCases });
   } catch (error: any) {
     console.error("Error fetching patient cases:", error);
-    return NextResponse.json({ error: error.message || "Failed to fetch patient cases" }, { status: 500 });
+    return NextResponse.json(
+      { error: error.message || "Failed to fetch patient cases" },
+      { status: 500 },
+    );
   }
 }
 
@@ -36,42 +47,102 @@ export async function POST(request: NextRequest) {
   if (actor instanceof NextResponse) return actor;
 
   try {
-    const body = await request.json();
-    const { patientId, diseaseId, hospital, doctor, caseType, estimatedCost, sponsor } = body;
+    const body = (await request.json()) as Record<string, unknown>;
+    const patientId = Number.parseInt(String(body.patientId ?? ""), 10);
+    const hospital = String(body.hospital ?? "").trim() || null;
+    const doctor = String(body.doctor ?? "").trim() || null;
+    const caseType = String(body.caseType ?? "علاج").trim() || "علاج";
+    const status = String(body.status ?? "جديدة").trim() || "جديدة";
+    const sponsor = String(body.sponsor ?? "").trim() || null;
+    const notes = String(body.notes ?? "").trim();
+    const estimatedCost = parseNumber(body.estimatedCost, 0);
+    const diseaseIdInput = body.diseaseId ? Number.parseInt(String(body.diseaseId), 10) : null;
+    const diseaseName = String(body.disease ?? body.diseaseName ?? "").trim();
 
     if (!patientId) {
       return NextResponse.json({ error: "Patient ID is required" }, { status: 400 });
     }
 
+    const patient = await prisma.patient.findUnique({
+      where: { id: patientId },
+      select: { id: true, fullName: true },
+    });
+
+    if (!patient) {
+      return NextResponse.json({ error: "Patient not found" }, { status: 404 });
+    }
+
+    let resolvedDiseaseId = diseaseIdInput;
+    if (!resolvedDiseaseId && diseaseName) {
+      const existingDisease = await prisma.disease.findFirst({
+        where: { name: { equals: diseaseName, mode: "insensitive" } },
+        select: { id: true },
+      });
+
+      if (existingDisease) {
+        resolvedDiseaseId = existingDisease.id;
+      } else {
+        const createdDisease = await prisma.disease.create({
+          data: {
+            name: diseaseName,
+            defaultCost: estimatedCost,
+            notes: notes || null,
+          },
+          select: { id: true },
+        });
+        resolvedDiseaseId = createdDisease.id;
+      }
+    }
+
     const patientCase = await prisma.patientCase.create({
       data: {
-        patientId: parseInt(patientId.toString()),
-        diseaseId: diseaseId ? parseInt(diseaseId.toString()) : null,
+        patientId,
+        diseaseId: resolvedDiseaseId,
         hospital,
         doctor,
         caseType,
-        estimatedCost: estimatedCost ? parseFloat(estimatedCost.toString()) : 0,
+        status,
+        estimatedCost,
         sponsor,
-        status: "جديد",
         createdById: actor.id,
       },
       include: {
-        patient: true
-      }
+        patient: true,
+        disease: true,
+      },
     });
 
     await prisma.timeline.create({
       data: {
         caseId: patientCase.id,
-        action: "تم إنشاء الحالة",
-        description: `تم إنشاء حالة جديدة للمريض ${patientCase.patient.fullName}`,
+        action: "إنشاء حالة طبية",
+        description: [
+          `تم إنشاء حالة طبية للمريض ${patient.fullName}.`,
+          diseaseName ? `المرض: ${diseaseName}.` : null,
+          hospital ? `المستشفى: ${hospital}.` : null,
+          doctor ? `الطبيب: ${doctor}.` : null,
+          notes ? `ملاحظات: ${notes}` : null,
+        ]
+          .filter(Boolean)
+          .join(" "),
         createdById: actor.id,
-      }
+      },
     });
 
-    return NextResponse.json({ data: patientCase, message: "تم إنشاء الحالة بنجاح" }, { status: 201 });
+    await syncPatientCaseFinancials(prisma, patientCase.id);
+
+    return NextResponse.json(
+      {
+        data: patientCase,
+        message: "تم إنشاء الحالة الطبية بنجاح",
+      },
+      { status: 201 },
+    );
   } catch (error: any) {
     console.error("Error creating patient case:", error);
-    return NextResponse.json({ error: error.message || "Failed to create patient case" }, { status: 500 });
+    return NextResponse.json(
+      { error: error.message || "Failed to create patient case" },
+      { status: 500 },
+    );
   }
 }

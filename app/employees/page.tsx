@@ -82,7 +82,7 @@ export default function EmployeesPage() {
   const canApproveEmployees = !!actor && canUserPerform(actor, "employees", "approve");
 
   const recentEmployeeAudit = auditEntries
-    .filter((entry) => entry.module === "ط¥ط¯ط§ط±ط© ط§ظ„ظ…ظˆط¸ظپظٹظ†")
+    .filter((entry) => entry.module === "إدارة الموظفين")
     .slice(0, 6);
 
   const onChange = (field: keyof EmployeeFormValues, value: string) => {
@@ -111,17 +111,17 @@ export default function EmployeesPage() {
 
   const saveEmployee = async () => {
     if ((!editingId && !canCreateEmployees) || (editingId && !canEditEmployees)) {
-      toast.error("ظ„ط§ طھظ…ظ„ظƒ طµظ„ط§ط­ظٹط© طھظ†ظپظٹط°ظٹط©", "ظ‡ط°ظ‡ ط§ظ„ط¹ظ…ظ„ظٹط© ظ…طھط§ط­ط© ظ„ظ…ط¯ظٹط± ط§ظ„ظ†ط¸ط§ظ… ط£ظˆ ظ…ظ† ظٹظ…ظ„ظƒ طµظ„ط§ط­ظٹطھظ‡ط§ ظپظ‚ط·.");
+      toast.error("لا تملك صلاحية تنفيذية", "هذه العملية متاحة لمدير النظام أو من يملك صلاحيتها فقط.");
       return;
     }
 
     if (!form.name.trim() || !form.phone.trim() || !form.branch.trim() || !form.department.trim()) {
-      toast.error("ط¨ظٹط§ظ†ط§طھ ط§ظ„ظ…ظˆط¸ظپ ظ†ط§ظ‚طµط©", "ط£ط¯ط®ظ„ ط§ظ„ط§ط³ظ… ظˆط§ظ„ط¬ظˆط§ظ„ ظˆط§ظ„ظپط±ط¹ ظˆط§ظ„ظ‚ط³ظ… ظ‚ط¨ظ„ ط§ظ„ط­ظپط¸.");
+      toast.error("بيانات الموظف ناقصة", "أدخل الاسم والجوال والفرع والقسم قبل الحفظ.");
       return;
     }
 
     if (!editingId && (!form.username.trim() || !form.password.trim())) {
-      toast.error("ط¨ظٹط§ظ†ط§طھ ط§ظ„ط¯ط®ظˆظ„ ظ…ط·ظ„ظˆط¨ط©", "ط­ط¯ط¯ ط§ط³ظ… ط§ظ„ظ…ط³طھط®ط¯ظ… ظˆظƒظ„ظ…ط© ط§ظ„ظ…ط±ظˆط± ط§ظ„ط£ظˆظ„ظٹط© ط¹ظ†ط¯ ط¥ظ†ط´ط§ط، ط§ظ„ظ…ظˆط¸ظپ.");
+      toast.error("بيانات الدخول مطلوبة", "حدد اسم المستخدم وكلمة المرور الأولية عند إنشاء الموظف.");
       return;
     }
 
@@ -131,7 +131,7 @@ export default function EmployeesPage() {
       if (editingId !== null) {
         const current = employees.find((item) => item.id === editingId);
         if (!current) {
-          throw new Error("طھط¹ط°ط± ط§ظ„ط¹ط«ظˆط± ط¹ظ„ظ‰ ط§ظ„ظ…ظˆط¸ظپ ط§ظ„ظ…ط·ظ„ظˆط¨ طھط¹ط¯ظٹظ„ظ‡.");
+          throw new Error("تعذر العثور على الموظف المطلوب تعديله.");
         }
 
         await updateRecord(editingId, {
@@ -155,14 +155,14 @@ export default function EmployeesPage() {
         });
 
         addAuditEntry({
-          action: "طھط¹ط¯ظٹظ„",
-          module: "ط¥ط¯ط§ط±ط© ط§ظ„ظ…ظˆط¸ظپظٹظ†",
+          action: "تعديل",
+          module: "إدارة الموظفين",
           actor,
           entityId: editingId,
           entityName: form.name.trim(),
-          details: "طھط¹ط¯ظٹظ„ ط¨ظٹط§ظ†ط§طھ ظ…ظˆط¸ظپ ظ…ظ† ظˆط­ط¯ط© ط§ظ„ظ…ظˆط¸ظپظٹظ† ظˆط§ظ„ط­ط³ط§ط¨ط§طھ.",
+          details: "تعديل بيانات موظف من وحدة الموظفين والحسابات.",
         });
-        toast.success("طھظ… طھط­ط¯ظٹط« ط§ظ„ظ…ظˆط¸ظپ", `طھظ… ط­ظپط¸ طھط¹ط¯ظٹظ„ط§طھ ${form.name.trim()} ط¨ظ†ط¬ط§ط­.`);
+        toast.success("تم تحديث الموظف", `تم حفظ تعديلات ${form.name.trim()} بنجاح.`);
       } else {
         const created = await createRecord({
           name: form.name.trim(),
@@ -186,21 +186,21 @@ export default function EmployeesPage() {
         });
 
         addAuditEntry({
-          action: "ط¥ط¶ط§ظپط©",
-          module: "ط¥ط¯ط§ط±ط© ط§ظ„ظ…ظˆط¸ظپظٹظ†",
+          action: "إضافة",
+          module: "إدارة الموظفين",
           actor,
           entityId: created.id,
           entityName: created.name,
-          details: "ط¥ط¶ط§ظپط© ظ…ظˆط¸ظپ ط¬ط¯ظٹط¯ ط¥ظ„ظ‰ ط¯ظˆط±ط© ط§ظ„طھظپط¹ظٹظ„ ط§ظ„ط£ظˆظ„ظٹ ظˆط§ظ„ط§ط¹طھظ…ط§ط¯ ط§ظ„ط¥ط¯ط§ط±ظٹ.",
+          details: "إضافة موظف جديد إلى دورة التفعيل الأولي والاعتماد الإداري.",
         });
-        toast.success("طھظ…طھ ط¥ط¶ط§ظپط© ط§ظ„ظ…ظˆط¸ظپ", `طھظ… ط¥ظ†ط´ط§ط، ${created.name} ظˆط¥ط¯ط®ط§ظ„ظ‡ ظپظٹ ط¯ظˆط±ط© ط§ظ„ط§ط¹طھظ…ط§ط¯.`);
+        toast.success("تمت إضافة الموظف", `تم إنشاء ${created.name} وإدخاله في دورة الاعتماد.`);
       }
 
       resetForm();
     } catch (error) {
       toast.error(
-        "طھط¹ط°ط± ط­ظپط¸ ط§ظ„ظ…ظˆط¸ظپ",
-        error instanceof Error ? error.message : "ط­ط¯ط« ط®ط·ط£ ط£ط«ظ†ط§ط، ط­ظپط¸ ط§ظ„ظ…ظˆط¸ظپ.",
+        "تعذر حفظ الموظف",
+        error instanceof Error ? error.message : "حدث خطأ أثناء حفظ الموظف.",
       );
     } finally {
       setIsSubmitting(false);
@@ -234,7 +234,7 @@ export default function EmployeesPage() {
     fallbackNote: string,
   ) => {
     if (!canApproveEmployees) {
-      toast.error("ظ„ط§ طھظ…ظ„ظƒ طµظ„ط§ط­ظٹط© ط§ظ„ط§ط¹طھظ…ط§ط¯", "ط§ط¹طھظ…ط§ط¯ ط§ظ„ط­ط³ط§ط¨ط§طھ ظ…طھط§ط­ ظ„ظ„ظ…ط®ظˆظ„ ظپظ‚ط·.");
+      toast.error("لا تملك صلاحية الاعتماد", "اعتماد الحسابات متاح للمخول فقط.");
       return;
     }
 
@@ -243,8 +243,8 @@ export default function EmployeesPage() {
       (!employee.phoneVerified || !employee.firstLoginCompleted || employee.mustChangePassword)
     ) {
       toast.error(
-        "ظ„ط§ ظٹظ…ظƒظ† ط§ط¹طھظ…ط§ط¯ ط§ظ„ط­ط³ط§ط¨ ط¨ط¹ط¯",
-        "ظٹط¬ط¨ ط£ظ† ظٹظƒظ…ظ„ ط§ظ„ظ…ظˆط¸ظپ ط§ظ„طھط­ظ‚ظ‚ ظ…ظ† ط§ظ„ط¬ظˆط§ظ„ ظˆط§ط³طھظƒظ…ط§ظ„ ط§ظ„ط¨ظٹط§ظ†ط§طھ ظˆطھط؛ظٹظٹط± ظƒظ„ظ…ط© ط§ظ„ظ…ط±ظˆط± ط£ظˆظ„ظ‹ط§.",
+        "لا يمكن اعتماد الحساب بعد",
+        "يجب أن يكمل الموظف التحقق من الجوال واستكمال البيانات وتغيير كلمة المرور أولًا.",
       );
       return;
     }
@@ -270,53 +270,53 @@ export default function EmployeesPage() {
       });
 
       addAuditEntry({
-        action: "طھط¹ط¯ظٹظ„",
-        module: "ط¥ط¯ط§ط±ط© ط§ظ„ظ…ظˆط¸ظپظٹظ†",
+        action: "تعديل",
+        module: "إدارة الموظفين",
         actor,
         entityId: employee.id,
         entityName: employee.name,
-        details: `طھط؛ظٹظٹط± ط­ط§ظ„ط© ط§ظ„ط­ط³ط§ط¨ ط¥ظ„ظ‰ ${accountStatus}.`,
+        details: `تغيير حالة الحساب إلى ${accountStatus}.`,
       });
 
       if (actor?.id === employee.id && accountStatus !== ACCOUNT_STATUSES[3]) {
         await logoutSession();
       }
 
-      toast.success("طھظ… طھط­ط¯ظٹط« ط§ظ„ط­ط§ظ„ط©", `طھظ… طھط؛ظٹظٹط± ط­ط§ظ„ط© ${employee.name} ط¥ظ„ظ‰ ${accountStatus}.`);
+      toast.success("تم تحديث الحالة", `تم تغيير حالة ${employee.name} إلى ${accountStatus}.`);
     } catch (error) {
       toast.error(
-        "طھط¹ط°ط± طھط­ط¯ظٹط« ط­ط§ظ„ط© ط§ظ„ط­ط³ط§ط¨",
-        error instanceof Error ? error.message : "ط­ط¯ط« ط®ط·ط£ ط£ط«ظ†ط§ط، طھط­ط¯ظٹط« ط§ظ„ط­ط§ظ„ط©.",
+        "تعذر تحديث حالة الحساب",
+        error instanceof Error ? error.message : "حدث خطأ أثناء تحديث الحالة.",
       );
     }
   };
 
   const resendCode = async (employee: EmployeeRecord) => {
     if (!canEditEmployees) {
-      toast.error("ظ„ط§ طھظ…ظ„ظƒ طµظ„ط§ط­ظٹط© ط§ظ„طھط¹ط¯ظٹظ„", "ط¥ط¹ط§ط¯ط© ط¥ط±ط³ط§ظ„ ط±ظ…ط² ط§ظ„طھط­ظ‚ظ‚ ظ…طھط§ط­ط© ظ„ظ„ظ…ط®ظˆظ„ ظپظ‚ط·.");
+      toast.error("لا تملك صلاحية التعديل", "إعادة إرسال رمز التحقق متاحة للمخول فقط.");
       return;
     }
 
     try {
       const response = await sendVerificationCode(employee.id);
       addAuditEntry({
-        action: "طھط¹ط¯ظٹظ„",
-        module: "ط¥ط¯ط§ط±ط© ط§ظ„ظ…ظˆط¸ظپظٹظ†",
+        action: "تعديل",
+        module: "إدارة الموظفين",
         actor,
         entityId: employee.id,
         entityName: employee.name,
-        details: "ط¥ط¹ط§ط¯ط© ط¥ط±ط³ط§ظ„ ط±ظ…ط² ط§ظ„طھط­ظ‚ظ‚ ظ„ظ„ظ…ظˆط¸ظپ.",
+        details: "إعادة إرسال رمز التحقق للموظف.",
       });
       toast.success(
-        "طھظ…طھ ط¥ط¹ط§ط¯ط© ط¥ط±ط³ط§ظ„ ط§ظ„ط±ظ…ط²",
+        "تمت إعادة إرسال الرمز",
         response.devCode
-          ? `ط±ظ…ط² ط§ظ„ط§ط®طھط¨ط§ط± ط§ظ„ط­ط§ظ„ظٹ ظ„ظ€ ${employee.name}: ${response.devCode}`
-          : `طھظ… طھط¬ظ‡ظٹط² ط±ظ…ط² طھط­ظ‚ظ‚ ط¬ط¯ظٹط¯ ظ„ظ„ظ…ظˆط¸ظپ ${employee.name}.`,
+          ? `رمز الاختبار الحالي لـ ${employee.name}: ${response.devCode}`
+          : `تم تجهيز رمز تحقق جديد للموظف ${employee.name}.`,
       );
     } catch (error) {
       toast.error(
-        "طھط¹ط°ط± ط¥ط¹ط§ط¯ط© ط¥ط±ط³ط§ظ„ ط§ظ„ط±ظ…ط²",
-        error instanceof Error ? error.message : "ط­ط¯ط« ط®ط·ط£ ط£ط«ظ†ط§ط، طھط¬ظ‡ظٹط² ط±ظ…ط² ط§ظ„طھط­ظ‚ظ‚.",
+        "تعذر إعادة إرسال الرمز",
+        error instanceof Error ? error.message : "حدث خطأ أثناء تجهيز رمز التحقق.",
       );
     }
   };
@@ -327,7 +327,7 @@ export default function EmployeesPage() {
 
   const resetPassword = async (employee: EmployeeRecord) => {
     if (!canEditEmployees) {
-      toast.error("ظ„ط§ طھظ…ظ„ظƒ طµظ„ط§ط­ظٹط© ط§ظ„طھط¹ط¯ظٹظ„", "ط¥ط¹ط§ط¯ط© طھط¹ظٹظٹظ† ظƒظ„ظ…ط© ط§ظ„ظ…ط±ظˆط± ظ…طھط§ط­ط© ظ„ظ„ظ…ط®ظˆظ„ ظپظ‚ط·.");
+      toast.error("لا تملك صلاحية التعديل", "إعادة تعيين كلمة المرور متاحة للمخول فقط.");
       return;
     }
 
@@ -354,19 +354,19 @@ export default function EmployeesPage() {
       });
 
       addAuditEntry({
-        action: "طھط¹ط¯ظٹظ„",
-        module: "ط¥ط¯ط§ط±ط© ط§ظ„ظ…ظˆط¸ظپظٹظ†",
+        action: "تعديل",
+        module: "إدارة الموظفين",
         actor,
         entityId: employee.id,
         entityName: employee.name,
-        details: "ط¥ط¹ط§ط¯ط© طھط¹ظٹظٹظ† ظƒظ„ظ…ط© ط§ظ„ظ…ط±ظˆط± ظˆط¥ط¬ط¨ط§ط± ط§ظ„ظ…ظˆط¸ظپ ط¹ظ„ظ‰ ط§ظ„طھط؛ظٹظٹط± ط¹ظ†ط¯ ط£ظˆظ„ ط¯ط®ظˆظ„ ظ„ط§ط­ظ‚.",
+        details: "إعادة تعيين كلمة المرور وإجبار الموظف على التغيير عند أول دخول لاحق.",
       });
       setPendingPasswordReset(null);
-      toast.success("طھظ…طھ ط¥ط¹ط§ط¯ط© ط§ظ„طھط¹ظٹظٹظ†", `طھظ… طھط¹ظٹظٹظ† ظƒظ„ظ…ط© ظ…ط±ظˆط± ظ…ط¤ظ‚طھط© ظ„ظ„ظ…ظˆط¸ظپ ${employee.name}.`);
+      toast.success("تمت إعادة التعيين", `تم تعيين كلمة مرور مؤقتة للموظف ${employee.name}.`);
     } catch (error) {
       toast.error(
-        "طھط¹ط°ط± ط¥ط¹ط§ط¯ط© طھط¹ظٹظٹظ† ظƒظ„ظ…ط© ط§ظ„ظ…ط±ظˆط±",
-        error instanceof Error ? error.message : "ط­ط¯ط« ط®ط·ط£ ط£ط«ظ†ط§ط، ط§ظ„طھط­ط¯ظٹط«.",
+        "تعذر إعادة تعيين كلمة المرور",
+        error instanceof Error ? error.message : "حدث خطأ أثناء التحديث.",
       );
     }
   };
@@ -377,12 +377,12 @@ export default function EmployeesPage() {
 
   const removeEmployee = async (employee: EmployeeRecord) => {
     if (!canDeleteEmployees) {
-      toast.error("ظ„ط§ طھظ…ظ„ظƒ طµظ„ط§ط­ظٹط© ط§ظ„ط­ط°ظپ", "ط­ط°ظپ ط§ظ„ظ…ظˆط¸ظپظٹظ† ظ…طھط§ط­ ظ„ظ…ط¯ظٹط± ط§ظ„ظ†ط¸ط§ظ… ظپظ‚ط·.");
+      toast.error("لا تملك صلاحية الحذف", "حذف الموظفين متاح لمدير النظام فقط.");
       return;
     }
 
     if (actor?.id === employee.id) {
-      toast.error("ظ„ط§ ظٹظ…ظƒظ† ط­ط°ظپ ط§ظ„ط­ط³ط§ط¨ ط§ظ„ط­ط§ظ„ظٹ", "ط¨ط¯ظ‘ظ„ ط¥ظ„ظ‰ ط­ط³ط§ط¨ ط¢ط®ط± ط¥ط°ط§ ظƒظ†طھ طھط±ظٹط¯ ط­ط°ظپ ظ‡ط°ط§ ط§ظ„ظ…ظˆط¸ظپ.");
+      toast.error("لا يمكن حذف الحساب الحالي", "بدّل إلى حساب آخر إذا كنت تريد حذف هذا الموظف.");
       return;
     }
 
@@ -390,22 +390,22 @@ export default function EmployeesPage() {
     try {
       await deleteRecord(employee.id);
       addAuditEntry({
-        action: "ط­ط°ظپ",
-        module: "ط¥ط¯ط§ط±ط© ط§ظ„ظ…ظˆط¸ظپظٹظ†",
+        action: "حذف",
+        module: "إدارة الموظفين",
         actor,
         entityId: employee.id,
         entityName: employee.name,
-        details: "ط­ط°ظپ ظ…ظˆط¸ظپ ظ…ظ† ط§ظ„ظ†ط¸ط§ظ… ط¨ط¹ط¯ طھط£ظƒظٹط¯ ط¥ط¯ط§ط±ظٹ.",
+        details: "حذف موظف من النظام بعد تأكيد إداري.",
       });
       setPendingDeleteEmployee(null);
-      toast.success("طھظ… ط­ط°ظپ ط§ظ„ظ…ظˆط¸ظپ", `طھظ… ط­ط°ظپ ${employee.name} ظ…ظ† ط§ظ„ط³ط¬ظ„.`);
+      toast.success("تم حذف الموظف", `تم حذف ${employee.name} من السجل.`);
       if (editingId === employee.id) {
         resetForm();
       }
     } catch (error) {
       toast.error(
-        "طھط¹ط°ط± ط­ط°ظپ ط§ظ„ظ…ظˆط¸ظپ",
-        error instanceof Error ? error.message : "ط­ط¯ط« ط®ط·ط£ ط£ط«ظ†ط§ط، ط§ظ„ط­ط°ظپ.",
+        "تعذر حذف الموظف",
+        error instanceof Error ? error.message : "حدث خطأ أثناء الحذف.",
       );
     }
   };
@@ -415,17 +415,17 @@ export default function EmployeesPage() {
       <div className="page-shell">
         <div className="space-y-8">
           <section className="hero-panel rounded-[2rem] p-6">
-            <p className="text-sm font-bold text-[var(--accent)]">ظˆط­ط¯ط© ط§ظ„ظ…ظˆط¸ظپظٹظ† ظˆط§ظ„ط­ط³ط§ط¨ط§طھ</p>
-            <h1 className="mt-2 text-3xl font-black">ط¥ط¯ط§ط±ط© ط§ظ„ظ…ظˆط¸ظپظٹظ† ظˆط§ظ„طھظپط¹ظٹظ„ ظˆط§ظ„ط§ط¹طھظ…ط§ط¯</h1>
+            <p className="text-sm font-bold text-[var(--accent)]">وحدة الموظفين والحسابات</p>
+            <h1 className="mt-2 text-3xl font-black">إدارة الموظفين والتفعيل والاعتماد</h1>
             <p className="mt-3 max-w-4xl leading-8 text-[var(--text-muted)]">
-              ظˆط­ط¯ط© ظ…ط³طھظ‚ظ„ط© ظ„ط¥ط¯ط§ط±ط© ط§ظ„ظ…ظˆط¸ظپظٹظ† ظˆط§ظ„ط­ط³ط§ط¨ط§طھ ط¨ط´ظƒظ„ ظˆط§ظ‚ط¹ظٹ: ط¥ظ†ط´ط§ط، ظ…ظˆط¸ظپطŒ ظ…طھط§ط¨ط¹ط© ط£ظˆظ„ ط¯ط®ظˆظ„طŒ
-              ط§ظ„طھط­ظ‚ظ‚ ظ…ظ† ط±ظ‚ظ… ط§ظ„ط¬ظˆط§ظ„طŒ ط§ط¹طھظ…ط§ط¯ ط§ظ„ظ…ط¯ظٹط±طŒ ظˆطھط¹ط·ظٹظ„ ط£ظˆ ط±ظپط¶ ط§ظ„ط­ط³ط§ط¨ط§طھ ط¹ظ†ط¯ ط§ظ„ط­ط§ط¬ط©.
+              وحدة مستقلة لإدارة الموظفين والحسابات بشكل واقعي: إنشاء موظف، متابعة أول دخول،
+              التحقق من رقم الجوال، اعتماد المدير، وتعطيل أو رفض الحسابات عند الحاجة.
             </p>
           </section>
 
           <EmployeesStats employees={employees} />
 
-          {!isReady ? <LoadingBlock label="ط¬ط§ط±ظچ طھط­ظ…ظٹظ„ ط¨ظٹط§ظ†ط§طھ ط§ظ„ظ…ظˆط¸ظپظٹظ†..." /> : null}
+          {!isReady ? <LoadingBlock label="جارٍ تحميل بيانات الموظفين..." /> : null}
 
           <div className="grid gap-6 xl:grid-cols-[1.05fr_0.95fr]">
             <EmployeeForm
@@ -440,10 +440,10 @@ export default function EmployeesPage() {
 
             <section className="glass-panel rounded-[2rem] p-6">
               <div>
-                <p className="text-sm font-bold text-[var(--accent)]">ط§ظ„طµظ„ط§ط­ظٹط§طھ ظˆط§ظ„ط¥ط¯ط§ط±ط©</p>
-                <h2 className="mt-2 text-2xl font-black">ظ…ظ† ظٹظ…ظ„ظƒ ظ…ط§ط°ط§ ط¯ط§ط®ظ„ ط§ظ„ظ†ط¸ط§ظ…طں</h2>
+                <p className="text-sm font-bold text-[var(--accent)]">الصلاحيات والإدارة</p>
+                <h2 className="mt-2 text-2xl font-black">من يملك ماذا داخل النظام؟</h2>
                 <p className="mt-2 leading-7 text-[var(--text-muted)]">
-                  ظٹط¸ظ‡ط± ظ‡ط°ط§ ط§ظ„ط¬ط¯ظˆظ„ ط§ظ„طµظ„ط§ط­ظٹط§طھ ط§ظ„ط¹ط§ظ…ط© ظ„ظƒظ„ ط¯ظˆط±طŒ ظ…ط¹ طھط±ظƒظٹط² ط®ط§طµ ط¹ظ„ظ‰ ظ…ظ† ظٹط³طھط·ظٹط¹ ط¥ط¯ط§ط±ط© ط§ظ„ظ…ظˆط¸ظپظٹظ† ظˆط§ظ„ط­ط³ط§ط¨ط§طھ.
+                  يظهر هذا الجدول الصلاحيات العامة لكل دور، مع تركيز خاص على من يستطيع إدارة الموظفين والحسابات.
                 </p>
               </div>
 
@@ -451,7 +451,7 @@ export default function EmployeesPage() {
                 <table className="w-full min-w-[980px] text-right">
                   <thead className="bg-[var(--surface-3)] text-sm text-[var(--text-muted)]">
                     <tr>
-                      <th className="px-4 py-4">ط§ظ„ط¯ظˆط±</th>
+                      <th className="px-4 py-4">الدور</th>
                       {managedSections.map((section) => (
                         <th key={section} className="px-4 py-4">
                           {SECTION_LABELS[section]}
@@ -474,7 +474,7 @@ export default function EmployeesPage() {
                                     : "border-slate-500/20 bg-slate-500/10 text-[var(--text-muted)]"
                                 }`}
                               >
-                                {allowed ? "ظ…ط³ظ…ظˆط­" : "ظ…ط­ط¬ظˆط¨"}
+                                {allowed ? "مسموح" : "محجوب"}
                               </span>
                             </td>
                           );
@@ -487,20 +487,20 @@ export default function EmployeesPage() {
 
               <div className="mt-6 grid gap-4 md:grid-cols-2">
                 <InfoCard
-                  title="ظ…ظ†ط´ط¦ظˆ ط§ظ„ظ…ظˆط¸ظپظٹظ†"
-                  value="ظ…ط§ظ„ظƒ ط§ظ„ظ†ط¸ط§ظ… ظˆظ…ط¯ظٹط± ط§ظ„ظ†ط¸ط§ظ… ظپظ‚ط·"
+                  title="منشئو الموظفين"
+                  value="مالك النظام ومدير النظام فقط"
                 />
                 <InfoCard
-                  title="ط§ط¹طھظ…ط§ط¯ ظˆطھط¹ط·ظٹظ„ ط§ظ„ط­ط³ط§ط¨ط§طھ"
-                  value="ظٹطھظ… ظ…ظ† ظ†ظپط³ ط§ظ„ط£ط¯ظˆط§ط± ط§ظ„ط¥ط¯ط§ط±ظٹط© ط§ظ„ط¹ظ„ظٹط§ ظ…ط¹ طھط³ط¬ظٹظ„ ط§ظ„ط¹ظ…ظ„ظٹط© ظپظٹ ط§ظ„ط³ط¬ظ„."
+                  title="اعتماد وتعطيل الحسابات"
+                  value="يتم من نفس الأدوار الإدارية العليا مع تسجيل العملية في السجل."
                 />
                 <InfoCard
-                  title="ظ…ظ†ط¹ ط§ظ„ط¯ط®ظˆظ„ ط؛ظٹط± ط§ظ„ظ…ط¹طھظ…ط¯"
-                  value="ط§ظ„ط­ط³ط§ط¨ ط؛ظٹط± ط§ظ„ظ†ط´ط· ط£ظˆ ط§ظ„ظ…ظˆظ‚ظˆظپ ط£ظˆ ط§ظ„ظ…ط±ظپظˆط¶ ظ„ط§ ظٹط¯ط®ظ„ ظ„ظ„ظ†ط¸ط§ظ…."
+                  title="منع الدخول غير المعتمد"
+                  value="الحساب غير النشط أو الموقوف أو المرفوض لا يدخل للنظام."
                 />
                 <InfoCard
-                  title="ط³ط¬ظ„ ظ†ط´ط§ط· ظ…ط®طھطµط±"
-                  value="ظƒظ„ ط§ط¹طھظ…ط§ط¯ ط£ظˆ ط±ظپط¶ ط£ظˆ ط¥ط¹ط§ط¯ط© ط¥ط±ط³ط§ظ„ ط£ظˆ ط­ط°ظپ ظٹظڈط³ط¬ظ„ ظپظٹ Audit Log."
+                  title="سجل نشاط مختصر"
+                  value="كل اعتماد أو رفض أو إعادة إرسال أو حذف يُسجل في Audit Log."
                 />
               </div>
             </section>
@@ -509,19 +509,19 @@ export default function EmployeesPage() {
           <PendingAccounts
             employees={employees}
             canApproveAccounts={canApproveEmployees}
-            onApprove={(employee) => void setEmployeeStatus(employee, ACCOUNT_STATUSES[3], "طھظ… ط§ط¹طھظ…ط§ط¯ ط§ظ„ط­ط³ط§ط¨ ط¥ط¯ط§ط±ظٹظ‹ط§.")}
+            onApprove={(employee) => void setEmployeeStatus(employee, ACCOUNT_STATUSES[3], "تم اعتماد الحساب إداريًا.")}
             onReject={(employee) =>
-              void setEmployeeStatus(employee, ACCOUNT_STATUSES[4], "طھظ… ط±ظپط¶ ط§ظ„ط­ط³ط§ط¨ ط­طھظ‰ ط§ط³طھظƒظ…ط§ظ„ ط§ظ„ظ…طھط·ظ„ط¨ط§طھ.")
+              void setEmployeeStatus(employee, ACCOUNT_STATUSES[4], "تم رفض الحساب حتى استكمال المتطلبات.")
             }
             onSuspend={(employee) =>
-              void setEmployeeStatus(employee, ACCOUNT_STATUSES[5], "طھظ… طھط¹ظ„ظٹظ‚ ط§ظ„ط­ط³ط§ط¨ ط¥ط¯ط§ط±ظٹظ‹ط§.")
+              void setEmployeeStatus(employee, ACCOUNT_STATUSES[5], "تم تعليق الحساب إداريًا.")
             }
           />
 
           <AttachmentsManager
             entityType="employee"
-            title="ط±ظپط¹ طµظˆط± ظˆظˆط«ط§ط¦ظ‚ ط§ظ„ظ…ظˆط¸ظپظٹظ†"
-            description="ط£ط±ظپظ‚ طµظˆط±ط© ط§ظ„ظ…ظˆط¸ظپطŒ ط§ظ„ظ‡ظˆظٹط©طŒ ظ…ظ„ظپط§طھ طھط¹ط±ظٹظپظٹط©طŒ ط£ظˆ ظ…ط³طھظ†ط¯ط§طھ ط¥ط¯ط§ط±ظٹط© ط¨طµظٹط؛ط© JPG ظˆPNG ظˆPDF ظ…ط¹ ط¥ظ…ظƒط§ظ†ظٹط© ط§ظ„ظ…ط¹ط§ظٹظ†ط© ظˆط§ظ„طھظ†ط²ظٹظ„ ظˆط§ظ„ط­ط°ظپ."
+            title="رفع صور ووثائق الموظفين"
+            description="أرفق صورة الموظف، الهوية، ملفات تعريفية، أو مستندات إدارية بصيغة JPG وPNG وPDF مع إمكانية المعاينة والتنزيل والحذف."
             targets={employees.map((item) => ({
               id: item.id,
               name: item.name,
@@ -532,20 +532,20 @@ export default function EmployeesPage() {
           <section className="glass-panel rounded-[2rem] p-6">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
               <div>
-                <p className="text-sm font-bold text-[var(--accent)]">ط³ط¬ظ„ ط§ظ„ظ…ظˆط¸ظپظٹظ†</p>
-                <h2 className="text-2xl font-black">ط¨ط­ط«طŒ ظ…طھط§ط¨ط¹ط©طŒ ظˆط¥ط¬ط±ط§ط،ط§طھ ط¥ط¯ط§ط±ظٹط©</h2>
+                <p className="text-sm font-bold text-[var(--accent)]">سجل الموظفين</p>
+                <h2 className="text-2xl font-black">بحث، متابعة، وإجراءات إدارية</h2>
               </div>
               <div className="w-full lg:max-w-md">
-                <label className="mb-2 block text-sm font-bold">ط¨ط­ط« ط³ط±ظٹط¹</label>
+                <label className="mb-2 block text-sm font-bold">بحث سريع</label>
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="ط§ط¨ط­ط« ط¨ط§ظ„ط§ط³ظ… ط£ظˆ ط§ط³ظ… ط§ظ„ظ…ط³طھط®ط¯ظ… ط£ظˆ ط§ظ„ط¬ظˆط§ظ„ ط£ظˆ ط§ظ„ط¯ظˆط±"
+                  placeholder="ابحث بالاسم أو اسم المستخدم أو الجوال أو الدور"
                   className="field-control"
                 />
               </div>
               <div className="w-full lg:max-w-xs">
-                <label className="mb-2 block text-sm font-bold">ط­ط§ظ„ط© ط§ظ„ط­ط³ط§ط¨</label>
+                <label className="mb-2 block text-sm font-bold">حالة الحساب</label>
                 <select
                   value={statusFilter}
                   onChange={(event) =>
@@ -553,7 +553,7 @@ export default function EmployeesPage() {
                   }
                   className="field-control"
                 >
-                  <option value="all">ظƒظ„ ط§ظ„ط­ط§ظ„ط§طھ</option>
+                  <option value="all">كل الحالات</option>
                   {ACCOUNT_STATUSES.map((status) => (
                     <option key={status} value={status}>
                       {status}
@@ -566,8 +566,8 @@ export default function EmployeesPage() {
             <div className="mt-6">
               {isReady && filteredEmployees.length === 0 ? (
                 <EmptyState
-                  title="ظ„ط§ طھظˆط¬ط¯ ظ†طھط§ط¦ط¬ ظ„ظ„ظ…ظˆط¸ظپظٹظ†"
-                  description="ط¬ط±ظ‘ط¨ ظƒظ„ظ…ط© ط¨ط­ط« ظ…ط®طھظ„ظپط© ط£ظˆ ط£ط¶ظپ ظ…ظˆط¸ظپظ‹ط§ ط¬ط¯ظٹط¯ظ‹ط§ ظ„ظٹط¸ظ‡ط± ظپظٹ ط§ظ„ط¬ط¯ظˆظ„."
+                  title="لا توجد نتائج للموظفين"
+                  description="جرّب كلمة بحث مختلفة أو أضف موظفًا جديدًا ليظهر في الجدول."
                 />
               ) : (
                 <EmployeesTable
@@ -578,13 +578,13 @@ export default function EmployeesPage() {
                   canDelete={canDeleteEmployees}
                   onEdit={startEditing}
                   onApprove={(employee) =>
-                    void setEmployeeStatus(employee, ACCOUNT_STATUSES[3], "طھظ… ط§ط¹طھظ…ط§ط¯ ط§ظ„ط­ط³ط§ط¨ ط¥ط¯ط§ط±ظٹظ‹ط§.")
+                    void setEmployeeStatus(employee, ACCOUNT_STATUSES[3], "تم اعتماد الحساب إداريًا.")
                   }
                   onSuspend={(employee) =>
-                    void setEmployeeStatus(employee, ACCOUNT_STATUSES[5], "طھظ… طھط¹ط·ظٹظ„ ط§ظ„ط­ط³ط§ط¨ ط¥ط¯ط§ط±ظٹظ‹ط§.")
+                    void setEmployeeStatus(employee, ACCOUNT_STATUSES[5], "تم تعطيل الحساب إداريًا.")
                   }
                   onReject={(employee) =>
-                    void setEmployeeStatus(employee, ACCOUNT_STATUSES[4], "طھظ… ط±ظپط¶ ط§ظ„ط­ط³ط§ط¨ ط­طھظ‰ ط§ط³طھظƒظ…ط§ظ„ ط§ظ„ظ…طھط·ظ„ط¨ط§طھ.")
+                    void setEmployeeStatus(employee, ACCOUNT_STATUSES[4], "تم رفض الحساب حتى استكمال المتطلبات.")
                   }
                   onResendCode={(employee) => void resendCode(employee)}
                   onResetPassword={requestPasswordReset}
@@ -605,8 +605,8 @@ export default function EmployeesPage() {
           </section>
 
           <section className="glass-panel rounded-[2rem] p-6">
-            <p className="text-sm font-bold text-[var(--accent)]">ط³ط¬ظ„ ظ†ط´ط§ط· ظ…ط®طھطµط±</p>
-            <h2 className="mt-2 text-2xl font-black">ط¢ط®ط± ط§ظ„ط¹ظ…ظ„ظٹط§طھ ط¹ظ„ظ‰ ط§ظ„ظ…ظˆط¸ظپظٹظ†</h2>
+            <p className="text-sm font-bold text-[var(--accent)]">سجل نشاط مختصر</p>
+            <h2 className="mt-2 text-2xl font-black">آخر العمليات على الموظفين</h2>
 
             <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {recentEmployeeAudit.length ? (
@@ -616,7 +616,7 @@ export default function EmployeesPage() {
                     className="rounded-[1.5rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4"
                   >
                     <p className="text-sm font-black">{entry.action}</p>
-                    <p className="mt-2 font-bold">{entry.entityName ?? "ط³ط¬ظ„ ظ…ظˆط¸ظپ"}</p>
+                    <p className="mt-2 font-bold">{entry.entityName ?? "سجل موظف"}</p>
                     <p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">{entry.details}</p>
                     <p className="mt-3 text-xs text-[var(--text-muted)]">
                       {new Date(entry.createdAt).toLocaleString("ar-YE")}
@@ -625,8 +625,8 @@ export default function EmployeesPage() {
                 ))
               ) : (
                 <EmptyState
-                  title="ظ„ط§ طھظˆط¬ط¯ ط¹ظ…ظ„ظٹط§طھ ظ…ظˆط¸ظپظٹظ† ط¨ط¹ط¯"
-                  description="ط³طھط¸ظ‡ط± ظ‡ظ†ط§ ط¹ظ…ظ„ظٹط§طھ ط§ظ„ط§ط¹طھظ…ط§ط¯ ظˆط§ظ„طھط¹ط¯ظٹظ„ ظˆط¥ط¹ط§ط¯ط© ط§ظ„طھظپط¹ظٹظ„ ظˆط§ظ„ط­ط°ظپ."
+                  title="لا توجد عمليات موظفين بعد"
+                  description="ستظهر هنا عمليات الاعتماد والتعديل وإعادة التفعيل والحذف."
                 />
               )}
             </div>
@@ -635,28 +635,28 @@ export default function EmployeesPage() {
       </div>
       <ConfirmDialog
         open={pendingPasswordReset !== null}
-        title="طھط£ظƒظٹط¯ ط¥ط¹ط§ط¯ط© طھط¹ظٹظٹظ† ظƒظ„ظ…ط© ط§ظ„ظ…ط±ظˆط±"
+        title="تأكيد إعادة تعيين كلمة المرور"
         description={
           pendingPasswordReset
-            ? `ط³ظٹطھظ… طھط¹ظٹظٹظ† ظƒظ„ظ…ط© ظ…ط±ظˆط± ظ…ط¤ظ‚طھط© ظ„ظ„ظ…ظˆط¸ظپ ${pendingPasswordReset.name} ظ…ط¹ ط·ظ„ط¨ طھط؛ظٹظٹط±ظ‡ط§ ط¹ظ†ط¯ ط£ظˆظ„ ط¯ط®ظˆظ„.`
+            ? `سيتم تعيين كلمة مرور مؤقتة للموظف ${pendingPasswordReset.name} مع طلب تغييرها عند أول دخول.`
             : ""
         }
-        confirmLabel="ط¥ط¹ط§ط¯ط© ط§ظ„طھط¹ظٹظٹظ†"
-        cancelLabel="ط¥ظ„ط؛ط§ط،"
+        confirmLabel="إعادة التعيين"
+        cancelLabel="إلغاء"
         tone="primary"
         onCancel={() => setPendingPasswordReset(null)}
         onConfirm={() => void (pendingPasswordReset ? resetPassword(pendingPasswordReset) : Promise.resolve())}
       />
       <ConfirmDialog
         open={pendingDeleteEmployee !== null}
-        title="طھط£ظƒظٹط¯ ط­ط°ظپ ط§ظ„ظ…ظˆط¸ظپ"
+        title="تأكيد حذف الموظف"
         description={
           pendingDeleteEmployee
-            ? `ط³ظٹطھظ… ط­ط°ظپ ط­ط³ط§ط¨ ${pendingDeleteEmployee.name} ظ†ظ‡ط§ط¦ظٹظ‹ط§ ظ…ظ† ط§ظ„ط³ط¬ظ„ ط¨ط¹ط¯ ط§ظ„طھط£ظƒظٹط¯.`
+            ? `سيتم حذف حساب ${pendingDeleteEmployee.name} نهائيًا من السجل بعد التأكيد.`
             : ""
         }
-        confirmLabel="ط­ط°ظپ"
-        cancelLabel="ط¥ظ„ط؛ط§ط،"
+        confirmLabel="حذف"
+        cancelLabel="إلغاء"
         tone="danger"
         onCancel={() => setPendingDeleteEmployee(null)}
         onConfirm={() => void (pendingDeleteEmployee ? removeEmployee(pendingDeleteEmployee) : Promise.resolve())}
@@ -673,3 +673,4 @@ function InfoCard({ title, value }: { title: string; value: string }) {
     </div>
   );
 }
+

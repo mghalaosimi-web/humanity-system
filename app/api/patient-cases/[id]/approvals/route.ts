@@ -1,96 +1,143 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiAccess } from "@/lib/guards";
+import { syncPatientCaseFinancials } from "@/lib/patient-case-finance";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
-export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const resolvedParams = await params;
+const OPEN_APPROVAL_TYPES = new Set(["اعتماد مفتوح", "مفتوح"]);
+
+async function requireCasesOrFinanceRead(request: NextRequest) {
   const actor = await requireApiAccess(request, "cases", "read").catch(() => null);
-  
-  if (actor instanceof NextResponse) {
-    const actor2 = await requireApiAccess(request, "finance", "read").catch(() => null);
-    if (actor2 instanceof NextResponse) return actor2;
-  }
+  if (!(actor instanceof NextResponse) && actor) return actor;
+  const financeActor = await requireApiAccess(request, "finance", "read");
+  return financeActor;
+}
+
+async function requireCasesOrFinanceCreate(request: NextRequest) {
+  const actor = await requireApiAccess(request, "finance", "create").catch(() => null);
+  if (!(actor instanceof NextResponse) && actor) return actor;
+  const casesActor = await requireApiAccess(request, "cases", "create");
+  return casesActor;
+}
+
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const actor = await requireCasesOrFinanceRead(request);
+  if (actor instanceof NextResponse) return actor;
+
+  const resolvedParams = await params;
 
   try {
-    const caseId = parseInt(resolvedParams.id);
+    const caseId = Number.parseInt(resolvedParams.id, 10);
     const approvals = await prisma.patientCaseApproval.findMany({
       where: { caseId },
-      orderBy: { createdAt: 'desc' },
-      include: { approvedBy: { select: { name: true } } }
+      orderBy: { createdAt: "desc" },
+      include: { approvedBy: { select: { id: true, name: true } } },
     });
 
     return NextResponse.json({ data: approvals });
   } catch (error: any) {
+    console.error("Error fetching approvals:", error);
     return NextResponse.json({ error: "Failed to fetch approvals" }, { status: 500 });
   }
 }
 
-export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const actor = await requireCasesOrFinanceCreate(request);
+  if (actor instanceof NextResponse) return actor;
+
   const resolvedParams = await params;
-  // Let's allow cases create or finance create
-  let actor = await requireApiAccess(request, "finance", "create").catch(() => null);
-  if (actor instanceof NextResponse) {
-     actor = await requireApiAccess(request, "cases", "create");
-     if (actor instanceof NextResponse) return actor;
-  }
-  if (!actor || actor instanceof NextResponse) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
 
   try {
-    const caseId = parseInt(resolvedParams.id);
-    const body = await request.json();
-    const { type, amount, hasLimit, dayLimit, includedServices, reason, notes } = body;
+    const caseId = Number.parseInt(resolvedParams.id, 10);
+    const body = (await request.json()) as Record<string, unknown>;
+    const type = String(body.type ?? "").trim();
+    const amount = Number(body.amount ?? 0);
+    const includedServices = Array.isArray(body.includedServices)
+      ? body.includedServices.map((item) => String(item).trim()).filter(Boolean).join("، ")
+      : String(body.includedServices ?? "").trim();
+    const notes = String(body.notes ?? "").trim() || null;
+    const reason = String(body.reason ?? "").trim() || null;
+    const dayLimit = body.dayLimit ? Number(body.dayLimit) : null;
+    const hasLimit =
+      body.hasLimit === undefined
+        ? !OPEN_APPROVAL_TYPES.has(type)
+        : Boolean(body.hasLimit);
 
-    const approvalNumber = `APP-${Date.now()}`;
+    if (!caseId || !type) {
+      return NextResponse.json({ error: "Case ID and approval type are required" }, { status: 400 });
+    }
+
+    const patientCase = await prisma.patientCase.findUnique({
+      where: { id: caseId },
+      include: { patient: { select: { fullName: true } } },
+    });
+
+    if (!patientCase) {
+      return NextResponse.json({ error: "Case not found" }, { status: 404 });
+    }
 
     const approval = await prisma.patientCaseApproval.create({
       data: {
         caseId,
-        approvalNumber,
+        approvalNumber: `APP-${Date.now()}`,
         type,
-        amount: amount ? parseFloat(amount.toString()) : 0,
-        hasLimit: hasLimit ?? true,
-        dayLimit: dayLimit ? parseInt(dayLimit.toString()) : null,
-        includedServices,
+        amount,
+        hasLimit,
+        dayLimit,
+        includedServices: includedServices || null,
         reason,
         notes,
         approvedById: actor.id,
-        status: "نشط"
-      }
-    });
-
-    // Update case total approved amount
-    await prisma.patientCase.update({
-      where: { id: caseId },
-      data: { approvedAmount: { increment: approval.amount } }
+        status: "نشط",
+      },
     });
 
     await prisma.timeline.create({
       data: {
         caseId,
-        action: "تمت إضافة اعتماد",
-        description: `تم اعتماد مبلغ ${approval.amount} للحالة (${type})`,
+        action: "إضافة اعتماد مالي",
+        description: [
+          `تمت إضافة اعتماد من نوع ${type} بمبلغ ${amount}.`,
+          includedServices ? `البنود المشمولة: ${includedServices}.` : null,
+          dayLimit ? `عدد الأيام: ${dayLimit}.` : null,
+          reason ? `السبب: ${reason}.` : null,
+        ]
+          .filter(Boolean)
+          .join(" "),
         createdById: actor.id,
-      }
+      },
     });
 
     await prisma.auditLog.create({
       data: {
         action: "إضافة",
-        module: "الاعتمادات_مرضى",
-        entityId: approval.id.toString(),
+        module: "اعتمادات المرضى",
+        entityId: String(approval.id),
         entityName: approval.approvalNumber,
         actorId: actor.id,
         actorName: actor.name,
-        details: `إضافة اعتماد بقيمة ${approval.amount} للحالة ${caseId}`
-      }
+        details: `إضافة اعتماد للحالة ${caseId} الخاصة بالمريض ${patientCase.patient.fullName}`,
+      },
     });
 
-    return NextResponse.json({ data: approval, message: "تم إضافة الاعتماد بنجاح" }, { status: 201 });
+    await syncPatientCaseFinancials(prisma, caseId);
+
+    return NextResponse.json(
+      { data: approval, message: "تمت إضافة الاعتماد بنجاح" },
+      { status: 201 },
+    );
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to add approval" }, { status: 500 });
+    console.error("Error creating approval:", error);
+    return NextResponse.json(
+      { error: error.message || "Failed to add approval" },
+      { status: 500 },
+    );
   }
 }

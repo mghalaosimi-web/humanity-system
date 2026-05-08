@@ -25,7 +25,45 @@ export async function GET(request: NextRequest) {
       },
       orderBy: { createdAt: 'desc' },
       include: {
-        cases: true,
+        cases: {
+          include: {
+            disease: true,
+            approvals: {
+              select: {
+                id: true,
+                amount: true,
+                createdAt: true,
+              },
+              orderBy: { createdAt: "desc" },
+            },
+            expenses: {
+              select: {
+                id: true,
+                amount: true,
+                total: true,
+                quantity: true,
+                category: true,
+                createdAt: true,
+              },
+              orderBy: { createdAt: "desc" },
+            },
+            services: {
+              include: {
+                service: {
+                  select: {
+                    id: true,
+                    name: true,
+                    category: true,
+                    defaultPrice: true,
+                  },
+                },
+              },
+              orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+              take: 5,
+            },
+          },
+          orderBy: { createdAt: "desc" },
+        },
       }
     });
 

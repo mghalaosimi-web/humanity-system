@@ -79,63 +79,63 @@ export default function SuppliesPage() {
     supplyType: item.supplyType,
     supplyName: item.supplyName,
     price: formatCurrency(item.price),
-    notes: item.notes || "ظ„ط§ ظٹظˆط¬ط¯",
+    notes: item.notes || "لا يوجد",
     createdAt: formatExportDate(item.createdAt),
   }));
 
   const handleExportExcel = async () => {
     await downloadExcelWorkbook("supplies-report.xlsx", [
       {
-        name: "ط§ظ„ظ…ط³طھظ„ط²ظ…ط§طھ",
+        name: "المستلزمات",
         rows: exportRows.map((item) => ({
-          "ط§ط³ظ… ط§ظ„ظ…ط±ظٹط¶": item.patientName,
-          "ط§ظ„ظ…طµط¯ط±": item.patientSource,
-          "ط§ظ„ظ†ظˆط¹": item.supplyType,
-          "ط§ظ„ظ…ط³طھظ„ط²ظ…": item.supplyName,
-          "ط§ظ„ط³ط¹ط±": item.price,
-          "ظ…ظ„ط§ط­ط¸ط§طھ": item.notes,
-          "ط§ظ„طھط§ط±ظٹط®": item.createdAt,
+          "اسم المريض": item.patientName,
+          "المصدر": item.patientSource,
+          "النوع": item.supplyType,
+          "المستلزم": item.supplyName,
+          "السعر": item.price,
+          "ملاحظات": item.notes,
+          "التاريخ": item.createdAt,
         })),
       },
     ]);
 
-    toast.success("طھظ… طھطµط¯ظٹط± ط§ظ„ظ…ط³طھظ„ط²ظ…ط§طھ", "طھظ… ط¥ظ†ط´ط§ط، ظ…ظ„ظپ Excel ط¨ط§ظ„ظ…ط³طھظ„ط²ظ…ط§طھ ط§ظ„ط·ط¨ظٹط© ط§ظ„ط­ط§ظ„ظٹط©.");
+    toast.success("تم تصدير المستلزمات", "تم إنشاء ملف Excel بالمستلزمات الطبية الحالية.");
   };
 
   const handleExportPdf = () => {
     openPdfReport({
-      title: "طھظ‚ط±ظٹط± ط§ظ„ظ…ط³طھظ„ط²ظ…ط§طھ ط§ظ„ط·ط¨ظٹط©",
+      title: "تقرير المستلزمات الطبية",
       fileName: "supplies-report",
       filtersLabel:
         [
-          search.trim() ? `ط¨ط­ط«: ${search.trim()}` : null,
-          filter !== "all" ? `ط§ظ„ظ†ظˆط¹: ${filter}` : null,
+          search.trim() ? `بحث: ${search.trim()}` : null,
+          filter !== "all" ? `النوع: ${filter}` : null,
         ]
           .filter(Boolean)
-          .join(" - ") || "ظƒظ„ ط§ظ„ط³ط¬ظ„ط§طھ",
+          .join(" - ") || "كل السجلات",
       stats: [
-        { label: "ط¹ط¯ط¯ ط§ظ„ط³ط¬ظ„ط§طھ", value: filteredSupplies.length.toString() },
+        { label: "عدد السجلات", value: filteredSupplies.length.toString() },
         {
-          label: "ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„طھظƒظ„ظپط©",
+          label: "إجمالي التكلفة",
           value: formatCurrency(
             filteredSupplies.reduce((sum, item) => sum + item.price, 0),
           ),
         },
       ],
       columns: [
-        { key: "patientName", label: "ط§ط³ظ… ط§ظ„ظ…ط±ظٹط¶" },
-        { key: "patientSource", label: "ط§ظ„ظ…طµط¯ط±" },
-        { key: "supplyType", label: "ط§ظ„ظ†ظˆط¹" },
-        { key: "supplyName", label: "ط§ظ„ظ…ط³طھظ„ط²ظ…" },
-        { key: "price", label: "ط§ظ„ط³ط¹ط±" },
-        { key: "notes", label: "ظ…ظ„ط§ط­ط¸ط§طھ" },
-        { key: "createdAt", label: "ط§ظ„طھط§ط±ظٹط®" },
+        { key: "patientName", label: "اسم المريض" },
+        { key: "patientSource", label: "المصدر" },
+        { key: "supplyType", label: "النوع" },
+        { key: "supplyName", label: "المستلزم" },
+        { key: "price", label: "السعر" },
+        { key: "notes", label: "ملاحظات" },
+        { key: "createdAt", label: "التاريخ" },
       ],
       rows: exportRows,
-      note: "طھظ‚ط±ظٹط± ط§ظ„ظ…ط³طھظ„ط²ظ…ط§طھ ط§ظ„ط·ط¨ظٹط© ظ…ط®طµطµ ظ„ظ„ط·ط¨ط§ط¹ط© ظˆط§ظ„ط£ط±ط´ظپط© ظˆط§ظ„ظ…طھط§ط¨ط¹ط© ط§ظ„طھط´ط؛ظٹظ„ظٹط©.",
+      note: "تقرير المستلزمات الطبية مخصص للطباعة والأرشفة والمتابعة التشغيلية.",
     });
 
-    toast.success("طھظ… طھط¬ظ‡ظٹط² PDF", "ظپطھط­ ط§ظ„ظ†ط¸ط§ظ… ظ†ط³ط®ط© ط¬ط§ظ‡ط²ط© ظ„ظ„ط·ط¨ط§ط¹ط© ظˆط§ظ„ط­ظپط¸ ظƒظ…ظ„ظپ PDF.");
+    toast.success("تم تجهيز PDF", "فتح النظام نسخة جاهزة للطباعة والحفظ كملف PDF.");
   };
 
   const changeForm = (field: keyof MedicalSupplyFormValues, value: string) => {
@@ -149,7 +149,7 @@ export default function SuppliesPage() {
 
   const saveSupply = async () => {
     if (!form.patientName || !form.supplyType || !form.supplyName) {
-      toast.error("ط¨ظٹط§ظ†ط§طھ ط§ظ„ظ…ط³طھظ„ط²ظ… ظ†ط§ظ‚طµط©", "ط£ط¯ط®ظ„ ط§ط³ظ… ط§ظ„ظ…ط±ظٹط¶ ظˆظ†ظˆط¹ ط§ظ„ظ…ط³طھظ„ط²ظ… ظˆط§ط³ظ… ط§ظ„ظ…ط³طھظ„ط²ظ….");
+      toast.error("بيانات المستلزم ناقصة", "أدخل اسم المريض ونوع المستلزم واسم المستلزم.");
       return;
     }
 
@@ -178,22 +178,22 @@ export default function SuppliesPage() {
       try {
         const updatedRecord = await updateRecord(editingId, record as unknown as Record<string, unknown>);
         addAuditEntry({
-          action: "طھط¹ط¯ظٹظ„",
-          module: "ط§ظ„ظ…ط³طھظ„ط²ظ…ط§طھ ط§ظ„ط·ط¨ظٹط©",
+          action: "تعديل",
+          module: "المستلزمات الطبية",
           entityId: updatedRecord.id,
           entityName: updatedRecord.patientName,
           actor: user,
-          details: `طھط¹ط¯ظٹظ„ ظ…ط³طھظ„ط²ظ… ط·ط¨ظٹ: ${updatedRecord.supplyName}.`,
+          details: `تعديل مستلزم طبي: ${updatedRecord.supplyName}.`,
         });
       } catch (error) {
         const message =
-          error instanceof Error ? error.message : "طھط¹ط°ط± طھط¹ط¯ظٹظ„ ط§ظ„ظ…ط³طھظ„ط²ظ… ط§ظ„ط·ط¨ظٹ.";
+          error instanceof Error ? error.message : "تعذر تعديل المستلزم الطبي.";
         setErrorMessage(message);
-        toast.error("ظپط´ظ„ طھط¹ط¯ظٹظ„ ط§ظ„ظ…ط³طھظ„ط²ظ…", message);
+        toast.error("فشل تعديل المستلزم", message);
         setIsSubmitting(false);
         return;
       }
-      toast.success("طھظ… طھط¹ط¯ظٹظ„ ط§ظ„ظ…ط³طھظ„ط²ظ…", `طھظ… طھط­ط¯ظٹط« ${record.supplyName} ط¨ظ†ط¬ط§ط­.`);
+      toast.success("تم تعديل المستلزم", `تم تحديث ${record.supplyName} بنجاح.`);
     } else {
       try {
         const createPayload = Object.fromEntries(
@@ -201,22 +201,22 @@ export default function SuppliesPage() {
         ) as Omit<MedicalSupplyRecord, "id">;
         const createdRecord = await createRecord(createPayload);
         addAuditEntry({
-          action: "ط¥ط¶ط§ظپط©",
-          module: "ط§ظ„ظ…ط³طھظ„ط²ظ…ط§طھ ط§ظ„ط·ط¨ظٹط©",
+          action: "إضافة",
+          module: "المستلزمات الطبية",
           entityId: createdRecord.id,
           entityName: createdRecord.patientName,
           actor: user,
-          details: `ط¥ط¶ط§ظپط© ظ…ط³طھظ„ط²ظ… ط·ط¨ظٹ: ${createdRecord.supplyName}.`,
+          details: `إضافة مستلزم طبي: ${createdRecord.supplyName}.`,
         });
       } catch (error) {
         const message =
-          error instanceof Error ? error.message : "طھط¹ط°ط± ط¥ط¶ط§ظپط© ط§ظ„ظ…ط³طھظ„ط²ظ… ط§ظ„ط·ط¨ظٹ.";
+          error instanceof Error ? error.message : "تعذر إضافة المستلزم الطبي.";
         setErrorMessage(message);
-        toast.error("ظپط´ظ„ ط¥ط¶ط§ظپط© ط§ظ„ظ…ط³طھظ„ط²ظ…", message);
+        toast.error("فشل إضافة المستلزم", message);
         setIsSubmitting(false);
         return;
       }
-      toast.success("طھظ…طھ ط¥ط¶ط§ظپط© ط§ظ„ظ…ط³طھظ„ط²ظ…", `طھظ… ط­ظپط¸ ${record.supplyName} ظپظٹ ظ‚ط§ط¹ط¯ط© ط§ظ„ط¨ظٹط§ظ†ط§طھ.`);
+      toast.success("تمت إضافة المستلزم", `تم حفظ ${record.supplyName} في قاعدة البيانات.`);
     }
 
     setErrorMessage("");
@@ -254,27 +254,27 @@ export default function SuppliesPage() {
       await deleteRecord(id);
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "طھط¹ط°ط± ط­ط°ظپ ط§ظ„ظ…ط³طھظ„ط²ظ… ط§ظ„ط·ط¨ظٹ.";
+        error instanceof Error ? error.message : "تعذر حذف المستلزم الطبي.";
       setErrorMessage(message);
-      toast.error("ظپط´ظ„ ط­ط°ظپ ط§ظ„ظ…ط³طھظ„ط²ظ…", message);
+      toast.error("فشل حذف المستلزم", message);
       setPendingDeleteId(null);
       setActiveDeleteId(null);
       return;
     }
     addAuditEntry({
-      action: "ط­ط°ظپ",
-      module: "ط§ظ„ظ…ط³طھظ„ط²ظ…ط§طھ ط§ظ„ط·ط¨ظٹط©",
+      action: "حذف",
+      module: "المستلزمات الطبية",
       entityId: id,
       entityName: deletedSupply?.patientName,
       actor: user,
-      details: `ط­ط°ظپ ظ…ط³طھظ„ط²ظ… ط·ط¨ظٹ ط¨ط¹ط¯ ط§ظ„طھط£ظƒظٹط¯: ${deletedSupply?.supplyName ?? "ط؛ظٹط± ظ…ط­ط¯ط¯"}.`,
+      details: `حذف مستلزم طبي بعد التأكيد: ${deletedSupply?.supplyName ?? "غير محدد"}.`,
     });
     if (editingId === id) {
       resetForm();
     }
     setPendingDeleteId(null);
     setActiveDeleteId(null);
-    toast.success("طھظ… ط­ط°ظپ ط§ظ„ظ…ط³طھظ„ط²ظ…", `طھظ… ط­ط°ظپ ${deletedSupply?.supplyName ?? "ط§ظ„ظ…ط³طھظ„ط²ظ…"} ط¨ظ†ط¬ط§ط­.`);
+    toast.success("تم حذف المستلزم", `تم حذف ${deletedSupply?.supplyName ?? "المستلزم"} بنجاح.`);
   };
 
   return (
@@ -283,14 +283,14 @@ export default function SuppliesPage() {
         <div className="space-y-8">
           <section className="glass-panel rounded-[2rem] p-6">
             <p className="text-sm font-bold text-[var(--accent)]">
-              ط§ظ„ظ…ط³طھظ„ط²ظ…ط§طھ ط§ظ„ط·ط¨ظٹط©
+              المستلزمات الطبية
             </p>
             <h1 className="mt-2 text-3xl font-black">
-              ط¥ط¯ط§ط±ط© ط§ظ„ط£ط¬ظ‡ط²ط© ظˆط§ظ„ط£ط¯ظˆط§طھ ط§ظ„ط¬ط±ط§ط­ظٹط© ظˆط§ظ„ط¹ظ…ظ„ظٹط§طھ
+              إدارة الأجهزة والأدوات الجراحية والعمليات
             </h1>
             <p className="mt-3 max-w-4xl leading-8 text-[var(--text-muted)]">
-              ظˆط­ط¯ط© ظ…ط³طھظ‚ظ„ط© ط¹ظ† ط§ظ„طµظٹط¯ظ„ظٹط© ظ„طھظˆط«ظٹظ‚ ط§ظ„ط£ط¬ظ‡ط²ط© ظˆط§ظ„ظ…ط³طھظ„ط²ظ…ط§طھ ظˆط§ظ„ط¹ظ…ظ„ظٹط§طھطŒ
-              ظˆط±ط¨ط· طھظƒظ„ظپطھظ‡ط§ ط¨ط§ظ„ط­ط§ظ„ط§طھ ط£ظˆ ط§ظ„ط³ط¬ظ†ط§ط، ظˆط¥ط¯ط®ط§ظ„ظ‡ط§ ط¶ظ…ظ† ط§ظ„ظ…ط§ظ„ظٹط© ظˆط§ظ„طھظ‚ط§ط±ظٹط±.
+              وحدة مستقلة عن الصيدلية لتوثيق الأجهزة والمستلزمات والعمليات،
+              وربط تكلفتها بالحالات أو السجناء وإدخالها ضمن المالية والتقارير.
             </p>
           </section>
 
@@ -302,7 +302,7 @@ export default function SuppliesPage() {
             </div>
           ) : null}
 
-          {!isReady ? <LoadingBlock label="ط¬ط§ط±ظٹ طھط­ظ…ظٹظ„ ط§ظ„ظ…ط³طھظ„ط²ظ…ط§طھ ط§ظ„ط·ط¨ظٹط©..." /> : null}
+          {!isReady ? <LoadingBlock label="جاري تحميل المستلزمات الطبية..." /> : null}
 
           <SupplyForm
             form={form}
@@ -318,9 +318,9 @@ export default function SuppliesPage() {
             <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
               <div>
                 <p className="text-sm font-bold text-[var(--accent)]">
-                  ط³ط¬ظ„ ط§ظ„ظ…ط³طھظ„ط²ظ…ط§طھ
+                  سجل المستلزمات
                 </p>
-                <h2 className="text-2xl font-black">ط¨ط­ط« ظˆظپظ„طھط±ط©</h2>
+                <h2 className="text-2xl font-black">بحث وفلترة</h2>
               </div>
               <div className="flex w-full flex-col gap-3 lg:max-w-4xl lg:flex-row lg:items-end lg:justify-end">
                 <ExportActions
@@ -330,7 +330,7 @@ export default function SuppliesPage() {
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="ط¨ط­ط« ط¨ط§ط³ظ… ط§ظ„ظ…ط±ظٹط¶ ط£ظˆ ط§ظ„ظ…ط³طھظ„ط²ظ… ط£ظˆ ط§ظ„ظ…ظ„ط§ط­ط¸ط§طھ"
+                  placeholder="بحث باسم المريض أو المستلزم أو الملاحظات"
                   className={fieldClass}
                 />
                 <select
@@ -338,18 +338,18 @@ export default function SuppliesPage() {
                   onChange={(event) => setFilter(event.target.value)}
                   className={fieldClass}
                 >
-                  <option value="all">ظƒظ„ ط§ظ„ط£ظ†ظˆط§ط¹</option>
-                  <option value="ط¬ظ‡ط§ط²">ط£ط¬ظ‡ط²ط©</option>
-                  <option value="ط£ط¯ط§ط© ط¬ط±ط§ط­ظٹط©">ط£ط¯ظˆط§طھ ط¬ط±ط§ط­ظٹط©</option>
-                  <option value="ط¹ظ…ظ„ظٹط©">ط¹ظ…ظ„ظٹط§طھ</option>
+                  <option value="all">كل الأنواع</option>
+                  <option value="جهاز">أجهزة</option>
+                  <option value="أداة جراحية">أدوات جراحية</option>
+                  <option value="عملية">عمليات</option>
                 </select>
               </div>
             </div>
             <div className="mt-6">
               {isReady && filteredSupplies.length === 0 ? (
                 <EmptyState
-                  title="ظ„ط§ طھظˆط¬ط¯ ظ…ط³طھظ„ط²ظ…ط§طھ ظ…ط·ط§ط¨ظ‚ط©"
-                  description="ط¬ط±ظ‘ط¨ طھط؛ظٹظٹط± ط§ظ„ظپظ„طھط±ط© ط£ظˆ ط£ط¶ظپ ظ…ط³طھظ„ط²ظ…ظ‹ط§ ط·ط¨ظٹظ‹ط§ ط¬ط¯ظٹط¯ظ‹ط§."
+                  title="لا توجد مستلزمات مطابقة"
+                  description="جرّب تغيير الفلترة أو أضف مستلزمًا طبيًا جديدًا."
                 />
               ) : (
                 <SuppliesTable
@@ -359,7 +359,7 @@ export default function SuppliesPage() {
                 />
               )}
               {activeDeleteId ? (
-                <p className="mt-3 text-sm font-bold text-amber-300">ط¬ط§ط±ظٹ ط­ط°ظپ ط§ظ„ظ…ط³طھظ„ط²ظ… ط§ظ„ظ…ط­ط¯ط¯...</p>
+                <p className="mt-3 text-sm font-bold text-amber-300">جاري حذف المستلزم المحدد...</p>
               ) : null}
             </div>
           </section>
@@ -367,14 +367,14 @@ export default function SuppliesPage() {
       </div>
       <ConfirmDialog
         open={pendingDeleteId !== null}
-        title="?????????? ?????? ????????????????"
-        description="???????? ?????? ?????? ???????????????? ?????????? ???? ??????????."
-        confirmLabel="??????"
-        cancelLabel="??????????"
+        title="تأكيد حذف المستلزم"
+        description="سيتم حذف هذا السجل من المستلزمات الطبية بعد التأكيد."
+        confirmLabel="حذف"
+        cancelLabel="إلغاء"
         tone="danger"
         onCancel={() => {
           setPendingDeleteId(null);
-          toast.info("???? ?????????? ??????????", "???? ?????? ?????? ???? ????????????.");
+          toast.info("تم إلغاء الحذف", "بقي سجل المستلزم الطبي بدون تغيير.");
         }}
         onConfirm={() => void removeSupply()}
       />
@@ -384,3 +384,4 @@ export default function SuppliesPage() {
 
 const fieldClass =
   "w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]/60";
+

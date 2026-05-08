@@ -16,28 +16,28 @@ export default function PrisonersStats({ prisoners }: PrisonersStatsProps) {
     usedAmount >= approvedAmount;
   const stats = [
     {
-      title: "ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ط³ط¬ظ†ط§ط،",
+      title: "إجمالي السجناء",
       value: prisoners.length.toString(),
-      hint: "ظƒظ„ ط§ظ„ط³ط¬ظ†ط§ط، ط§ظ„ط®ط§ط±ط¬ظٹظ† ظ„ظ„ط¹ظ„ط§ط¬",
+      hint: "كل السجناء الخارجين للعلاج",
     },
     {
-      title: "ط§ظ„ظ…ط­ظˆظ„ظˆظ† ط¥ظ„ظ‰ طµظ†ط¹ط§ط،",
+      title: "المحولون إلى صنعاء",
       value: prisoners.filter((item) => item.referredToSanaa).length.toString(),
-      hint: "ط­ط§ظ„ط§طھ طھط­ظˆظٹظ„ ط®ط§طµط© ط؛ط§ظ„ط¨ظ‹ط§ ط£ط¹ظ„ظ‰ طھظƒظ„ظپط©",
+      hint: "حالات تحويل خاصة غالبًا أعلى تكلفة",
     },
     {
-      title: "ظ‚ط§ط±ط¨ ط¹ظ„ظ‰ ط§ظ„ط§ظ†طھظ‡ط§ط،",
+      title: "قارب على الانتهاء",
       value: prisoners
         .filter((item) => isEndingSoon(item.approvedAmount, item.usedAmount, item.approvedType))
         .length.toString(),
-      hint: "ط§ط³طھظ‡ظ„ط§ظƒ 80% ط£ظˆ ط£ظƒط«ط± ظ…ظ† ط§ظ„ط§ط¹طھظ…ط§ط¯",
+      hint: "استهلاك 80% أو أكثر من الاعتماد",
     },
     {
-      title: "ط§ط¹طھظ…ط§ط¯ط§طھ ظ…ظ†طھظ‡ظٹط©",
+      title: "اعتمادات منتهية",
       value: prisoners
         .filter((item) => isEnded(item.approvedAmount, item.usedAmount, item.approvedType))
         .length.toString(),
-      hint: "طھط­طھط§ط¬ ظ‚ط±ط§ط± طھظ…ط¯ظٹط¯ ط£ظˆ ط¥ط؛ظ„ط§ظ‚",
+      hint: "تحتاج قرار تمديد أو إغلاق",
     },
   ];
 
@@ -55,3 +55,4 @@ export default function PrisonersStats({ prisoners }: PrisonersStatsProps) {
     </div>
   );
 }
+

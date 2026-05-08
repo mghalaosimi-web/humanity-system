@@ -12,8 +12,8 @@ export const MANAGER_ROLE = USER_ROLES[1];
 
 export const SECTION_LABELS: Record<AppSection, string> = {
   dashboard: "الرئيسية",
-  patients: "المرضى",
-  cases: "الحالات",
+  patients: "المرضى والحالات الطبية",
+  cases: "تقرير الحالات",
   prisoners: "السجناء",
   employees: "المستخدمون",
   finance: "المالية",
@@ -25,7 +25,7 @@ export const SECTION_LABELS: Record<AppSection, string> = {
   activity: "سجل النشاط",
   chat: "المحادثات",
   ai: "المساعد الذكي",
-  hospitalServices: "الخدمات الطبية",
+  hospitalServices: "تعريف الخدمات الطبية",
   settings: "الإعدادات",
   workflow: "سير العمل",
 };

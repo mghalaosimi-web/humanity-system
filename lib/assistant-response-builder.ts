@@ -15,7 +15,7 @@ export async function buildAssistantResponse(parsed: ParsedQuery, user: AuthSess
   const isManager = user.role === USER_ROLES[1] || user.role === USER_ROLES[0] || user.role === USER_ROLES[2];
 
   const res: AssistantResponse = {
-    summary: "ظ„ظ… ط£طھظ…ظƒظ† ظ…ظ† ط§ظ„ط¹ط«ظˆط± ط¹ظ„ظ‰ ط¥ط¬ط§ط¨ط© ط¯ظ‚ظٹظ‚ط© ظ„ط³ط¤ط§ظ„ظƒ.",
+    summary: "لم أتمكن من العثور على إجابة دقيقة لسؤالك.",
     numbers: [],
     details: "",
     warnings: [],
@@ -25,7 +25,7 @@ export async function buildAssistantResponse(parsed: ParsedQuery, user: AuthSess
   switch (parsed.intent) {
     case "patient_status": {
       if (!isManager && !canUserPerform(user as any, "cases", "read")) {
-        throw new Error("ط¹ط°ط±ط§ظ‹طŒ ظ„ظٹط³ ظ„ط¯ظٹظƒ طµظ„ط§ط­ظٹط© ظ„ظ„ط§ط·ظ„ط§ط¹ ط¹ظ„ظ‰ ط¨ظٹط§ظ†ط§طھ ط§ظ„ظ…ط±ط¶ظ‰.");
+        throw new Error("عذراً، ليس لديك صلاحية للاطلاع على بيانات المرضى.");
       }
       
       const pName = parsed.entities.patientName || parsed.original;
@@ -36,16 +36,16 @@ export async function buildAssistantResponse(parsed: ParsedQuery, user: AuthSess
       });
 
       if (patients.length === 0) {
-        res.summary = `ظ„ظ… ط£ط¬ط¯ ط£ظٹ ظ…ط±ظٹط¶ ط¨ط§ط³ظ… ظ…ط´ط§ط¨ظ‡ ظ„ظ€ "${pName}".`;
+        res.summary = `لم أجد أي مريض باسم مشابه لـ "${pName}".`;
         return res;
       }
 
       const p = patients[0];
-      res.summary = `ظˆط¬ط¯طھ ط§ظ„ظ…ط±ظٹط¶ ${p.fullName}. ظ„ط¯ظٹظ‡ ${p.cases.length} ط­ط§ظ„ط©/ط­ط§ظ„ط§طھ ط·ط¨ظٹط© ظ…ط³ط¬ظ„ط©.`;
-      res.details = `ط±ظ‚ظ… ط§ظ„ظ‡ط§طھظپ: ${p.phone || 'ط؛ظٹط± ظ…ط³ط¬ظ„'}. ط§ظ„ظ…ط­ط§ظپط¸ط©: ${p.city || 'ط؛ظٹط± ظ…ط³ط¬ظ„'}.`;
+      res.summary = `وجدت المريض ${p.fullName}. لديه ${p.cases.length} حالة/حالات طبية مسجلة.`;
+      res.details = `رقم الهاتف: ${p.phone || 'غير مسجل'}. المحافظة: ${p.city || 'غير مسجل'}.`;
       
       p.cases.forEach((c: any) => {
-        res.relatedLinks.push({ title: `ط­ط§ظ„ط© #${c.id} - ${c.disease?.name || 'غير محدد'}`, url: `/patients/${p.id}` });
+        res.relatedLinks.push({ title: `حالة #${c.id} - ${c.disease?.name || "غير محدد"}`, url: `/patients/${p.id}` });
       });
 
       break;
@@ -54,12 +54,12 @@ export async function buildAssistantResponse(parsed: ParsedQuery, user: AuthSess
     case "case_cost": 
     case "case_remaining": {
       if (!isManager && !canUserPerform(user as any, "finance", "read")) {
-        throw new Error("ط¹ط°ط±ط§ظ‹طŒ ظ„ظٹط³ ظ„ط¯ظٹظƒ طµظ„ط§ط­ظٹط© ظ„ظ„ط§ط·ظ„ط§ط¹ ط¹ظ„ظ‰ ط§ظ„ط³ط¬ظ„ط§طھ ط§ظ„ظ…ط§ظ„ظٹط©.");
+        throw new Error("عذراً، ليس لديك صلاحية للاطلاع على السجلات المالية.");
       }
 
       const cNumber = parsed.entities.caseNumber;
       if (!cNumber) {
-        res.summary = "ظٹط±ط¬ظ‰ طھط²ظˆظٹط¯ظٹ ط¨ط±ظ‚ظ… ط§ظ„ط­ط§ظ„ط© ط¨ط§ظ„ط¶ط¨ط· ظ„ظ„ط¨ط­ط« ط¹ظ† ط§ظ„طھظƒظ„ظپط©.";
+        res.summary = "يرجى تزويدي برقم الحالة بالضبط للبحث عن التكلفة.";
         return res;
       }
 
@@ -73,7 +73,7 @@ export async function buildAssistantResponse(parsed: ParsedQuery, user: AuthSess
       });
 
       if (!caseRecord) {
-        res.summary = `ظ„ظ… ط£ط¬ط¯ ط­ط§ظ„ط© طھط­ظ…ظ„ ط§ظ„ط±ظ‚ظ… "${cNumber}".`;
+        res.summary = `لم أجد حالة تحمل الرقم "${cNumber}".`;
         return res;
       }
 
@@ -81,19 +81,19 @@ export async function buildAssistantResponse(parsed: ParsedQuery, user: AuthSess
       const totalSpent = caseRecord.expenses.reduce((acc: number, curr: any) => acc + Number(curr.amount || 0), 0);
       const remaining = totalApproved - totalSpent;
 
-      res.summary = `ظ…ظ„ط®طµ ط§ظ„طھظƒظ„ظپط© ظ„ظ„ط­ط§ظ„ط© ط±ظ‚ظ… ${caseRecord.caseNumber} (ط§ظ„ظ…ط±ظٹط¶: ${caseRecord.name || 'ط؛ظٹط± ظ…ط¹ط±ظˆظپ'}):`;
+      res.summary = `ملخص التكلفة للحالة رقم ${caseRecord.caseNumber} (المريض: ${caseRecord.name || 'غير معروف'}):`;
       res.numbers = [
-        { label: "ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ط§ط¹طھظ…ط§ط¯ط§طھ", value: totalApproved },
-        { label: "ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ظ…طµط±ظˆظپط§طھ", value: totalSpent },
-        { label: "ط§ظ„ظ…طھط¨ظ‚ظٹ", value: remaining }
+        { label: "إجمالي الاعتمادات", value: totalApproved },
+        { label: "إجمالي المصروفات", value: totalSpent },
+        { label: "المتبقي", value: remaining }
       ];
 
-      res.relatedLinks.push({ title: `ط¹ط±ط¶ ظ…ظ„ظپ ط§ظ„ط­ط§ظ„ط© ${caseRecord.caseNumber}`, url: `/cases/${caseRecord.id}` });
+      res.relatedLinks.push({ title: `عرض ملف الحالة ${caseRecord.caseNumber}`, url: `/cases/${caseRecord.id}` });
 
       if (remaining < 0) {
-        res.warnings.push("طھظ†ط¨ظٹظ‡: ظ„ظ‚ط¯ طھط¬ط§ظˆط²طھ ظ‡ط°ظ‡ ط§ظ„ط­ط§ظ„ط© ط§ظ„ط³ظ‚ظپ ط§ظ„ظ…ط¹طھظ…ط¯ ظ„ظ‡ط§!");
+        res.warnings.push("تنبيه: لقد تجاوزت هذه الحالة السقف المعتمد لها!");
       } else if (remaining < totalApproved * 0.1 && totalApproved > 0) {
-        res.warnings.push("طھظ†ط¨ظٹظ‡: ط±طµظٹط¯ ط§ظ„ط§ط¹طھظ…ط§ط¯ ظ„ظ‡ط°ظ‡ ط§ظ„ط­ط§ظ„ط© ظٹظˆط´ظƒ ط¹ظ„ظ‰ ط§ظ„ظ†ظپط§ط° (ط£ظ‚ظ„ ظ…ظ† 10%).");
+        res.warnings.push("تنبيه: رصيد الاعتماد لهذه الحالة يوشك على النفاذ (أقل من 10%).");
       }
 
       break;
@@ -101,7 +101,7 @@ export async function buildAssistantResponse(parsed: ParsedQuery, user: AuthSess
 
     case "top_medicines": {
       if (!isManager && user.role !== USER_ROLES[4]) {
-        throw new Error("ط¹ط°ط±ط§ظ‹طŒ ظ„ظٹط³ ظ„ط¯ظٹظƒ طµظ„ط§ط­ظٹط© ط§ظ„ط§ط·ظ„ط§ط¹ ط¹ظ„ظ‰ طھظ‚ط§ط±ظٹط± ط§ظ„طµظٹط¯ظ„ظٹط©.");
+        throw new Error("عذراً، ليس لديك صلاحية الاطلاع على تقارير الصيدلية.");
       }
 
       const topMed = await prisma.pharmacyRecord.groupBy({
@@ -111,14 +111,14 @@ export async function buildAssistantResponse(parsed: ParsedQuery, user: AuthSess
         take: 5
       });
 
-      res.summary = "ط¥ظ„ظٹظƒ ط£ظƒط«ط± 5 ط£ط¯ظˆظٹط© طھظ… طµط±ظپظ‡ط§ ظپظٹ ط§ظ„ظ†ط¸ط§ظ…:";
-      res.details = topMed.map((m: any, i: number) => `${i + 1}. ${m.medicine} (ط§ظ„ظƒظ…ظٹط©: ${m._sum.quantity})`).join("\n");
+      res.summary = "إليك أكثر 5 أدوية تم صرفها في النظام:";
+      res.details = topMed.map((m: any, i: number) => `${i + 1}. ${m.medicine} (الكمية: ${m._sum.quantity})`).join("\n");
       break;
     }
 
     case "top_cases": {
       if (!isManager && !canUserPerform(user as any, "finance", "read")) {
-        throw new Error("ط¹ط°ط±ط§ظ‹طŒ ظ„ظٹط³ ظ„ط¯ظٹظƒ طµظ„ط§ط­ظٹط© ظ„ظ„ط§ط·ظ„ط§ط¹ ط¹ظ„ظ‰ طھظ‚ط§ط±ظٹط± ط§ظ„ظ…ط§ظ„ظٹط©.");
+        throw new Error("عذراً، ليس لديك صلاحية للاطلاع على تقارير المالية.");
       }
 
       // Group expenses by case
@@ -135,17 +135,17 @@ export async function buildAssistantResponse(parsed: ParsedQuery, user: AuthSess
         select: { id: true, caseNumber: true, name: true }
       });
 
-      res.summary = "ط¥ظ„ظٹظƒ ط£ط¹ظ„ظ‰ 5 ط­ط§ظ„ط§طھ ظ…ظ† ط­ظٹط« ط§ظ„طھظƒظ„ظپط© ط§ظ„ظ…ط§ظ„ظٹط© ظˆط§ظ„ظ…طµط±ظˆظپط§طھ:";
+      res.summary = "إليك أعلى 5 حالات من حيث التكلفة المالية والمصروفات:";
       res.details = topCases.map((tc: any, i: number) => {
         const c = caseDetails.find((c: any) => c.id === tc.caseId);
-        return `${i + 1}. ط­ط§ظ„ط© ${c?.caseNumber || tc.caseId} (${c?.name || 'ظ…ط¬ظ‡ظˆظ„'}) - ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ظ…طµط±ظˆظپ: ${tc._sum.amount} ط±ظٹط§ظ„`;
+        return `${i + 1}. حالة ${c?.caseNumber || tc.caseId} (${c?.name || 'مجهول'}) - إجمالي المصروف: ${tc._sum.amount} ريال`;
       }).join("\n");
       break;
     }
 
     case "low_stock_medicines": {
       if (!isManager && user.role !== USER_ROLES[4]) {
-        throw new Error("ط¹ط°ط±ط§ظ‹طŒ ظ„ظٹط³ ظ„ط¯ظٹظƒ طµظ„ط§ط­ظٹط© ظ„ظ„ط§ط·ظ„ط§ط¹ ط¹ظ„ظ‰ ط§ظ„ظ…ط®ط²ظˆظ†.");
+        throw new Error("عذراً، ليس لديك صلاحية للاطلاع على المخزون.");
       }
 
       const lowStock = await prisma.medicine.findMany({
@@ -155,11 +155,11 @@ export async function buildAssistantResponse(parsed: ParsedQuery, user: AuthSess
       });
 
       if (lowStock.length === 0) {
-        res.summary = "ظ…ظ…طھط§ط²طŒ ط§ظ„ظ…ط®ط²ظˆظ† ظپظٹ ط§ظ„طµظٹط¯ظ„ظٹط© ظ…ط³طھظ‚ط± ظˆظ„ط§ طھظˆط¬ط¯ ط£ط¯ظˆظٹط© ظ‚ط§ط±ط¨طھ ط¹ظ„ظ‰ ط§ظ„ط§ظ†طھظ‡ط§ط،.";
+        res.summary = "ممتاز، المخزون في الصيدلية مستقر ولا توجد أدوية قاربت على الانتهاء.";
       } else {
-        res.summary = `ظٹظˆط¬ط¯ ${lowStock.length} ط£ط¯ظˆظٹط© ظƒظ…ظٹط§طھظ‡ط§ ظ…ظ†ط®ظپط¶ط© ظˆطھط­طھط§ط¬ ظ„ط¥ط¹ط§ط¯ط© ط·ظ„ط¨ (ط§ظ„ظ†ظˆط§ظ‚طµ):`;
-        res.details = lowStock.map((s, i) => `${i + 1}. ${s.name} (ط§ظ„ظ…طھط¨ظ‚ظٹ: ${s.stockQuantity})`).join("\n");
-        res.warnings.push("ظٹط±ط¬ظ‰ ظ…ط±ط§ط¬ط¹ط© ط§ظ„طµظٹط¯ظ„ظٹط© ظ„ط±ظپط¹ ط·ظ„ط¨ظٹط© ط´ط±ط§ط، ظ„ظ„ط£ط¯ظˆظٹط© ط§ظ„ظ†ط§ظ‚طµط© ظپظˆط±ط§ظ‹.");
+        res.summary = `يوجد ${lowStock.length} أدوية كمياتها منخفضة وتحتاج لإعادة طلب (النواقص):`;
+        res.details = lowStock.map((s, i) => `${i + 1}. ${s.name} (المتبقي: ${s.stockQuantity})`).join("\n");
+        res.warnings.push("يرجى مراجعة الصيدلية لرفع طلبية شراء للأدوية الناقصة فوراً.");
       }
       break;
     }
@@ -174,23 +174,24 @@ export async function buildAssistantResponse(parsed: ParsedQuery, user: AuthSess
         where: { createdAt: { gte: firstDay } }
       });
 
-      res.summary = `ط¥ظ„ظٹظƒ ط¥ط­طµط§ط¦ظٹط§طھ ط§ظ„ط´ظ‡ط± ط§ظ„ط­ط§ظ„ظٹ (${now.toLocaleString('ar-YE', { month: 'long' })}):`;
+      res.summary = `إليك إحصائيات الشهر الحالي (${now.toLocaleString('ar-YE', { month: 'long' })}):`;
       res.numbers = [
-        { label: "ط­ط§ظ„ط§طھ ط¬ط¯ظٹط¯ط©", value: newCasesCount },
-        { label: "ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ظ…طµط±ظˆظپط§طھ", value: expensesSum._sum.amount || 0 }
+        { label: "حالات جديدة", value: newCasesCount },
+        { label: "إجمالي المصروفات", value: expensesSum._sum.amount || 0 }
       ];
       break;
     }
 
     default: {
       // General search fallback
-      res.summary = "ط¹ط°ط±ط§ظ‹طŒ ظ„ظ… ط£ظپظ‡ظ… ط³ط¤ط§ظ„ظƒ ط¨ط´ظƒظ„ ظƒط§ظ…ظ„. ظˆظ„ظƒظ† ط£ظ‚طھط±ط­ ط¹ظ„ظٹظƒ ط§ط³طھط®ط¯ط§ظ… ط´ط±ظٹط· ط§ظ„ط¨ط­ط« ط§ظ„ظ…طھظ‚ط¯ظ… ظپظٹ ط£ط¹ظ„ظ‰ ط§ظ„طµظپط­ط© ظ„ظ„ظˆطµظˆظ„ ط§ظ„ط³ط±ظٹط¹ ظ„ظ„ظ…ط±ط¶ظ‰ ط£ظˆ ط§ظ„ط­ط§ظ„ط§طھ ط£ظˆ ط§ظ„ظپظˆط§طھظٹط±.";
+      res.summary = "عذراً، لم أفهم سؤالك بشكل كامل. ولكن أقترح عليك استخدام شريط البحث المتقدم في أعلى الصفحة للوصول السريع للمرضى أو الحالات أو الفواتير.";
       break;
     }
   }
 
   return res;
 }
+
 
 
 

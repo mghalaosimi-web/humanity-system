@@ -111,8 +111,8 @@ export default function PrisonersPage() {
   }));
 
   const filterLabels = [
-    search.trim() ? `ط¨ط­ط«: ${search.trim()}` : null,
-    filter !== "all" ? `ظپظ„طھط±: ${filter}` : null,
+    search.trim() ? `بحث: ${search.trim()}` : null,
+    filter !== "all" ? `فلتر: ${filter}` : null,
   ]
     .filter(Boolean)
     .join(" - ");
@@ -120,54 +120,54 @@ export default function PrisonersPage() {
   const handleExportExcel = async () => {
     await downloadExcelWorkbook("prisoners-report.xlsx", [
       {
-        name: "ط§ظ„ط³ط¬ظ†ط§ط،",
+        name: "السجناء",
         rows: exportRows.map((item) => ({
-          "ط§ظ„ط§ط³ظ…": item.name,
-          "ط§ظ„ط³ط¬ظ†": item.prisonName,
-          "ط§ظ„ظ…ط­ط§ظپط¸ط©": item.prisonCity,
-          "ط§ظ„ط¬ظ‡ط©": item.authority,
-          "ط§ظ„ظ…ط³طھط´ظپظ‰": item.hospital,
-          "ط§ظ„ط§ط¹طھظ…ط§ط¯": item.approvedAmount,
-          "ط§ظ„ط­ط§ظ„ط©": item.status,
+          "الاسم": item.name,
+          "السجن": item.prisonName,
+          "المحافظة": item.prisonCity,
+          "الجهة": item.authority,
+          "المستشفى": item.hospital,
+          "الاعتماد": item.approvedAmount,
+          "الحالة": item.status,
         })),
       },
     ]);
 
-    toast.success("طھظ… طھطµط¯ظٹط± ط§ظ„ط³ط¬ظ†ط§ط،", "طھظ… ط¥ظ†ط´ط§ط، ظ…ظ„ظپ Excel ط¨ط§ظ„ط³ط¬ظ„ط§طھ ط§ظ„ظ…ط¹ط±ظˆط¶ط© ط­ط§ظ„ظٹظ‹ط§.");
+    toast.success("تم تصدير السجناء", "تم إنشاء ملف Excel بالسجلات المعروضة حاليًا.");
   };
 
   const handleExportPdf = () => {
     openPdfReport({
-      title: "طھظ‚ط±ظٹط± ط§ظ„ط³ط¬ظ†ط§ط، ط§ظ„ط®ط§ط±ط¬ظٹظ† ظ„ظ„ط¹ظ„ط§ط¬",
+      title: "تقرير السجناء الخارجين للعلاج",
       fileName: "prisoners-report",
-      filtersLabel: filterLabels || "ظƒظ„ ط§ظ„ط³ط¬ظ†ط§ط،",
+      filtersLabel: filterLabels || "كل السجناء",
       stats: [
-        { label: "ط¹ط¯ط¯ ط§ظ„ط³ط¬ظ†ط§ط،", value: filteredPrisoners.length.toString() },
+        { label: "عدد السجناء", value: filteredPrisoners.length.toString() },
         {
-          label: "ط§ظ„ظ…ط­ظˆظ„ظˆظ† ط¥ظ„ظ‰ طµظ†ط¹ط§ط،",
+          label: "المحولون إلى صنعاء",
           value: filteredPrisoners.filter((item) => item.referredToSanaa).length.toString(),
         },
         {
-          label: "ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ظ…طµط±ظˆظپ",
+          label: "إجمالي المصروف",
           value: formatCurrency(
             filteredPrisoners.reduce((sum, item) => sum + item.usedAmount, 0),
           ),
         },
       ],
       columns: [
-        { key: "name", label: "ط§ظ„ط§ط³ظ…" },
-        { key: "prisonName", label: "ط§ظ„ط³ط¬ظ†" },
-        { key: "prisonCity", label: "ط§ظ„ظ…ط­ط§ظپط¸ط©" },
-        { key: "authority", label: "ط§ظ„ط¬ظ‡ط©" },
-        { key: "hospital", label: "ط§ظ„ظ…ط³طھط´ظپظ‰" },
-        { key: "approvedAmount", label: "ط§ظ„ط§ط¹طھظ…ط§ط¯" },
-        { key: "status", label: "ط§ظ„ط­ط§ظ„ط©" },
+        { key: "name", label: "الاسم" },
+        { key: "prisonName", label: "السجن" },
+        { key: "prisonCity", label: "المحافظة" },
+        { key: "authority", label: "الجهة" },
+        { key: "hospital", label: "المستشفى" },
+        { key: "approvedAmount", label: "الاعتماد" },
+        { key: "status", label: "الحالة" },
       ],
       rows: exportRows,
-      note: "طھظ‚ط±ظٹط± ط§ظ„ط³ط¬ظ†ط§ط، ظٹط³طھط®ط¯ظ… ظ„ظ„ظ…طھط§ط¨ط¹ط© ط§ظ„ط·ط¨ظٹط© ظˆط§ظ„ط¥ط¯ط§ط±ظٹط© ظˆط§ظ„ط£ط±ط´ظپط© ط§ظ„ط±ط³ظ…ظٹط©.",
+      note: "تقرير السجناء يستخدم للمتابعة الطبية والإدارية والأرشفة الرسمية.",
     });
 
-    toast.success("طھظ… طھط¬ظ‡ظٹط² PDF", "ظپطھط­ ط§ظ„ظ†ط¸ط§ظ… ظ†ط³ط®ط© ط¬ط§ظ‡ط²ط© ظ„ظ„ط·ط¨ط§ط¹ط© ظˆط§ظ„ط­ظپط¸ ظƒظ…ظ„ظپ PDF.");
+    toast.success("تم تجهيز PDF", "فتح النظام نسخة جاهزة للطباعة والحفظ كملف PDF.");
   };
 
   const handleChange = (
@@ -190,7 +190,7 @@ export default function PrisonersPage() {
 
   const savePrisoner = async () => {
     if (!form.name || !form.prisonName || !form.authority || !form.approvedType) {
-      toast.error("ط§ظ„ط­ظ‚ظˆظ„ ط§ظ„ط£ط³ط§ط³ظٹط© ظ†ط§ظ‚طµط©", "ط£ط¯ط®ظ„ ط§ط³ظ… ط§ظ„ط³ط¬ظٹظ† ظˆط§ظ„ط³ط¬ظ† ظˆط§ظ„ط¬ظ‡ط© ط§ظ„ظ…ط³ط¤ظˆظ„ط© ظˆظ†ظˆط¹ ط§ظ„ط§ط¹طھظ…ط§ط¯.");
+      toast.error("الحقول الأساسية ناقصة", "أدخل اسم السجين والسجن والجهة المسؤولة ونوع الاعتماد.");
       return;
     }
 
@@ -232,21 +232,21 @@ export default function PrisonersPage() {
       try {
         const updatedRecord = await updateRecord(editingId, record as unknown as Record<string, unknown>);
         addAuditEntry({
-          action: "طھط¹ط¯ظٹظ„",
-          module: "ط§ظ„ط³ط¬ظ†ط§ط،",
+          action: "تعديل",
+          module: "السجناء",
           entityId: updatedRecord.id,
           entityName: updatedRecord.name,
           actor: user,
-          details: "طھط¹ط¯ظٹظ„ ط¨ظٹط§ظ†ط§طھ ط³ط¬ظٹظ† ط®ط§ط±ط¬ ظ„ظ„ط¹ظ„ط§ط¬.",
+          details: "تعديل بيانات سجين خارج للعلاج.",
         });
       } catch (error) {
-        const message = error instanceof Error ? error.message : "طھط¹ط°ط± طھط¹ط¯ظٹظ„ ط§ظ„ط³ط¬ظٹظ†.";
+        const message = error instanceof Error ? error.message : "تعذر تعديل السجين.";
         setErrorMessage(message);
-        toast.error("ظپط´ظ„ طھط¹ط¯ظٹظ„ ط§ظ„ط³ط¬ظٹظ†", message);
+        toast.error("فشل تعديل السجين", message);
         setIsSubmitting(false);
         return;
       }
-      toast.success("طھظ… طھط¹ط¯ظٹظ„ ط§ظ„ط³ط¬ظٹظ†", `طھظ… طھط­ط¯ظٹط« ظ…ظ„ظپ ${record.name} ط¨ظ†ط¬ط§ط­.`);
+      toast.success("تم تعديل السجين", `تم تحديث ملف ${record.name} بنجاح.`);
     } else {
       try {
         const createPayload = Object.fromEntries(
@@ -254,21 +254,21 @@ export default function PrisonersPage() {
         ) as Omit<PrisonerRecord, "id">;
         const createdRecord = await createRecord(createPayload);
         addAuditEntry({
-          action: "ط¥ط¶ط§ظپط©",
-          module: "ط§ظ„ط³ط¬ظ†ط§ط،",
+          action: "إضافة",
+          module: "السجناء",
           entityId: createdRecord.id,
           entityName: createdRecord.name,
           actor: user,
-          details: "ط¥ط¶ط§ظپط© ط³ط¬ظٹظ† ط®ط§ط±ط¬ ظ„ظ„ط¹ظ„ط§ط¬.",
+          details: "إضافة سجين خارج للعلاج.",
         });
       } catch (error) {
-        const message = error instanceof Error ? error.message : "طھط¹ط°ط± ط¥ط¶ط§ظپط© ط§ظ„ط³ط¬ظٹظ†.";
+        const message = error instanceof Error ? error.message : "تعذر إضافة السجين.";
         setErrorMessage(message);
-        toast.error("ظپط´ظ„ ط¥ط¶ط§ظپط© ط§ظ„ط³ط¬ظٹظ†", message);
+        toast.error("فشل إضافة السجين", message);
         setIsSubmitting(false);
         return;
       }
-      toast.success("طھظ…طھ ط¥ط¶ط§ظپط© ط§ظ„ط³ط¬ظٹظ†", `طھظ… ط­ظپط¸ ${record.name} ظپظٹ ظ‚ط§ط¹ط¯ط© ط§ظ„ط¨ظٹط§ظ†ط§طھ.`);
+      toast.success("تمت إضافة السجين", `تم حفظ ${record.name} في قاعدة البيانات.`);
     }
 
     setErrorMessage("");
@@ -325,7 +325,7 @@ export default function PrisonersPage() {
       entityId: id,
       entityName: deletedPrisoner?.name,
       actor: user,
-      details: "حذف سجين من السجل المحلي بعد التأكيد.",
+      details: "حذف سجين من قائمة السجناء بعد التأكيد.",
     });
     if (editingId === id) {
       resetForm();
@@ -340,13 +340,13 @@ export default function PrisonersPage() {
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="space-y-8">
           <section className="glass-panel rounded-[2rem] p-6">
-            <p className="text-sm font-bold text-[var(--accent)]">ظˆط­ط¯ط© ط§ظ„ط³ط¬ظ†ط§ط،</p>
+            <p className="text-sm font-bold text-[var(--accent)]">وحدة السجناء</p>
             <h1 className="mt-2 text-3xl font-black">
-              ط¥ط¯ط§ط±ط© ط§ظ„ط³ط¬ظ†ط§ط، ط§ظ„ط®ط§ط±ط¬ظٹظ† ظ„ظ„ط¹ظ„ط§ط¬
+              إدارة السجناء الخارجين للعلاج
             </h1>
             <p className="mt-3 max-w-4xl leading-8 text-[var(--text-muted)]">
-              ظˆط­ط¯ط© ظ…ط³طھظ‚ظ„ط© ط¹ظ† ط§ظ„ط­ط§ظ„ط§طھ ط§ظ„ط¹ط§ظ…ط© ظ„ط¥ط¯ط§ط±ط© ط¨ظٹط§ظ†ط§طھ ط§ظ„ط³ط¬ظٹظ†طŒ ط§ظ„ط³ط¬ظ†طŒ ط§ظ„ط¬ظ‡ط©
-              ط§ظ„ظ…ط³ط¤ظˆظ„ط©طŒ ط³ط¨ط¨ ط§ظ„ط®ط±ظˆط¬ ظ„ظ„ط¹ظ„ط§ط¬طŒ ط§ظ„طھط­ظˆظٹظ„ ط¥ظ„ظ‰ طµظ†ط¹ط§ط،طŒ ظˆط§ظ„ط§ط¹طھظ…ط§ط¯ ط§ظ„ظ…ط§ظ„ظٹ.
+              وحدة مستقلة عن الحالات العامة لإدارة بيانات السجين، السجن، الجهة
+              المسؤولة، سبب الخروج للعلاج، التحويل إلى صنعاء، والاعتماد المالي.
             </p>
           </section>
 
@@ -358,7 +358,7 @@ export default function PrisonersPage() {
             </div>
           ) : null}
 
-          {!isReady ? <LoadingBlock label="ط¬ط§ط±ظٹ طھط­ظ…ظٹظ„ ط³ط¬ظ„ط§طھ ط§ظ„ط³ط¬ظ†ط§ط،..." /> : null}
+          {!isReady ? <LoadingBlock label="جاري تحميل سجلات السجناء..." /> : null}
 
           <PrisonerForm
             form={form}
@@ -371,8 +371,8 @@ export default function PrisonersPage() {
 
           <AttachmentsManager
             entityType="prisoner"
-            title="ط±ظپط¹ طµظˆط± ط§ظ„ط³ط¬ظ†ط§ط، ظˆط§ظ„طھظ‚ط§ط±ظٹط± ط§ظ„ط¹ظ„ط§ط¬ظٹط©"
-            description="ط§ط±ط¨ط· طµظˆط± ط§ظ„ط³ط¬ظٹظ† ظˆط§ظ„طھظ‚ط§ط±ظٹط± ط§ظ„ط·ط¨ظٹط© ظˆظ…ظ„ظپط§طھ PDF ظ…ط¨ط§ط´ط±ط© ط¨ظ…ظ„ظپظ‡ ط§ظ„ط¹ظ„ط§ط¬ظٹ."
+            title="رفع صور السجناء والتقارير العلاجية"
+            description="اربط صور السجين والتقارير الطبية وملفات PDF مباشرة بملفه العلاجي."
             targets={prisoners.map((item) => ({
               id: item.id,
               name: item.name,
@@ -384,9 +384,9 @@ export default function PrisonersPage() {
             <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
               <div>
                 <p className="text-sm font-bold text-[var(--accent)]">
-                  ط³ط¬ظ„ ط§ظ„ط³ط¬ظ†ط§ط،
+                  سجل السجناء
                 </p>
-                <h2 className="text-2xl font-black">ط¨ط­ط« ظˆظپظ„طھط±ط© ظˆظ…طھط§ط¨ط¹ط©</h2>
+                <h2 className="text-2xl font-black">بحث وفلترة ومتابعة</h2>
               </div>
               <div className="flex w-full flex-col gap-3 lg:max-w-4xl lg:flex-row lg:items-end lg:justify-end">
                 <ExportActions
@@ -396,7 +396,7 @@ export default function PrisonersPage() {
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="ط¨ط­ط« ط¨ط§ظ„ط§ط³ظ… ط£ظˆ ط§ظ„ط³ط¬ظ† ط£ظˆ ط§ظ„ظ…ط­ط§ظپط¸ط© ط£ظˆ ط§ظ„ط¬ظ‡ط© ط£ظˆ ط§ظ„ظ…ط³طھط´ظپظ‰"
+                  placeholder="بحث بالاسم أو السجن أو المحافظة أو الجهة أو المستشفى"
                   className={fieldClass}
                 />
                 <select
@@ -404,10 +404,10 @@ export default function PrisonersPage() {
                   onChange={(event) => setFilter(event.target.value)}
                   className={fieldClass}
                 >
-                  <option value="all">ظƒظ„ ط§ظ„ط³ط¬ظ†ط§ط،</option>
-                  <option value="sanaa">ط§ظ„ظ…ط­ظˆظ„ظˆظ† ط¥ظ„ظ‰ طµظ†ط¹ط§ط،</option>
-                  <option value="soon">ظ‚ط§ط±ط¨ ط¹ظ„ظ‰ ط§ظ„ط§ظ†طھظ‡ط§ط،</option>
-                  <option value="ended">ظ…ظ†طھظ‡ظٹ ط§ظ„ط§ط¹طھظ…ط§ط¯</option>
+                  <option value="all">كل السجناء</option>
+                  <option value="sanaa">المحولون إلى صنعاء</option>
+                  <option value="soon">قارب على الانتهاء</option>
+                  <option value="ended">منتهي الاعتماد</option>
                 </select>
               </div>
             </div>
@@ -415,8 +415,8 @@ export default function PrisonersPage() {
             <div className="mt-6">
               {isReady && filteredPrisoners.length === 0 ? (
                 <EmptyState
-                  title="ظ„ط§ طھظˆط¬ط¯ ط³ط¬ظ„ط§طھ ط³ط¬ظ†ط§ط،"
-                  description="ط¬ط±ظ‘ط¨ طھط؛ظٹظٹط± ط§ظ„ظپظ„طھط±ط© ط£ظˆ ط£ط¶ظپ ط³ط¬ظٹظ†ظ‹ط§ ط¬ط¯ظٹط¯ظ‹ط§ ظ„ظٹط¸ظ‡ط± ظ‡ظ†ط§."
+                  title="لا توجد سجلات سجناء"
+                  description="جرّب تغيير الفلترة أو أضف سجينًا جديدًا ليظهر هنا."
                 />
               ) : (
                 <PrisonersTable
@@ -437,7 +437,7 @@ export default function PrisonersPage() {
                 onPrevious={prisonersPagination.previousPage}
               />
               {activeDeleteId ? (
-                <p className="mt-3 text-sm font-bold text-amber-300">ط¬ط§ط±ظٹ ط­ط°ظپ ط§ظ„ط³ط¬ظ„ ط§ظ„ظ…ط­ط¯ط¯...</p>
+                <p className="mt-3 text-sm font-bold text-amber-300">جاري حذف السجل المحدد...</p>
               ) : null}
             </div>
           </section>
@@ -445,14 +445,14 @@ export default function PrisonersPage() {
       </div>
       <ConfirmDialog
         open={pendingDeleteId !== null}
-        title="?????????? ?????? ????????????"
-        description="???????? ?????? ?????? ???????????? ???? ?????????? ????????????."
-        confirmLabel="??????"
-        cancelLabel="??????????"
+        title="تأكيد حذف السجين"
+        description="سيتم حذف هذا السجين من السجلات الحالية بعد التأكيد النهائي."
+        confirmLabel="حذف"
+        cancelLabel="إلغاء"
         tone="danger"
         onCancel={() => {
           setPendingDeleteId(null);
-          toast.info("???? ?????????? ??????????", "???? ?????? ?????? ???? ??????.");
+          toast.info("تم إلغاء الحذف", "بقي سجل السجين بدون أي تغيير.");
         }}
         onConfirm={() => void removePrisoner()}
       />
@@ -462,3 +462,4 @@ export default function PrisonersPage() {
 
 const fieldClass =
   "w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]/60";
+

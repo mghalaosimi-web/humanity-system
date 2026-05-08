@@ -7,37 +7,47 @@ export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
   const user = await requireAuth(request).catch(() => null);
-  if (user instanceof NextResponse || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (user instanceof NextResponse || !user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
   const { searchParams } = new URL(request.url);
   const moduleName = searchParams.get("module");
+  const entityType = searchParams.get("entityType");
   const entityId = searchParams.get("entityId");
   const category = searchParams.get("category");
   const uploadedById = searchParams.get("uploadedBy");
-  const page = parseInt(searchParams.get("page") || "1");
-  const limit = parseInt(searchParams.get("limit") || "20");
-
+  const page = Number.parseInt(searchParams.get("page") || "1", 10);
+  const limit = Number.parseInt(searchParams.get("limit") || "20", 10);
   const skip = (page - 1) * limit;
 
-  // Basic permission check
   const isManager = user.role === "مدير النظام";
   const isOwner = user.role === "مالك النظام";
   const isAdmin = user.role === "نائب المدير";
 
-  const where: any = { isDeleted: false };
-  if (moduleName) where.module = moduleName;
-  if (entityId) where.entityId = parseInt(entityId);
-  if (category) where.category = category;
-  if (uploadedById) where.uploadedById = parseInt(uploadedById);
+  const where: {
+    isDeleted: false;
+    module?: string;
+    entityType?: string;
+    entityId?: number;
+    category?: string;
+    uploadedById?: number;
+  } = { isDeleted: false };
 
-  // If user is pharmacist, restrict to pharmacy
-  if (user.role === "صيدلي") {
-    where.module = "pharmacy";
-  } else if (user.role === "محاسب") {
-    where.module = "finance";
-  } else if (!isManager && !isOwner && !isAdmin) {
-    // Other users might only see their own uploads or nothing
-    where.uploadedById = user.id;
+  if (moduleName) where.module = moduleName;
+  if (entityType) where.entityType = entityType;
+  if (entityId) where.entityId = Number.parseInt(entityId, 10);
+  if (category) where.category = category;
+  if (uploadedById) where.uploadedById = Number.parseInt(uploadedById, 10);
+
+  if (!moduleName && !entityType && !entityId) {
+    if (user.role === "صيدلي") {
+      where.module = "pharmacy";
+    } else if (user.role === "محاسب") {
+      where.module = "finance";
+    } else if (!isManager && !isOwner && !isAdmin) {
+      where.uploadedById = user.id;
+    }
   }
 
   try {
@@ -48,8 +58,8 @@ export async function GET(request: NextRequest) {
         orderBy: { createdAt: "desc" },
         skip,
         take: limit,
-        include: { uploadedBy: { select: { name: true } } }
-      })
+        include: { uploadedBy: { select: { name: true } } },
+      }),
     ]);
 
     return NextResponse.json({
@@ -58,10 +68,11 @@ export async function GET(request: NextRequest) {
         total,
         page,
         limit,
-        totalPages: Math.ceil(total / limit)
-      }
+        totalPages: Math.ceil(total / limit),
+      },
     });
   } catch (error) {
-    return NextResponse.json({ error: "فشل جلب المرفقات" }, { status: 500 });
+    console.error("Failed to fetch attachments:", error);
+    return NextResponse.json({ error: "تعذر جلب المرفقات" }, { status: 500 });
   }
 }

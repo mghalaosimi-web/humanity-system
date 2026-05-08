@@ -75,7 +75,7 @@ export class GlobalSearchService {
             id: `p-${p.id}`,
             type: "patient",
             title: p.fullName,
-            description: `ظ‡ط§طھظپ: ${p.phone || 'ظ„ط§ ظٹظˆط¬ط¯'} | ظ…ط¯ظٹظ†ط©: ${p.city || 'ط؛ظٹط± ظ…ط­ط¯ط¯'}`,
+            description: `هاتف: ${p.phone || 'لا يوجد'} | مدينة: ${p.city || 'غير محدد'}`,
             actionUrl: `/patients/${p.id}`
           });
         }
@@ -108,8 +108,8 @@ export class GlobalSearchService {
           results.push({
             id: `c-${c.id}`,
             type: "case",
-            title: `ط­ط§ظ„ط©: ${c.caseNumber} - ${c.name || 'ظ…ط¬ظ‡ظˆظ„'}`,
-            description: `طھط´ط®ظٹطµ: ${c.diagnosis || 'ط؛ظٹط± ظ…ط­ط¯ط¯'} | ظ…ط³طھط´ظپظ‰: ${c.hospital || 'ط؛ظٹط± ظ…ط­ط¯ط¯'}`,
+            title: `حالة: ${c.caseNumber} - ${c.name || 'مجهول'}`,
+            description: `تشخيص: ${c.diagnosis || 'غير محدد'} | مستشفى: ${c.hospital || 'غير محدد'}`,
             actionUrl: `/cases/${c.id}`
           });
         }
@@ -138,8 +138,8 @@ export class GlobalSearchService {
           results.push({
             id: `f-${app.id}`,
             type: "finance",
-            title: `ط§ط¹طھظ…ط§ط¯: ${app.approvalNumber}`,
-            description: `ظ†ظˆط¹: ${app.approvalType} | ظ…ط¨ظ„ط؛: ${app.amount} | ط­ط§ظ„ط©: ${app.case?.caseNumber}`,
+            title: `اعتماد: ${app.approvalNumber}`,
+            description: `نوع: ${app.approvalType} | مبلغ: ${app.amount} | حالة: ${app.case?.caseNumber}`,
             actionUrl: `/finance/approvals/${app.id}`
           });
         }
@@ -168,8 +168,8 @@ export class GlobalSearchService {
           results.push({
             id: `ph-${r.id}`,
             type: "pharmacy",
-            title: `ط¯ظˆط§ط،: ${r.medicine}`,
-            description: `ظ…ط±ظٹط¶: ${r.patient} | ظƒظ…ظٹط©: ${r.quantity}`,
+            title: `دواء: ${r.medicine}`,
+            description: `مريض: ${r.patient} | كمية: ${r.quantity}`,
             actionUrl: r.caseId ? `/cases/${r.caseId}` : `/pharmacy`
           });
         }
@@ -183,3 +183,4 @@ export class GlobalSearchService {
     return results;
   }
 }
+

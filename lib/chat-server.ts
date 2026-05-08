@@ -1,4 +1,4 @@
-import { publishChatEvent } from "@/lib/chat-events";
+﻿import { publishChatEvent } from "@/lib/chat-events";
 import { canUserPerform } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import type { AppUser, EmployeePermissionRecord } from "@/types/auth";
@@ -24,7 +24,7 @@ function isOperationalUser(user: {
   mustChangePassword: boolean;
 }) {
   return (
-    user.accountStatus === "ظ†ط´ط·" &&
+    user.accountStatus === "نشط" &&
     user.phoneVerified &&
     user.firstLoginCompleted &&
     !user.mustChangePassword
@@ -48,7 +48,7 @@ async function getCaseConversationParticipantIds(caseId: number, creatorId: numb
     where: {
       OR: [
         { branch: caseRecord.branch },
-        { role: { in: ["ظ…ط§ظ„ظƒ ط§ظ„ظ†ط¸ط§ظ…", "ظ…ط¯ظٹط± ط§ظ„ظ†ط¸ط§ظ…", "ظ†ط§ط¦ط¨ ط§ظ„ظ…ط¯ظٹط±"] } },
+        { role: { in: ["مالك النظام", "مدير النظام", "نائب المدير"] } },
       ],
     },
     select: {
@@ -199,7 +199,7 @@ export async function getUserConversations(userId: number, options?: { caseId?: 
     let displayName = conversation.name;
 
     if (conversation.type === "case" && conversation.case) {
-      displayName = `ط­ط§ظ„ط© ${conversation.case.caseNumber} - ${conversation.case.name}`;
+      displayName = `حالة ${conversation.case.caseNumber} - ${conversation.case.name}`;
     } else if (conversation.type === "direct") {
       const otherUser = conversation.participants.find((item) => item.userId !== userId)?.user;
       displayName = otherUser?.name || "مستخدم";
@@ -233,7 +233,7 @@ export async function createConversation(
 
   if (type === "case") {
     if (!caseId) {
-      throw new ChatAccessError("رقم الحالة مطلوب لمحادثة الحالة.", 400);
+      throw new ChatAccessError("يجب تحديد رقم الحالة للمحادثة المرتبطة.", 400);
     }
 
     const existingCaseConversation = await prisma.conversation.findFirst({
@@ -250,11 +250,11 @@ export async function createConversation(
   }
 
   if (participantIds.length === 0) {
-    throw new ChatAccessError("يجب اختيار مشارك واحد على الأقل.", 400);
+    throw new ChatAccessError("لا يمكن إنشاء محادثة بدون مشاركين.", 400);
   }
 
   if (type === "direct" && participantIds.length !== 2) {
-    throw new ChatAccessError("المحادثة المباشرة تتطلب مستخدمين فقط.", 400);
+    throw new ChatAccessError("المحادثة المباشرة يجب أن تضم مستخدمين فقط.", 400);
   }
 
   const existingUsers = await prisma.user.findMany({
@@ -317,7 +317,7 @@ export async function getMessages(conversationId: number, userId: number, limit 
   });
 
   if (!participant) {
-    throw new ChatAccessError("غير مصرح بالوصول إلى هذه المحادثة.");
+    throw new ChatAccessError("ليس لديك صلاحية الوصول إلى هذه المحادثة.");
   }
 
   const messages = await prisma.message.findMany({
@@ -394,7 +394,7 @@ export async function sendMessage(
   });
 
   if (!participant) {
-    throw new ChatAccessError("غير مصرح بإرسال رسالة إلى هذه المحادثة.");
+    throw new ChatAccessError("ليس لديك صلاحية الإرسال في هذه المحادثة.");
   }
 
   const conversation = await prisma.conversation.findUnique({
@@ -411,7 +411,7 @@ export async function sendMessage(
 
   const trimmedContent = content.trim();
   if (!trimmedContent && !attachmentId) {
-    throw new ChatAccessError("نص الرسالة أو المرفق مطلوب.", 400);
+    throw new ChatAccessError("لا يمكن إرسال رسالة فارغة.", 400);
   }
 
   let verifiedAttachment:
@@ -440,7 +440,7 @@ export async function sendMessage(
     });
 
     if (!verifiedAttachment) {
-      throw new ChatAccessError("المرفق غير صالح أو غير مسموح باستخدامه.", 400);
+      throw new ChatAccessError("المرفق المحدد غير صالح أو لا تملكه.", 400);
     }
   }
 
@@ -457,7 +457,7 @@ export async function sendMessage(
     data: {
       conversationId,
       senderId,
-      message: trimmedContent || verifiedAttachment?.originalName || "مرفق",
+      message: trimmedContent || verifiedAttachment?.originalName || "رسالة",
       type: messageType,
       attachmentId,
       fileUrl: verifiedAttachment?.fileUrl || verifiedAttachment?.content || null,
@@ -516,7 +516,7 @@ export async function sendMessage(
       await prisma.timeline.create({
         data: {
           caseId: conversation.caseId,
-          action: "رسالة دردشة",
+          action: "رسالة جديدة",
           description: (trimmedContent || verifiedAttachment?.originalName || "تم إرسال مرفق").substring(0, 100),
           createdById: senderId
         }
@@ -546,3 +546,4 @@ export function getChatErrorStatus(error: unknown) {
 export function getChatErrorMessage(error: unknown, fallback: string) {
   return error instanceof ChatAccessError ? error.message : fallback;
 }
+

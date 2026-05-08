@@ -23,6 +23,23 @@ export interface PatientCaseExpenseRecord {
   createdAt?: string;
 }
 
+export interface PatientCaseServiceRecord {
+  id: number;
+  serviceId?: number;
+  quantity?: number;
+  unitPrice?: number;
+  discount?: number;
+  total?: number;
+  date?: string;
+  notes?: string | null;
+  service?: {
+    id: number;
+    name: string;
+    category: string;
+    defaultPrice?: number;
+  } | null;
+}
+
 export interface PatientTimelineRecord {
   id: number;
   action: string;
@@ -32,6 +49,8 @@ export interface PatientTimelineRecord {
 
 export interface PatientCaseRecord {
   id: number;
+  diagnosis?: string | null;
+  disease?: { id: number; name: string } | null;
   hospital?: string | null;
   doctor?: string | null;
   caseType: string;
@@ -45,7 +64,7 @@ export interface PatientCaseRecord {
   approvals?: PatientCaseApprovalRecord[];
   expenses?: PatientCaseExpenseRecord[];
   timelines?: PatientTimelineRecord[];
-  services?: Array<Record<string, unknown>>;
+  services?: PatientCaseServiceRecord[];
   prescriptions?: Array<Record<string, unknown>>;
 }
 

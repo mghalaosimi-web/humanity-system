@@ -71,8 +71,7 @@ export default function Home() {
     };
   }, [cases, patients.length, pharmacy, prisoners, supplies.length]);
 
-  const isReady =
-    casesReady && prisonersReady && pharmacyReady && suppliesReady && patientsReady;
+  const isReady = casesReady && prisonersReady && pharmacyReady && suppliesReady && patientsReady;
 
   return (
     <ProtectedPage section="dashboard">
@@ -82,35 +81,19 @@ export default function Home() {
             <p className="text-sm font-bold text-[var(--accent-strong)]">M.GH.AL ERP</p>
             <h1 className="mt-3 text-3xl font-black md:text-5xl">لوحة التحكم التنفيذية</h1>
             <p className="mt-4 max-w-4xl leading-8 text-[var(--muted)]">
-              عرض موحد للحالات والمرضى والسجناء والمالية والصيدلية مع فصل واضح بين
-              الوحدات حسب الصلاحيات.
+              عرض موحد لعمل المؤسسة مع مسار يومي أوضح للمرضى والحالات الطبية داخل ملف مريض واحد،
+              مع فصل واضح عن السجناء والمالية والصيدلية حسب الصلاحيات.
             </p>
 
             <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <DashboardCard title="المرضى" value={String(dashboardStats.totalPatients)} href="/patients" />
-              <DashboardCard title="الحالات" value={String(dashboardStats.totalCases)} href="/cases" />
+              <DashboardCard title="المرضى والحالات الطبية" value={String(dashboardStats.totalPatients)} href="/patients" />
+              <DashboardCard title="ملفات علاجية نشطة" value={String(dashboardStats.totalCases)} href="/patients" />
               <DashboardCard title="السجناء" value={String(dashboardStats.totalPrisoners)} href="/prisoners" />
               <DashboardCard title="إشعارات جديدة" value={String(unreadCount)} href="/notifications" />
-              <DashboardCard
-                title="اعتماد المرضى"
-                value={formatCurrency(dashboardStats.patientFinanceApproved)}
-                href="/finance"
-              />
-              <DashboardCard
-                title="مصروف المرضى"
-                value={formatCurrency(dashboardStats.patientFinanceUsed)}
-                href="/finance"
-              />
-              <DashboardCard
-                title="اعتماد السجناء"
-                value={formatCurrency(dashboardStats.prisonerFinanceApproved)}
-                href="/finance"
-              />
-              <DashboardCard
-                title="مصروف السجناء"
-                value={formatCurrency(dashboardStats.prisonerFinanceUsed)}
-                href="/finance"
-              />
+              <DashboardCard title="اعتماد المرضى" value={formatCurrency(dashboardStats.patientFinanceApproved)} href="/finance" />
+              <DashboardCard title="مصروف المرضى" value={formatCurrency(dashboardStats.patientFinanceUsed)} href="/finance" />
+              <DashboardCard title="اعتماد السجناء" value={formatCurrency(dashboardStats.prisonerFinanceApproved)} href="/finance" />
+              <DashboardCard title="مصروف السجناء" value={formatCurrency(dashboardStats.prisonerFinanceUsed)} href="/finance" />
             </div>
           </div>
 
@@ -139,7 +122,7 @@ export default function Home() {
           </div>
 
           <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-            {quickSections.map((section) => (
+            {quickSections.filter((section) => section !== "cases").map((section) => (
               <Link
                 key={section}
                 href={SECTION_PATHS[section]}
