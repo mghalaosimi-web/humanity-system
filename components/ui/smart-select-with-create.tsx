@@ -64,7 +64,12 @@ export default function SmartSelectWithCreate({
   }, [createFields]);
   const [createValues, setCreateValues] = useState<Record<string, string>>(initialCreateValues);
 
-  const selectedOption = options.find((option) => option.value === value) ?? null;
+  const normalizedValue = value.trim().toLowerCase();
+  const selectedOption =
+    options.find(
+      (option) =>
+        option.value === value || option.label.trim().toLowerCase() === normalizedValue,
+    ) ?? null;
 
   const filteredOptions = useMemo(() => {
     if (!search.trim()) {
@@ -84,6 +89,14 @@ export default function SmartSelectWithCreate({
       return;
     }
 
+    const missingRequiredField = createFields.find(
+      (field) => field.required && !String(createValues[field.id] ?? "").trim(),
+    );
+    if (missingRequiredField) {
+      setCreateError(`الحقل "${missingRequiredField.label}" مطلوب.`);
+      return;
+    }
+
     setSaving(true);
     setCreateError("");
 
@@ -93,6 +106,8 @@ export default function SmartSelectWithCreate({
         onSelect(createdOption.value, createdOption);
         setCreating(false);
         setOpen(false);
+        setSearch("");
+        setCreateValues(initialCreateValues);
       }
     } catch (createFailure) {
       setCreateError(
@@ -104,7 +119,7 @@ export default function SmartSelectWithCreate({
   };
 
   return (
-    <div className="block">
+    <div className="block" dir="rtl">
       <span className="mb-2 block text-sm font-bold text-slate-300">{label}</span>
       <button
         type="button"
@@ -120,8 +135,20 @@ export default function SmartSelectWithCreate({
       {error ? <p className="mt-2 text-xs text-rose-300">{error}</p> : null}
 
       {open ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-4 backdrop-blur-sm sm:items-center">
-          <div className="w-full max-w-2xl rounded-[2rem] border border-white/10 bg-[#07111f] p-5 shadow-[0_32px_90px_rgba(2,8,23,0.45)]">
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-4 backdrop-blur-sm sm:items-center"
+          onClick={() => {
+            setOpen(false);
+            setCreating(false);
+            setSearch("");
+            setCreateError("");
+            setCreateValues(initialCreateValues);
+          }}
+        >
+          <div
+            className="pointer-events-auto relative z-10 w-full max-w-2xl rounded-[2rem] border border-white/10 bg-[#07111f] p-5 shadow-[0_32px_90px_rgba(2,8,23,0.45)]"
+            onClick={(event) => event.stopPropagation()}
+          >
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h3 className="text-xl font-black text-white">{label}</h3>
@@ -134,6 +161,7 @@ export default function SmartSelectWithCreate({
                   setCreating(false);
                   setSearch("");
                   setCreateError("");
+                  setCreateValues(initialCreateValues);
                 }}
                 className="rounded-2xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-bold text-slate-200"
               >
@@ -162,10 +190,12 @@ export default function SmartSelectWithCreate({
                         onClick={() => {
                           onSelect(option.value, option);
                           setOpen(false);
+                          setCreating(false);
                           setSearch("");
+                          setCreateError("");
                         }}
                         className={`block w-full rounded-2xl border px-4 py-3 text-right transition ${
-                          option.value === value
+                          option.value === value || option.label.trim().toLowerCase() === normalizedValue
                             ? "border-cyan-300/40 bg-cyan-300/10"
                             : "border-white/10 bg-slate-900/70 hover:border-cyan-300/20"
                         }`}
@@ -191,6 +221,7 @@ export default function SmartSelectWithCreate({
                         onClick={() => {
                           setCreateValues(initialCreateValues);
                           setCreating(true);
+                          setCreateError("");
                         }}
                         className="w-full rounded-2xl border border-cyan-300/30 bg-cyan-300/10 px-4 py-3 text-sm font-black text-cyan-200"
                       >
@@ -267,6 +298,7 @@ export default function SmartSelectWithCreate({
                       onClick={() => {
                         setCreating(false);
                         setCreateError("");
+                        setCreateValues(initialCreateValues);
                       }}
                       className="rounded-2xl border border-white/10 bg-white/5 px-5 py-3 text-sm font-bold text-slate-200"
                     >
