@@ -121,6 +121,20 @@ type ServiceCatalogItem = {
   notes?: string | null;
 };
 
+type MedicineCatalogItem = {
+  id: number;
+  name: string;
+  category?: string | null;
+  unit?: string | null;
+  defaultPrice: number;
+  stockQuantity: number;
+  minStockAlert: number;
+  expiryDate?: string | null;
+  supplier?: string | null;
+  notes?: string | null;
+  active: boolean;
+};
+
 type CaseFormState = {
   diseaseId: string;
   disease: string;
@@ -152,7 +166,24 @@ type NoteFormState = {
   note: string;
 };
 
-type ComposerMode = "case" | "service" | "approval" | "attachment" | "note" | "photo" | null;
+type SelectedMedicineDraft = {
+  medicineId: number;
+  quantity: string;
+  dosage: string;
+  duration: string;
+  instructions: string;
+  unitPrice: string;
+};
+
+type ComposerMode =
+  | "case"
+  | "service"
+  | "medication"
+  | "approval"
+  | "attachment"
+  | "note"
+  | "photo"
+  | null;
 type TabId = "summary" | "services" | "finance" | "treatments" | "attachments" | "timeline";
 type ReferenceCollections = Record<ReferenceOptionType, SmartSelectOption[]>;
 
@@ -217,18 +248,22 @@ export default function PatientDetailsPage({
   const [patient, setPatient] = useState<PatientDetails | null>(null);
   const [attachments, setAttachments] = useState<AttachmentRecord[]>([]);
   const [caseTreatments, setCaseTreatments] = useState<PatientTreatment[]>([]);
+  const [medicines, setMedicines] = useState<MedicineCatalogItem[]>([]);
   const [references, setReferences] = useState<ReferenceCollections>(emptyReferenceCollections);
   const [loading, setLoading] = useState(true);
   const [referencesLoading, setReferencesLoading] = useState(true);
+  const [medicinesLoading, setMedicinesLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [referencesError, setReferencesError] = useState("");
+  const [medicinesError, setMedicinesError] = useState("");
   const [activeCaseId, setActiveCaseId] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>("summary");
   const [activeComposer, setActiveComposer] = useState<ComposerMode>(null);
   const [serviceDate, setServiceDate] = useState(new Date().toISOString().slice(0, 10));
   const [serviceFilter, setServiceFilter] = useState<string>("all");
   const [selectedServices, setSelectedServices] = useState<Record<number, SelectedServiceDraft>>({});
+  const [selectedMedicines, setSelectedMedicines] = useState<Record<number, SelectedMedicineDraft>>({});
   const [approvalForm, setApprovalForm] = useState(defaultApprovalForm);
   const [caseForm, setCaseForm] = useState(defaultCaseForm);
   const [attachmentCategory, setAttachmentCategory] = useState("medical-report");
@@ -248,7 +283,11 @@ export default function PatientDetailsPage({
     !!user &&
     (canUserPerform(user, "cases", "create") ||
       canUserPerform(user, "hospitalServices", "create"));
+  const canDispenseMedication =
+    !!user &&
+    (canUserPerform(user, "pharmacy", "create") || canUserPerform(user, "pharmacy", "update"));
   const canCreateServiceDefinitions = !!user && canUserPerform(user, "hospitalServices", "create");
+  const canCreateMedicines = !!user && canUserPerform(user, "pharmacy", "create");
   const canUploadAttachments =
     !!user &&
     (canUserPerform(user, "attachments", "create") || canUserPerform(user, "cases", "create"));
@@ -284,10 +323,28 @@ export default function PatientDetailsPage({
       ),
     [references.service, serviceFilter],
   );
+  const medicineOptions = useMemo<SmartSelectOption[]>(
+    () =>
+      medicines
+        .filter((item) => item.active)
+        .map((item) => ({
+          value: String(item.id),
+          label: item.name,
+          description: `${item.unit || "وحدة"} - متوفر ${item.stockQuantity}`,
+          metadata: {
+            defaultPrice: item.defaultPrice,
+            stockQuantity: item.stockQuantity,
+            unit: item.unit,
+            supplier: item.supplier,
+            category: item.category,
+          },
+        })),
+    [medicines],
+  );
   const financialSummary = buildFinancialSummary(selectedCase);
 
   useEffect(() => {
-    void Promise.all([loadPatient(), loadReferences()]);
+    void Promise.all([loadPatient(), loadReferences(), loadMedicines()]);
   }, [resolvedParams.id]);
 
   useEffect(() => {
@@ -348,6 +405,22 @@ export default function PatientDetailsPage({
     }
   };
 
+  const loadMedicines = async () => {
+    setMedicinesLoading(true);
+    setMedicinesError("");
+
+    try {
+      const payload = await fetchJson<{ data?: MedicineCatalogItem[] }>("/api/pharmacy/medicines");
+      setMedicines(payload.data ?? []);
+    } catch (loadFailure) {
+      setMedicinesError(
+        loadFailure instanceof Error ? loadFailure.message : "تعذر تحميل قائمة الأدوية.",
+      );
+    } finally {
+      setMedicinesLoading(false);
+    }
+  };
+
   const loadTreatments = async (caseId: number) => {
     const payload = await fetchJson<{ data?: PatientTreatment[] }>(
       `/api/patient-cases/${caseId}/treatments`,
@@ -382,9 +455,22 @@ export default function PatientDetailsPage({
     if (!selectedCase) {
       return;
     }
+    if (filter === "medication") {
+      openMedicationComposer();
+      return;
+    }
     setServiceFilter(filter);
     setActiveComposer("service");
     setActiveTab("services");
+  };
+
+  const openMedicationComposer = () => {
+    if (!selectedCase) {
+      toast.error("لا يوجد ملف علاجي", "يجب فتح ملف علاجي أولًا قبل صرف العلاج.");
+      return;
+    }
+    setActiveComposer("medication");
+    setActiveTab("treatments");
   };
 
   const addServiceDraft = (option: SmartSelectOption) => {
@@ -429,6 +515,53 @@ export default function PatientDetailsPage({
     setSelectedServices((current) => {
       const next = { ...current };
       delete next[serviceId];
+      return next;
+    });
+  };
+
+  const addMedicineDraft = (option: SmartSelectOption) => {
+    const medicineId = Number(option.value);
+    if (!medicineId) {
+      return;
+    }
+
+    setSelectedMedicines((current) => {
+      if (current[medicineId]) {
+        return current;
+      }
+
+      return {
+        ...current,
+        [medicineId]: {
+          medicineId,
+          quantity: "1",
+          dosage: "",
+          duration: "",
+          instructions: "",
+          unitPrice: String(option.metadata?.defaultPrice ?? 0),
+        },
+      };
+    });
+  };
+
+  const updateSelectedMedicine = (
+    medicineId: number,
+    field: keyof SelectedMedicineDraft,
+    value: string,
+  ) => {
+    setSelectedMedicines((current) => ({
+      ...current,
+      [medicineId]: {
+        ...current[medicineId],
+        [field]: value,
+      },
+    }));
+  };
+
+  const removeSelectedMedicine = (medicineId: number) => {
+    setSelectedMedicines((current) => {
+      const next = { ...current };
+      delete next[medicineId];
       return next;
     });
   };
@@ -506,6 +639,60 @@ export default function PatientDetailsPage({
       toast.error(
         "تعذر إضافة الخدمات",
         submitError instanceof Error ? submitError.message : "فشل حفظ الخدمات اليومية.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDispenseMedication = async () => {
+    if (!selectedCase || !patient) {
+      return;
+    }
+
+    const rows = Object.values(selectedMedicines);
+    if (rows.length === 0) {
+      toast.error("لا توجد أدوية محددة", "اختر دواء واحدًا على الأقل قبل حفظ الوصفة.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await postJson("/api/pharmacy/prescriptions", {
+        caseId: selectedCase.id,
+        patientId: patient.id,
+        doctorName: selectedCase.doctor || null,
+        diagnosis: selectedCase.disease?.name || selectedCase.caseType || null,
+        notes: `صرف علاج من ملف المريض ${patient.fullName}`,
+        items: rows.map((row) => {
+          const medicine = medicines.find((item) => item.id === row.medicineId);
+          const quantity = Number(row.quantity || 1);
+          const unitPrice = Number(row.unitPrice || 0);
+          return {
+            medicineId: row.medicineId,
+            medicineName: medicine?.name || `دواء #${row.medicineId}`,
+            quantity,
+            unitPrice,
+            total: quantity * unitPrice,
+            dosage: row.dosage,
+            duration: row.duration,
+            instructions: row.instructions,
+          };
+        }),
+      });
+
+      setSelectedMedicines({});
+      setActiveComposer(null);
+      await Promise.all([
+        loadPatient(selectedCase.id),
+        loadTreatments(selectedCase.id),
+        loadMedicines(),
+      ]);
+      toast.success("تم صرف العلاج", "تم خصم الأدوية من المخزون وربطها بملف المريض وماليته.");
+    } catch (submitError) {
+      toast.error(
+        "تعذر صرف العلاج",
+        submitError instanceof Error ? submitError.message : "فشل حفظ الوصفة العلاجية.",
       );
     } finally {
       setSaving(false);
@@ -821,6 +1008,9 @@ export default function PatientDetailsPage({
                         <QuickAction onClick={() => openServiceComposer("radiology")}>إضافة أشعة</QuickAction>
                         <QuickAction onClick={() => openServiceComposer("medication")}>إضافة دواء</QuickAction>
                       </>
+                    ) : null}
+                    {canDispenseMedication && !canAddServices ? (
+                      <QuickAction onClick={openMedicationComposer}>إضافة دواء</QuickAction>
                     ) : null}
                     {canManageApprovals ? (
                       <QuickAction onClick={() => setActiveComposer("approval")}>إضافة اعتماد</QuickAction>
@@ -1412,6 +1602,164 @@ export default function PatientDetailsPage({
             onSubmit={() => void handleAddServices()}
             disabled={saving}
             submitLabel={saving ? "جارٍ الحفظ..." : "حفظ خدمات اليوم"}
+          />
+        </OverlayPanel>
+      ) : null}
+
+      {activeComposer === "medication" && selectedCase ? (
+        <OverlayPanel
+          title="صرف علاج للمريض"
+          description="اختر أكثر من دواء من المخزون الحقيقي، وسيتم خصم الكميات وإنشاء الوصفة والمصروفات الطبية تلقائيًا."
+          onClose={() => setActiveComposer(null)}
+        >
+          <SmartSelectWithCreate
+            label="اختيار دواء وإضافته إلى الوصفة"
+            value=""
+            options={medicineOptions}
+            loading={medicinesLoading}
+            error={medicinesError}
+            canCreate={canCreateMedicines}
+            createLabel="إضافة دواء جديد"
+            createFields={[
+              { id: "name", label: "اسم الدواء", required: true },
+              { id: "category", label: "التصنيف" },
+              { id: "unit", label: "الوحدة" },
+              { id: "defaultPrice", label: "السعر الافتراضي", type: "number" },
+              { id: "stockQuantity", label: "الكمية الحالية", type: "number" },
+              { id: "minStockAlert", label: "حد التنبيه", type: "number" },
+              { id: "expiryDate", label: "تاريخ الانتهاء" },
+              { id: "supplier", label: "المورد" },
+              { id: "notes", label: "ملاحظات", type: "textarea" },
+            ]}
+            onSelect={(nextValue, option) => {
+              if (!nextValue || !option) {
+                return;
+              }
+              addMedicineDraft(option);
+            }}
+            onCreate={async (values) => {
+              const payload = await postJson<{ data?: MedicineCatalogItem }>("/api/pharmacy/medicines", {
+                name: values.name,
+                category: values.category,
+                unit: values.unit,
+                defaultPrice: values.defaultPrice,
+                stockQuantity: values.stockQuantity,
+                minStockAlert: values.minStockAlert,
+                expiryDate: values.expiryDate,
+                supplier: values.supplier,
+                notes: values.notes,
+              });
+              const medicine = payload.data;
+              if (!medicine) {
+                return null;
+              }
+              setMedicines((current) =>
+                [...current, medicine].sort((a, b) => a.name.localeCompare(b.name, "ar")),
+              );
+              return {
+                value: String(medicine.id),
+                label: medicine.name,
+                description: `${medicine.unit || "وحدة"} - متوفر ${medicine.stockQuantity}`,
+                metadata: {
+                  defaultPrice: medicine.defaultPrice,
+                  stockQuantity: medicine.stockQuantity,
+                  unit: medicine.unit,
+                  supplier: medicine.supplier,
+                  category: medicine.category,
+                },
+              };
+            }}
+          />
+
+          {Object.keys(selectedMedicines).length === 0 ? (
+            <EmptyState
+              title="لا توجد أدوية مختارة"
+              description="اختر دواء واحدًا أو أكثر لتكوين وصفة علاجية مرتبطة بملف المريض."
+            />
+          ) : (
+            <div className="space-y-3">
+              {Object.values(selectedMedicines).map((row) => {
+                const medicine = medicines.find((item) => item.id === row.medicineId);
+                const total = Number(row.quantity || 0) * Number(row.unitPrice || 0);
+                return (
+                  <div key={row.medicineId} className="rounded-[1.4rem] border border-white/10 bg-slate-900/70 p-4">
+                    <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="font-black text-white">{medicine?.name || `دواء #${row.medicineId}`}</p>
+                        <p className="mt-1 text-sm text-slate-400">
+                          {medicine?.unit || "وحدة"} - متوفر {medicine?.stockQuantity ?? 0}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeSelectedMedicine(row.medicineId)}
+                        className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-sm font-bold text-rose-200"
+                      >
+                        إزالة
+                      </button>
+                    </div>
+
+                    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
+                      <Field label="الكمية">
+                        <input
+                          type="number"
+                          value={row.quantity}
+                          onChange={(event) =>
+                            updateSelectedMedicine(row.medicineId, "quantity", event.target.value)
+                          }
+                          className={inputClassName}
+                        />
+                      </Field>
+                      <Field label="الجرعة">
+                        <input
+                          value={row.dosage}
+                          onChange={(event) =>
+                            updateSelectedMedicine(row.medicineId, "dosage", event.target.value)
+                          }
+                          className={inputClassName}
+                        />
+                      </Field>
+                      <Field label="مدة الاستخدام">
+                        <input
+                          value={row.duration}
+                          onChange={(event) =>
+                            updateSelectedMedicine(row.medicineId, "duration", event.target.value)
+                          }
+                          className={inputClassName}
+                        />
+                      </Field>
+                      <Field label="التعليمات">
+                        <input
+                          value={row.instructions}
+                          onChange={(event) =>
+                            updateSelectedMedicine(row.medicineId, "instructions", event.target.value)
+                          }
+                          className={inputClassName}
+                        />
+                      </Field>
+                      <Field label="السعر">
+                        <input
+                          type="number"
+                          value={row.unitPrice}
+                          onChange={(event) =>
+                            updateSelectedMedicine(row.medicineId, "unitPrice", event.target.value)
+                          }
+                          className={inputClassName}
+                        />
+                      </Field>
+                      <SummaryCard label="الإجمالي" value={formatCurrency(total)} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <PanelActions
+            onClose={() => setActiveComposer(null)}
+            onSubmit={() => void handleDispenseMedication()}
+            disabled={saving}
+            submitLabel={saving ? "جارٍ الحفظ..." : "حفظ الوصفة العلاجية"}
           />
         </OverlayPanel>
       ) : null}

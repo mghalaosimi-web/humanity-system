@@ -1,729 +1,1269 @@
-﻿"use client";
+"use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
+import Link from "next/link";
 import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
-import ConfirmDialog from "@/components/feedback/confirm-dialog";
 import { useToast } from "@/components/feedback/toast-provider";
 import ProtectedPage from "@/components/layout/protected-page";
-import ImageUploadField from "@/components/shared/image-upload-field";
-import ExportActions from "@/components/shared/export-actions";
-import PaginationControls from "@/components/shared/pagination-controls";
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { usePagination } from "@/hooks/use-pagination";
-import { useCasesData, useHospitalServicesData, usePharmacyData, usePrisonersData } from "@/hooks/use-system-data";
-import { addAuditEntry } from "@/lib/audit";
-import { formatCurrency } from "@/lib/cases";
-import { downloadExcelWorkbook, formatExportDate, openPdfReport } from "@/lib/export";
+import SmartSelectWithCreate, {
+  type SmartSelectOption,
+} from "@/components/ui/smart-select-with-create";
+import { fetchPatients } from "@/lib/api-client";
+import { canUserPerform } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
-import type { TreatmentFormValues, TreatmentRecord } from "@/types/pharmacy";
+import type { PatientRecord } from "@/types/patient";
 
-const emptyTreatmentForm: TreatmentFormValues = {
-  medicineName: "",
-  quantity: "1",
-  price: "",
-  sourceType: "outside",
-  providerName: "",
-  prescriptionImageUrl: "",
+type MedicineRecord = {
+  id: number;
+  name: string;
+  category?: string | null;
+  unit?: string | null;
+  defaultPrice: number;
+  stockQuantity: number;
+  minStockAlert: number;
+  expiryDate?: string | null;
+  supplier?: string | null;
+  notes?: string | null;
+  active: boolean;
+};
+
+type PrescriptionRecord = {
+  id: number;
+  caseId: number;
+  patientId: number;
+  doctorName?: string | null;
+  diagnosis?: string | null;
+  notes?: string | null;
+  createdAt: string;
+  patient?: { fullName?: string | null } | null;
+  patientCase?: { id: number } | null;
+  items?: Array<{
+    id: number;
+    medicineId?: number | null;
+    medicineName: string;
+    quantity: number;
+    unitPrice: number;
+    total: number;
+    dosage?: string | null;
+    duration?: string | null;
+    instructions?: string | null;
+  }>;
+  createdBy?: { name?: string | null } | null;
+};
+
+type StockMovementRecord = {
+  id: number;
+  medicineId: number;
+  type: string;
+  quantity: number;
+  reason?: string | null;
+  createdAt: string;
+  medicine?: { name: string } | null;
+  createdBy?: { name?: string | null } | null;
+};
+
+type DirectDispenseRecord = {
+  id: number;
+  patientName: string;
+  patientPhone?: string | null;
+  age?: string | null;
+  diagnosis?: string | null;
+  medicineId?: number | null;
+  medicineName: string;
+  quantity: number;
+  unitPrice: number;
+  total: number;
+  notes?: string | null;
+  dispensedAt: string;
+  dispensedBy?: { name?: string | null } | null;
+};
+
+type MedicineFormState = {
+  name: string;
+  category: string;
+  unit: string;
+  defaultPrice: string;
+  stockQuantity: string;
+  minStockAlert: string;
+  expiryDate: string;
+  supplier: string;
+  notes: string;
+  active: boolean;
+};
+
+type StockFormState = {
+  medicineId: string;
+  type: "IN" | "OUT" | "ADJUSTMENT";
+  quantity: string;
+  reason: string;
+};
+
+type DirectDispenseFormState = {
+  patientName: string;
+  patientPhone: string;
+  age: string;
+  diagnosis: string;
+  notes: string;
+};
+
+type RegisteredDispenseState = {
+  patientId: string;
+  caseId: string;
+};
+
+type SelectedMedicineDraft = {
+  medicineId: number;
+  quantity: string;
+  unitPrice: string;
+  dosage: string;
+  duration: string;
+  instructions: string;
+};
+
+type ActionPanel = "medicine" | "registered" | "direct" | "stock";
+
+const defaultMedicineForm: MedicineFormState = {
+  name: "",
+  category: "",
+  unit: "",
+  defaultPrice: "",
+  stockQuantity: "",
+  minStockAlert: "10",
+  expiryDate: "",
+  supplier: "",
+  notes: "",
+  active: true,
+};
+
+const defaultStockForm: StockFormState = {
+  medicineId: "",
+  type: "IN",
+  quantity: "",
+  reason: "",
+};
+
+const defaultDirectDispenseForm: DirectDispenseFormState = {
+  patientName: "",
+  patientPhone: "",
+  age: "",
+  diagnosis: "",
   notes: "",
 };
+
+const defaultRegisteredDispense: RegisteredDispenseState = {
+  patientId: "",
+  caseId: "",
+};
+
+const inputClassName =
+  "w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm text-[var(--text)] outline-none transition placeholder:text-[var(--muted)] focus:border-[var(--accent)]/60";
 
 export default function PharmacyPage() {
   const toast = useToast();
   const { user } = useCurrentUser();
-  const { records: cases, isReady: casesReady } = useCasesData();
-  const { records: prisoners, isReady: prisonersReady } = usePrisonersData();
-  const { records: services } = useHospitalServicesData();
-  const { records: treatments, createRecord, updateRecord, deleteRecord, isReady } = usePharmacyData();
+  const [patients, setPatients] = useState<PatientRecord[]>([]);
+  const [medicines, setMedicines] = useState<MedicineRecord[]>([]);
+  const [prescriptions, setPrescriptions] = useState<PrescriptionRecord[]>([]);
+  const [movements, setMovements] = useState<StockMovementRecord[]>([]);
+  const [directDispenses, setDirectDispenses] = useState<DirectDispenseRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [activePanel, setActivePanel] = useState<ActionPanel>("registered");
+  const [search, setSearch] = useState("");
+  const [medicineForm, setMedicineForm] = useState(defaultMedicineForm);
+  const [editingMedicineId, setEditingMedicineId] = useState<number | null>(null);
+  const [stockForm, setStockForm] = useState(defaultStockForm);
+  const [directForm, setDirectForm] = useState(defaultDirectDispenseForm);
+  const [registeredForm, setRegisteredForm] = useState(defaultRegisteredDispense);
+  const [selectedDirectMedicines, setSelectedDirectMedicines] = useState<Record<number, SelectedMedicineDraft>>({});
+  const [selectedRegisteredMedicines, setSelectedRegisteredMedicines] = useState<Record<number, SelectedMedicineDraft>>({});
 
-  const patientOptions = useMemo(
-    () => [
-      ...cases.map((item) => ({
-        key: `case-${item.id}`,
-        recordId: item.id,
-        source: "case" as const,
-        name: item.name,
-        diagnosis: item.diagnosis,
-        hospital: item.hospital,
-      })),
-      ...prisoners.map((item) => ({
-        key: `prisoner-${item.id}`,
-        recordId: item.id,
-        source: "prisoner" as const,
-        name: item.name,
-        diagnosis: item.diagnosis,
-        hospital: item.hospital,
-      })),
-    ],
-    [cases, prisoners],
+  const canView = !!user && canUserPerform(user, "pharmacy", "read");
+  const canCreate = !!user && canUserPerform(user, "pharmacy", "create");
+  const canEdit = !!user && canUserPerform(user, "pharmacy", "update");
+
+  useEffect(() => {
+    void loadPharmacyWorkspace();
+  }, []);
+
+  const selectedPatient = useMemo(
+    () => patients.find((item) => String(item.id) === registeredForm.patientId) ?? null,
+    [patients, registeredForm.patientId],
   );
 
-  const [selectedPatientKey, setSelectedPatientKey] = useState(patientOptions[0]?.key ?? "");
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [selectedTreatmentId, setSelectedTreatmentId] = useState<number | null>(null);
-  const [search, setSearch] = useState("");
-  const [dateFilter, setDateFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "inside" | "outside">("all");
-  const [form, setForm] = useState<TreatmentFormValues>(emptyTreatmentForm);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [pendingDeleteRecord, setPendingDeleteRecord] = useState<TreatmentRecord | null>(null);
-  const debouncedSearch = useDebouncedValue(search);
+  const selectedCase = useMemo(
+    () =>
+      selectedPatient?.cases?.find((item) => String(item.id) === registeredForm.caseId) ?? null,
+    [selectedPatient, registeredForm.caseId],
+  );
 
-  const selectedPatient = patientOptions.find((item) => item.key === selectedPatientKey) ?? null;
-  const canUseInternalPricing =
-    form.sourceType === "inside" &&
-    !!selectedPatient &&
-    selectedPatient.hospital.includes("الجمهورية");
+  const medicineOptions = useMemo<SmartSelectOption[]>(
+    () =>
+      medicines
+        .filter((item) => item.active)
+        .map((item) => ({
+          value: String(item.id),
+          label: item.name,
+          description: `${item.unit || "وحدة"} - متوفر ${item.stockQuantity}`,
+          metadata: {
+            defaultPrice: item.defaultPrice,
+            stockQuantity: item.stockQuantity,
+            unit: item.unit,
+            category: item.category,
+          },
+        })),
+    [medicines],
+  );
 
-  const filteredTreatments = useMemo(() => treatments.filter((item) => {
-    const query = debouncedSearch.trim().toLowerCase();
-    const matchesSearch =
-      !query ||
-      [item.patientName, item.diagnosis, item.medicineName, item.providerName ?? "", item.notes]
-        .join(" ")
-        .toLowerCase()
-        .includes(query);
-
-    const matchesDate =
-      !dateFilter || item.createdAt.slice(0, 10) === dateFilter;
-    const matchesStatus = statusFilter === "all" || item.sourceType === statusFilter;
-
-    return matchesSearch && matchesDate && matchesStatus;
-  }), [dateFilter, debouncedSearch, statusFilter, treatments]);
-  const treatmentsPagination = usePagination(filteredTreatments, 10);
-  const selectedTreatment =
-    treatments.find((item) => item.id === selectedTreatmentId) ?? treatmentsPagination.paginatedItems[0] ?? null;
-
-  const todayKey = new Date().toISOString().slice(0, 10);
-  const todayTotal = treatments
-    .filter((item) => item.createdAt.slice(0, 10) === todayKey)
-    .reduce((sum, item) => sum + item.price, 0);
-  const totalCost = filteredTreatments.reduce((sum, item) => sum + item.price, 0);
-
-  const exportRows = filteredTreatments.map((item) => ({
-    patientName: item.patientName,
-    diagnosis: item.diagnosis,
-    medicineName: item.medicineName,
-    quantity: item.quantity,
-    sourceType: item.sourceType === "inside" ? "داخلي" : "خارجي",
-    providerName: item.providerName || "غير محدد",
-    price: formatCurrency(item.price),
-    notes: item.notes || "لا يوجد",
-    createdAt: formatExportDate(item.createdAt),
-  }));
-
-  const handlePriceAutofill = (medicineName: string) => {
-    const matchedService = services.find((item) => item.name === medicineName && item.isActive);
-    if (!matchedService || !canUseInternalPricing) {
-      return;
+  const filteredMedicines = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) {
+      return medicines;
     }
 
-    setForm((current) => ({
-      ...current,
-      medicineName,
-      price: String(matchedService.discountedPrice),
-      providerName: "هيئة المستشفى الجمهوري بحجة",
-    }));
-  };
+    return medicines.filter((item) =>
+      [item.name, item.category || "", item.supplier || ""].join(" ").toLowerCase().includes(query),
+    );
+  }, [medicines, search]);
 
-  const resetForm = () => {
-    setEditingId(null);
-    setForm(emptyTreatmentForm);
-  };
+  const lowStockMedicines = useMemo(
+    () => medicines.filter((item) => item.stockQuantity <= item.minStockAlert),
+    [medicines],
+  );
+  const expiringMedicines = useMemo(() => {
+    const threshold = new Date();
+    threshold.setDate(threshold.getDate() + 30);
+    return medicines.filter((item) => {
+      if (!item.expiryDate) {
+        return false;
+      }
+      const expiryDate = new Date(item.expiryDate);
+      return expiryDate.getTime() <= threshold.getTime();
+    });
+  }, [medicines]);
+  const todayDispenses = useMemo(() => {
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const fromPrescriptions = prescriptions.filter((item) => item.createdAt.slice(0, 10) === todayKey);
+    const fromDirect = directDispenses.filter((item) => item.dispensedAt.slice(0, 10) === todayKey);
+    return { fromPrescriptions, fromDirect };
+  }, [directDispenses, prescriptions]);
 
-  const handleSave = async () => {
-    if (!selectedPatient || !form.medicineName.trim()) {
-      toast.error("بيانات العلاج ناقصة", "اختر الحالة وأدخل اسم الدواء أو الوصفة قبل الحفظ.");
-      return;
-    }
-
-    setIsSubmitting(true);
-
-    const nextRecord: Omit<TreatmentRecord, "id"> = {
-      caseId: selectedPatient.source === "case" ? selectedPatient.recordId : undefined,
-      patientName: selectedPatient.name,
-      diagnosis: selectedPatient.diagnosis,
-      medicineName: form.medicineName.trim(),
-      quantity: Number(form.quantity || 1),
-      price: Number(form.price || 0),
-      sourceType: form.sourceType,
-      providerName:
-        form.providerName.trim() ||
-        (form.sourceType === "inside" ? "هيئة المستشفى الجمهوري بحجة" : "جهة خارجية"),
-      prescriptionImageUrl: form.prescriptionImageUrl.trim(),
-      notes: form.notes.trim(),
-      createdAt:
-        editingId !== null
-          ? treatments.find((item) => item.id === editingId)?.createdAt ?? new Date().toISOString()
-          : new Date().toISOString(),
-    };
+  async function loadPharmacyWorkspace() {
+    setLoading(true);
+    setError("");
 
     try {
-      if (editingId !== null) {
-        const updated = await updateRecord(editingId, {
-          id: editingId,
-          ...nextRecord,
-        });
-        addAuditEntry({
-          action: "تعديل",
-          module: "الصيدلية",
-          entityId: updated.id,
-          entityName: updated.patientName,
-          actor: user,
-          details: `تعديل وصفة دوائية: ${updated.medicineName}.`,
-        });
-        toast.success("تم تحديث العلاج", `تم تحديث ${updated.medicineName} بنجاح.`);
-      } else {
-        const created = await createRecord(nextRecord);
-        addAuditEntry({
-          action: "إضافة",
-          module: "الصيدلية",
-          entityId: created.id,
-          entityName: created.patientName,
-          actor: user,
-          details: `إضافة وصفة دوائية جديدة: ${created.medicineName}.`,
-        });
-        toast.success("تم حفظ العلاج", `تمت إضافة ${created.medicineName} إلى سجل الصيدلية.`);
-      }
+      const [nextPatients, medicinesPayload, prescriptionsPayload, movementsPayload, directPayload] =
+        await Promise.all([
+          fetchPatients(),
+          fetchJson<{ data?: MedicineRecord[] }>("/api/pharmacy/medicines"),
+          fetchJson<{ data?: PrescriptionRecord[] }>("/api/pharmacy/prescriptions"),
+          fetchJson<{ data?: StockMovementRecord[] }>("/api/pharmacy/stock-movements"),
+          fetchJson<{ data?: DirectDispenseRecord[] }>("/api/pharmacy/direct-dispense"),
+        ]);
 
-      resetForm();
-    } catch (error) {
+      setPatients(nextPatients);
+      setMedicines(medicinesPayload.data ?? []);
+      setPrescriptions(prescriptionsPayload.data ?? []);
+      setMovements(movementsPayload.data ?? []);
+      setDirectDispenses(directPayload.data ?? []);
+    } catch (loadFailure) {
+      setError(loadFailure instanceof Error ? loadFailure.message : "تعذر تحميل وحدة الصيدلية.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function resetMedicineForm() {
+    setMedicineForm(defaultMedicineForm);
+    setEditingMedicineId(null);
+  }
+
+  function resetDispenseForms() {
+    setDirectForm(defaultDirectDispenseForm);
+    setRegisteredForm(defaultRegisteredDispense);
+    setSelectedDirectMedicines({});
+    setSelectedRegisteredMedicines({});
+  }
+
+  function updateMedicineDraft(
+    setter: Dispatch<SetStateAction<Record<number, SelectedMedicineDraft>>>,
+    medicineId: number,
+    field: keyof SelectedMedicineDraft,
+    value: string,
+  ) {
+    setter((current) => ({
+      ...current,
+      [medicineId]: {
+        ...current[medicineId],
+        [field]: value,
+      },
+    }));
+  }
+
+  function removeMedicineDraft(
+    setter: Dispatch<SetStateAction<Record<number, SelectedMedicineDraft>>>,
+    medicineId: number,
+  ) {
+    setter((current) => {
+      const next = { ...current };
+      delete next[medicineId];
+      return next;
+    });
+  }
+
+  function addMedicineDraft(
+    setter: React.Dispatch<React.SetStateAction<Record<number, SelectedMedicineDraft>>>,
+    option?: SmartSelectOption,
+  ) {
+    if (!option) {
+      return;
+    }
+
+    const medicineId = Number(option.value);
+    setter((current) => {
+      if (current[medicineId]) {
+        return current;
+      }
+      return {
+        ...current,
+        [medicineId]: {
+          medicineId,
+          quantity: "1",
+          unitPrice: String(option.metadata?.defaultPrice ?? 0),
+          dosage: "",
+          duration: "",
+          instructions: "",
+        },
+      };
+    });
+  }
+
+  async function createMedicineOption(values: Record<string, string>) {
+    const payload = await postJson<{ data?: MedicineRecord }>("/api/pharmacy/medicines", {
+      name: values.name,
+      category: values.category,
+      unit: values.unit,
+      defaultPrice: values.defaultPrice,
+      stockQuantity: values.stockQuantity,
+      minStockAlert: values.minStockAlert,
+      expiryDate: values.expiryDate,
+      supplier: values.supplier,
+      notes: values.notes,
+    });
+
+    const medicine = payload.data;
+    if (!medicine) {
+      return null;
+    }
+
+    setMedicines((current) => [...current, medicine].sort((a, b) => a.name.localeCompare(b.name, "ar")));
+
+    return {
+      value: String(medicine.id),
+      label: medicine.name,
+      description: `${medicine.unit || "وحدة"} - متوفر ${medicine.stockQuantity}`,
+      metadata: {
+        defaultPrice: medicine.defaultPrice,
+        stockQuantity: medicine.stockQuantity,
+        unit: medicine.unit,
+        category: medicine.category,
+      },
+    } satisfies SmartSelectOption;
+  }
+
+  async function handleSaveMedicine() {
+    if (!medicineForm.name.trim()) {
+      toast.error("بيانات الدواء ناقصة", "اسم الدواء مطلوب.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      if (editingMedicineId) {
+        await putJson(`/api/pharmacy/medicines/${editingMedicineId}`, {
+          name: medicineForm.name,
+          category: medicineForm.category,
+          unit: medicineForm.unit,
+          defaultPrice: medicineForm.defaultPrice,
+          minStockAlert: medicineForm.minStockAlert,
+          expiryDate: medicineForm.expiryDate,
+          supplier: medicineForm.supplier,
+          notes: medicineForm.notes,
+          active: medicineForm.active,
+        });
+        toast.success("تم تحديث الدواء", "تم حفظ التعديلات على بيانات الدواء.");
+      } else {
+        await postJson("/api/pharmacy/medicines", {
+          name: medicineForm.name,
+          category: medicineForm.category,
+          unit: medicineForm.unit,
+          defaultPrice: medicineForm.defaultPrice,
+          stockQuantity: medicineForm.stockQuantity,
+          minStockAlert: medicineForm.minStockAlert,
+          expiryDate: medicineForm.expiryDate,
+          supplier: medicineForm.supplier,
+          notes: medicineForm.notes,
+        });
+        toast.success("تمت إضافة الدواء", "تمت إضافة الدواء إلى المخزون بنجاح.");
+      }
+      resetMedicineForm();
+      await loadPharmacyWorkspace();
+    } catch (submitError) {
       toast.error(
-        "تعذر حفظ العلاج",
-        error instanceof Error ? error.message : "حدث خطأ أثناء حفظ وصفة الصيدلية.",
+        "تعذر حفظ الدواء",
+        submitError instanceof Error ? submitError.message : "حدث خطأ أثناء حفظ الدواء.",
       );
     } finally {
-      setIsSubmitting(false);
+      setSaving(false);
     }
-  };
+  }
 
-  const requestDelete = (record: TreatmentRecord) => {
-    setPendingDeleteRecord(record);
-  };
-
-  const handleDelete = async () => {
-    if (!pendingDeleteRecord) {
+  async function handleStockAdjustment() {
+    if (!stockForm.medicineId || !stockForm.quantity) {
+      toast.error("بيانات المخزون ناقصة", "اختر الدواء وحدد الكمية.");
       return;
     }
-    const record = pendingDeleteRecord;
 
+    setSaving(true);
     try {
-      await deleteRecord(record.id);
-      addAuditEntry({
-        action: "حذف",
-        module: "الصيدلية",
-        entityId: record.id,
-        entityName: record.patientName,
-        actor: user,
-        details: `حذف وصفة دوائية: ${record.medicineName}.`,
+      await postJson("/api/pharmacy/stock-movements", {
+        medicineId: Number(stockForm.medicineId),
+        type: stockForm.type,
+        quantity: Number(stockForm.quantity),
+        reason: stockForm.reason,
       });
-      setPendingDeleteRecord(null);
-      toast.success("تم حذف العلاج", `تم حذف ${record.medicineName} من السجل.`);
-      if (editingId === record.id) {
-        resetForm();
-      }
-      if (selectedTreatmentId === record.id) {
-        setSelectedTreatmentId(null);
-      }
-    } catch (error) {
+      setStockForm(defaultStockForm);
+      toast.success("تم تحديث المخزون", "تم تسجيل حركة المخزون بنجاح.");
+      await loadPharmacyWorkspace();
+    } catch (submitError) {
       toast.error(
-        "فشل حذف العلاج",
-        error instanceof Error ? error.message : "حدث خطأ أثناء حذف العلاج.",
+        "تعذر تحديث المخزون",
+        submitError instanceof Error ? submitError.message : "فشل تسجيل حركة المخزون.",
       );
+    } finally {
+      setSaving(false);
     }
-  };
+  }
 
-  const handleEdit = (record: TreatmentRecord) => {
-    setEditingId(record.id);
-    setSelectedTreatmentId(record.id);
-    const matchingPatient =
-      patientOptions.find((item) => item.name === record.patientName && item.diagnosis === record.diagnosis) ??
-      patientOptions[0];
+  async function handleRegisteredDispense() {
+    if (!selectedPatient || !selectedCase) {
+      toast.error("بيانات المريض ناقصة", "اختر المريض والملف العلاجي أولًا.");
+      return;
+    }
 
-    setSelectedPatientKey(matchingPatient?.key ?? "");
-    setForm({
-      medicineName: record.medicineName,
-      quantity: String(record.quantity),
-      price: String(record.price),
-      sourceType: record.sourceType,
-      providerName: record.providerName || "",
-      prescriptionImageUrl: record.prescriptionImageUrl || "",
-      notes: record.notes,
+    const rows = Object.values(selectedRegisteredMedicines);
+    if (rows.length === 0) {
+      toast.error("لا توجد أدوية محددة", "اختر دواء واحدًا على الأقل قبل صرف العلاج.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await postJson("/api/pharmacy/prescriptions", {
+        caseId: selectedCase.id,
+        patientId: selectedPatient.id,
+        doctorName: selectedCase.doctor || null,
+        diagnosis: selectedCase.disease?.name || selectedCase.caseType || null,
+        notes: `صرف من مركز الصيدلية للمريض ${selectedPatient.fullName}`,
+        items: rows.map((row) => {
+          const medicine = medicines.find((item) => item.id === row.medicineId);
+          const quantity = Number(row.quantity || 1);
+          const unitPrice = Number(row.unitPrice || 0);
+          return {
+            medicineId: row.medicineId,
+            medicineName: medicine?.name || `دواء #${row.medicineId}`,
+            quantity,
+            unitPrice,
+            total: quantity * unitPrice,
+            dosage: row.dosage,
+            duration: row.duration,
+            instructions: row.instructions,
+          };
+        }),
+      });
+      toast.success("تم صرف العلاج", "تم خصم المخزون وربط العلاج بملف المريض.");
+      resetDispenseForms();
+      await loadPharmacyWorkspace();
+    } catch (submitError) {
+      toast.error(
+        "تعذر صرف العلاج",
+        submitError instanceof Error ? submitError.message : "فشل صرف العلاج للمريض.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDirectDispense() {
+    if (!directForm.patientName.trim()) {
+      toast.error("بيانات الصرف ناقصة", "اسم المريض مطلوب للصرف المباشر.");
+      return;
+    }
+
+    const rows = Object.values(selectedDirectMedicines);
+    if (rows.length === 0) {
+      toast.error("لا توجد أدوية محددة", "اختر دواء واحدًا على الأقل قبل الصرف المباشر.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await postJson("/api/pharmacy/direct-dispense", {
+        patientName: directForm.patientName,
+        patientPhone: directForm.patientPhone,
+        age: directForm.age,
+        diagnosis: directForm.diagnosis,
+        notes: directForm.notes,
+        items: rows.map((row) => {
+          const medicine = medicines.find((item) => item.id === row.medicineId);
+          const quantity = Number(row.quantity || 1);
+          const unitPrice = Number(row.unitPrice || 0);
+          return {
+            medicineId: row.medicineId,
+            medicineName: medicine?.name || `دواء #${row.medicineId}`,
+            quantity,
+            unitPrice,
+            total: quantity * unitPrice,
+          };
+        }),
+      });
+      toast.success("تم الصرف المباشر", "تم تسجيل الصرف المباشر دون ربطه بمالية المرضى.");
+      resetDispenseForms();
+      await loadPharmacyWorkspace();
+    } catch (submitError) {
+      toast.error(
+        "تعذر الصرف المباشر",
+        submitError instanceof Error ? submitError.message : "فشل تسجيل الصرف المباشر.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handleEditMedicine(medicine: MedicineRecord) {
+    setEditingMedicineId(medicine.id);
+    setActivePanel("medicine");
+    setMedicineForm({
+      name: medicine.name,
+      category: medicine.category || "",
+      unit: medicine.unit || "",
+      defaultPrice: String(medicine.defaultPrice || 0),
+      stockQuantity: String(medicine.stockQuantity || 0),
+      minStockAlert: String(medicine.minStockAlert || 0),
+      expiryDate: medicine.expiryDate ? new Date(medicine.expiryDate).toISOString().slice(0, 10) : "",
+      supplier: medicine.supplier || "",
+      notes: medicine.notes || "",
+      active: medicine.active,
     });
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  }
 
-  const handleExportExcel = async () => {
-    await downloadExcelWorkbook("pharmacy-report.xlsx", [
-      {
-        name: "الصيدلية",
-        rows: exportRows.map((item) => ({
-          "اسم المستفيد": item.patientName,
-          "التشخيص": item.diagnosis,
-          "الدواء": item.medicineName,
-          "الكمية": item.quantity,
-          "الجهة": item.providerName,
-          "المصدر": item.sourceType,
-          "السعر": item.price,
-          "ملاحظات": item.notes,
-          "التاريخ": item.createdAt,
-        })),
-      },
-    ]);
-    toast.success("تم تصدير الصيدلية", "تم إنشاء ملف Excel لسجل العلاجات الحالي.");
-  };
-
-  const handleExportPdf = () => {
-    openPdfReport({
-      title: "تقرير الصيدلية",
-      fileName: "pharmacy-report",
-      filtersLabel: [search ? `بحث: ${search}` : null, dateFilter ? `التاريخ: ${dateFilter}` : null]
-        .filter(Boolean)
-        .join(" - "),
-      stats: [
-        { label: "عدد العلاجات", value: filteredTreatments.length.toString() },
-        { label: "إجمالي الفترة", value: formatCurrency(totalCost) },
-        { label: "إجمالي اليوم", value: formatCurrency(todayTotal) },
-      ],
-      columns: [
-        { key: "patientName", label: "المستفيد" },
-        { key: "diagnosis", label: "التشخيص" },
-        { key: "medicineName", label: "الدواء" },
-        { key: "quantity", label: "الكمية" },
-        { key: "sourceType", label: "المصدر" },
-        { key: "providerName", label: "الجهة" },
-        { key: "price", label: "السعر" },
-      ],
-      rows: exportRows,
-      note: "هذا التقرير يعرض وصفات الصيدلية مع تمييز المصدر الداخلي والخارجي والتكلفة التشغيلية.",
-    });
-    toast.success("تم تجهيز PDF", "تم فتح تقرير الصيدلية الجاهز للطباعة.");
-  };
+  if (!canView) {
+    return (
+      <ProtectedPage section="pharmacy">
+        <div className="page-shell">
+          <div className="rounded-3xl border border-rose-500/20 bg-rose-500/10 p-8 text-center text-rose-200">
+            ليس لديك صلاحية لعرض وحدة الصيدلية.
+          </div>
+        </div>
+      </ProtectedPage>
+    );
+  }
 
   return (
     <ProtectedPage section="pharmacy">
       <div className="page-shell space-y-8">
         <section className="hero-panel p-6 lg:p-8">
-          <p className="text-sm font-bold text-[var(--accent-strong)]">وحدة الصيدلية</p>
-          <h1 className="mt-3 text-3xl font-black md:text-5xl">إدارة العلاج والوصفات بشكل سريع ومناسب للعمل اليومي</h1>
-          <p className="mt-4 max-w-4xl leading-8 text-[var(--muted)]">
-            اختر الحالة أو السجين، حدّد إن كان العلاج داخليًا أو خارجيًا، ثم سجّل الكمية والتكلفة والجهة والوصفة المرفقة.
-          </p>
+          <div className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
+            <div className="max-w-4xl">
+              <p className="text-sm font-bold text-[var(--accent-strong)]">مركز الصيدلية</p>
+              <h1 className="mt-3 text-3xl font-black md:text-5xl">الأدوية والمخزون والصرف العلاجي</h1>
+              <p className="mt-4 leading-8 text-[var(--muted)]">
+                شاشة موحدة لإدارة الأدوية والمخزون، وصرف العلاج لملف مريض مسجل أو صرف مباشر لمريض غير مسجل، مع تتبع يومي واضح.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <ActionButton active={activePanel === "registered"} onClick={() => setActivePanel("registered")}>
+                صرف لمريض مسجل
+              </ActionButton>
+              <ActionButton active={activePanel === "direct"} onClick={() => setActivePanel("direct")}>
+                صرف مباشر
+              </ActionButton>
+              <ActionButton active={activePanel === "medicine"} onClick={() => setActivePanel("medicine")}>
+                إدارة الأدوية
+              </ActionButton>
+              <ActionButton active={activePanel === "stock"} onClick={() => setActivePanel("stock")}>
+                تحديث المخزون
+              </ActionButton>
+            </div>
+          </div>
         </section>
 
-        <div className="grid gap-4 md:grid-cols-3">
-          <MetricCard title="إجمالي علاجات اليوم" value={formatCurrency(todayTotal)} />
-          <MetricCard title="إجمالي الفترة المعروضة" value={formatCurrency(totalCost)} />
-          <MetricCard title="عدد السجلات المعروضة" value={filteredTreatments.length.toString()} />
-        </div>
+        {loading ? <LoadingBlock label="جارٍ تحميل وحدة الصيدلية..." /> : null}
+        {error ? <ErrorBanner message={error} /> : null}
 
-        {!isReady || !casesReady || !prisonersReady ? (
-          <LoadingBlock label="جارٍ تحميل بيانات الصيدلية..." />
-        ) : null}
+        {!loading && !error ? (
+          <>
+            <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+              <MetricCard title="إجمالي الأدوية" value={String(medicines.length)} />
+              <MetricCard title="أدوية منخفضة الكمية" value={String(lowStockMedicines.length)} tone="warning" />
+              <MetricCard title="قريبة من الانتهاء" value={String(expiringMedicines.length)} tone="danger" />
+              <MetricCard
+                title="سجل صرف اليوم"
+                value={String(todayDispenses.fromPrescriptions.length + todayDispenses.fromDirect.length)}
+              />
+            </section>
 
-        <div className="grid gap-6 xl:grid-cols-[1fr_1.1fr]">
-          <section className="glass-panel p-6">
-            <h2 className="text-2xl font-black">
-              {editingId ? "تعديل وصفة / علاج" : "إضافة وصفة / علاج"}
-            </h2>
-            <div className="mt-6 grid gap-4 md:grid-cols-2">
-              <Field label="المستفيد" className="md:col-span-2">
-                <select
-                  value={selectedPatientKey}
-                  onChange={(event) => setSelectedPatientKey(event.target.value)}
-                  className={fieldClass}
-                >
-                  {patientOptions.map((item) => (
-                    <option key={item.key} value={item.key}>
-                      {item.name} - {item.source === "case" ? "حالة" : "سجين"}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-
-              <Field label="التشخيص" className="md:col-span-2">
-                <textarea value={selectedPatient?.diagnosis ?? ""} disabled className={`${fieldClass} min-h-24 opacity-80`} />
-              </Field>
-
-              <Field label="اسم الدواء / الخدمة">
-                <input
-                  value={form.medicineName}
-                  onChange={(event) => setForm((current) => ({ ...current, medicineName: event.target.value }))}
-                  className={fieldClass}
-                  placeholder="مثال: مضاد حيوي / جلسة علاج"
-                />
-              </Field>
-
-              <Field label="الكمية">
-                <input
-                  type="number"
-                  value={form.quantity}
-                  onChange={(event) => setForm((current) => ({ ...current, quantity: event.target.value }))}
-                  className={fieldClass}
-                />
-              </Field>
-
-              <Field label="المصدر">
-                <select
-                  value={form.sourceType}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      sourceType: event.target.value as TreatmentFormValues["sourceType"],
-                    }))
-                  }
-                  className={fieldClass}
-                >
-                  <option value="inside">داخل المستشفى الجمهوري</option>
-                  <option value="outside">خارج المستشفى</option>
-                </select>
-              </Field>
-
-              <Field label="الجهة">
-                <input
-                  value={form.providerName}
-                  onChange={(event) => setForm((current) => ({ ...current, providerName: event.target.value }))}
-                  className={fieldClass}
-                  placeholder="مثال: صيدلية خارجية / مركز أشعة"
-                />
-              </Field>
-
-              <Field label="السعر">
-                <input
-                  type="number"
-                  value={form.price}
-                  onChange={(event) => setForm((current) => ({ ...current, price: event.target.value }))}
-                  className={fieldClass}
-                  placeholder="أدخل السعر"
-                />
-              </Field>
-
-              <Field label="تسعير داخلي سريع">
-                <select
-                  value=""
-                  onChange={(event) => {
-                    if (event.target.value) {
-                      handlePriceAutofill(event.target.value);
-                    }
-                  }}
-                  className={fieldClass}
-                  disabled={!canUseInternalPricing}
-                >
-                  <option value="">اختر خدمة داخلية</option>
-                  {services
-                    .filter((item) => item.isActive)
-                    .map((item) => (
-                      <option key={item.id} value={item.name}>
-                        {item.name} - {formatCurrency(item.discountedPrice)}
-                      </option>
-                    ))}
-                </select>
-              </Field>
-
-              <div className="md:col-span-2 rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] p-4 text-sm text-[var(--muted)]">
-                {canUseInternalPricing
-                  ? "يمكن استخدام تسعير المستشفى الجمهوري بحجة مع الخصم التلقائي 30% عند اختيار خدمة داخلية مناسبة."
-                  : "إذا كان العلاج خارج المستشفى أو الحالة ليست في الجمهوري، فيتم إدخال السعر يدويًا بدون خصم تلقائي."}
-              </div>
-
-              <Field label="ملاحظات" className="md:col-span-2">
-                <textarea
-                  value={form.notes}
-                  onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))}
-                  className={`${fieldClass} min-h-28`}
-                  placeholder="تعليمات الصرف أو تفاصيل الوصفة"
-                />
-              </Field>
-
-              <div className="md:col-span-2">
-                <ImageUploadField
-                  label="صورة الوصفة"
-                  value={form.prescriptionImageUrl}
-                  onChange={(value) => setForm((current) => ({ ...current, prescriptionImageUrl: value }))}
-                  helper="يمكن إرفاق صورة الوصفة أو صورة العلاج لتوثيق الصرف."
-                />
-              </div>
-            </div>
-
-            <div className="mt-6 flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={isSubmitting}
-                className="accent-button rounded-2xl px-5 py-3 font-black disabled:opacity-60"
-              >
-                {isSubmitting ? "جارٍ الحفظ..." : editingId ? "حفظ التعديل" : "إضافة علاج"}
-              </button>
-              <button
-                type="button"
-                onClick={resetForm}
-                disabled={isSubmitting}
-                className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-1)] px-5 py-3 font-black"
-              >
-                إلغاء / تفريغ
-              </button>
-            </div>
-          </section>
-
-          <section className="glass-panel p-6">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-              <div>
-                <h2 className="text-2xl font-black">علاجات اليوم وسجل الصرف</h2>
-                <p className="mt-2 text-sm text-[var(--muted)]">
-                  ابحث بسرعة، صفِّ بالتاريخ، وصدّر الجدول الحالي إلى PDF أو Excel.
-                </p>
-              </div>
-              <div className="flex w-full flex-col gap-3 lg:max-w-4xl lg:flex-row lg:items-end lg:justify-end">
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetForm();
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                  className="accent-button rounded-2xl px-4 py-3 text-sm font-black"
-                >
-                  إضافة علاج
-                </button>
-                <ExportActions onExportPdf={handleExportPdf} onExportExcel={handleExportExcel} />
-                <input
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="ابحث باسم المستفيد أو الدواء أو الجهة"
-                  className={`${fieldClass} lg:max-w-sm`}
-                />
-                <input
-                  type="date"
-                  value={dateFilter}
-                  onChange={(event) => setDateFilter(event.target.value)}
-                  className={`${fieldClass} lg:max-w-xs`}
-                />
-                <select
-                  value={statusFilter}
-                  onChange={(event) => setStatusFilter(event.target.value as "all" | "inside" | "outside")}
-                  className={`${fieldClass} lg:max-w-xs`}
-                >
-                  <option value="all">كل الحالات</option>
-                  <option value="inside">داخلي</option>
-                  <option value="outside">خارجي</option>
-                </select>
-              </div>
-            </div>
-
-            {filteredTreatments.length === 0 ? (
-              <div className="mt-6">
-                <EmptyState
-                  title="لا توجد علاجات مطابقة"
-                  description="ابدأ بإضافة وصفة جديدة أو غيّر البحث والتاريخ لعرض النتائج."
-                />
-              </div>
-            ) : (
-              <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_20rem]">
-                <div>
-                  <div className="grid gap-3 md:hidden">
-                    {treatmentsPagination.paginatedItems.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setSelectedTreatmentId(item.id)}
-                        className={`rounded-[1.5rem] border p-4 text-right transition ${
-                          selectedTreatmentId === item.id
-                            ? "border-[var(--accent)]/45 bg-[var(--surface-1)] shadow-[0_16px_36px_var(--accent-ring)]"
-                            : "border-[var(--border-color)] bg-[var(--surface-2)]"
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <p className="font-black">{item.patientName}</p>
-                            <p className="mt-1 text-sm text-[var(--muted)]">{item.diagnosis}</p>
-                          </div>
-                          <StatusBadge sourceType={item.sourceType} />
-                        </div>
-                        <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                          <CardMeta label="الدواء" value={item.medicineName} />
-                          <CardMeta label="الكمية" value={String(item.quantity)} />
-                          <CardMeta label="التاريخ" value={new Date(item.createdAt).toLocaleDateString("ar-YE")} />
-                          <CardMeta label="السعر" value={formatCurrency(item.price)} />
-                        </div>
-                      </button>
-                    ))}
+            <section className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
+              <div className="glass-panel p-6">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+                  <div>
+                    <h2 className="text-2xl font-black">المخزون الدوائي</h2>
+                    <p className="mt-2 text-sm leading-7 text-[var(--muted)]">
+                      راقب المخزون، الأدوية منخفضة الكمية، والأدوية القريبة من الانتهاء من نفس الشاشة.
+                    </p>
                   </div>
-
-                  <div className="table-shell hidden md:block">
-                    <table className="w-full min-w-[1280px] text-right">
-                      <thead className="sticky top-0 z-10 bg-[color-mix(in_srgb,var(--surface-1)_97%,transparent)] backdrop-blur-xl">
-                        <tr>
-                          {["المستفيد", "التشخيص", "الدواء", "الكمية", "الحالة", "الجهة", "السعر", "التاريخ", "إجراء"].map((head) => (
-                            <th key={head} className="border-b border-[var(--border-color)] px-4 py-4 text-sm font-bold text-[var(--muted)]">
-                              {head}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {treatmentsPagination.paginatedItems.map((item) => (
-                          <tr
-                            key={item.id}
-                            onClick={() => setSelectedTreatmentId(item.id)}
-                            className={`cursor-pointer transition hover:bg-[var(--surface-2)] ${
-                              selectedTreatmentId === item.id ? "bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]" : ""
-                            }`}
-                          >
-                            <td className="border-b border-[var(--border-color)] px-4 py-4 font-bold">{item.patientName}</td>
-                            <td className="border-b border-[var(--border-color)] px-4 py-4 text-sm text-[var(--muted)]">{item.diagnosis}</td>
-                            <td className="border-b border-[var(--border-color)] px-4 py-4">{item.medicineName}</td>
-                            <td className="border-b border-[var(--border-color)] px-4 py-4">{item.quantity}</td>
-                            <td className="border-b border-[var(--border-color)] px-4 py-4">
-                              <StatusBadge sourceType={item.sourceType} />
-                            </td>
-                            <td className="border-b border-[var(--border-color)] px-4 py-4 text-sm text-[var(--muted)]">{item.providerName || "غير محدد"}</td>
-                            <td className="border-b border-[var(--border-color)] px-4 py-4">{formatCurrency(item.price)}</td>
-                            <td className="border-b border-[var(--border-color)] px-4 py-4 text-sm text-[var(--muted)]">
-                              {new Date(item.createdAt).toLocaleDateString("ar-YE")}
-                            </td>
-                            <td className="border-b border-[var(--border-color)] px-4 py-4">
-                              <div className="flex flex-wrap gap-2">
-                                <button type="button" onClick={(event) => { event.stopPropagation(); handleEdit(item); }} className="rounded-xl bg-sky-500/15 px-3 py-2 text-sm font-bold text-sky-300">
-                                  تعديل
-                                </button>
-                                <button type="button" onClick={(event) => { event.stopPropagation(); requestDelete(item); }} className="rounded-xl bg-rose-500/15 px-3 py-2 text-sm font-bold text-rose-300">
-                                  حذف
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <input
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="بحث باسم الدواء أو المورد"
+                    className={`${inputClassName} max-w-sm`}
+                  />
                 </div>
 
-                <aside className="glass-panel h-fit rounded-[1.75rem] p-5">
-                  <p className="text-sm font-bold text-[var(--accent)]">تفاصيل العلاج</p>
-                  {selectedTreatment ? (
-                    <div className="mt-4 space-y-4">
-                      <div>
-                        <h3 className="text-xl font-black">{selectedTreatment.patientName}</h3>
-                        <p className="mt-1 text-sm text-[var(--muted)]">{selectedTreatment.diagnosis}</p>
-                      </div>
-                      <StatusBadge sourceType={selectedTreatment.sourceType} />
-                      <DetailRow label="الدواء" value={selectedTreatment.medicineName} />
-                      <DetailRow label="الكمية" value={String(selectedTreatment.quantity)} />
-                      <DetailRow label="السعر" value={formatCurrency(selectedTreatment.price)} />
-                      <DetailRow label="الجهة" value={selectedTreatment.providerName || "غير محدد"} />
-                      <DetailRow label="التاريخ" value={new Date(selectedTreatment.createdAt).toLocaleString("ar-YE")} />
-                      <DetailRow label="ملاحظات" value={selectedTreatment.notes || "لا توجد ملاحظات"} />
-                      <div className="flex flex-wrap gap-2 pt-2">
-                        <button
-                          type="button"
-                          onClick={() => handleEdit(selectedTreatment)}
-                          className="rounded-2xl bg-sky-500/15 px-4 py-3 text-sm font-black text-sky-300"
-                        >
-                          تعديل مباشر
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => requestDelete(selectedTreatment)}
-                          className="rounded-2xl bg-rose-500/15 px-4 py-3 text-sm font-black text-rose-300"
-                        >
-                          حذف
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="mt-4 rounded-2xl border border-dashed border-[var(--border-color)] p-5 text-center text-sm text-[var(--muted)]">
-                      اختر صفًا من الجدول لعرض التفاصيل والتعديل المباشر.
-                    </div>
-                  )}
-                </aside>
+                {filteredMedicines.length === 0 ? (
+                  <div className="mt-6">
+                    <EmptyState
+                      title="لا توجد أدوية"
+                      description="أضف أول دواء إلى المخزون أو عدّل الفلترة الحالية."
+                    />
+                  </div>
+                ) : (
+                  <div className="mt-6 grid gap-4 md:grid-cols-2">
+                    {filteredMedicines.map((medicine) => (
+                      <article key={medicine.id} className="rounded-[1.6rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-5">
+                        <div className="flex items-start justify-between gap-4">
+                          <div>
+                            <h3 className="text-lg font-black">{medicine.name}</h3>
+                            <p className="mt-1 text-sm text-[var(--muted)]">
+                              {medicine.category || "دواء عام"} - {medicine.unit || "وحدة"}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {medicine.stockQuantity <= medicine.minStockAlert ? (
+                              <Badge tone="warning">مخزون منخفض</Badge>
+                            ) : null}
+                            {isExpiringSoon(medicine.expiryDate) ? <Badge tone="danger">قريب الانتهاء</Badge> : null}
+                            {!medicine.active ? <Badge tone="neutral">غير نشط</Badge> : null}
+                          </div>
+                        </div>
+                        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                          <InfoCard label="الكمية" value={String(medicine.stockQuantity)} />
+                          <InfoCard label="حد التنبيه" value={String(medicine.minStockAlert)} />
+                          <InfoCard label="السعر الافتراضي" value={formatCurrency(medicine.defaultPrice)} />
+                          <InfoCard label="المورد" value={medicine.supplier || "-"} />
+                        </div>
+                        <div className="mt-4 flex flex-wrap gap-3">
+                          {canEdit ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleEditMedicine(medicine)}
+                                className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-3)] px-4 py-2 text-sm font-bold"
+                              >
+                                تعديل
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActivePanel("stock");
+                                  setStockForm((current) => ({ ...current, medicineId: String(medicine.id) }));
+                                }}
+                                className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-3)] px-4 py-2 text-sm font-bold"
+                              >
+                                تحديث المخزون
+                              </button>
+                            </>
+                          ) : null}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
-            <PaginationControls
-              page={treatmentsPagination.page}
-              totalPages={treatmentsPagination.totalPages}
-              totalItems={treatmentsPagination.totalItems}
-              rangeStart={treatmentsPagination.rangeStart}
-              rangeEnd={treatmentsPagination.rangeEnd}
-              onPageChange={treatmentsPagination.setPage}
-              onNext={treatmentsPagination.nextPage}
-              onPrevious={treatmentsPagination.previousPage}
-            />
-          </section>
-        </div>
+
+              <div className="glass-panel p-6">
+                {activePanel === "medicine" ? (
+                  <div className="space-y-5">
+                    <div>
+                      <h2 className="text-2xl font-black">{editingMedicineId ? "تعديل دواء" : "إضافة دواء"}</h2>
+                      <p className="mt-2 text-sm text-[var(--muted)]">أضف دواء جديدًا أو عدّل بيانات دواء موجود.</p>
+                    </div>
+                    <div className="grid gap-4">
+                      <Field label="اسم الدواء">
+                        <input value={medicineForm.name} onChange={(event) => setMedicineForm((current) => ({ ...current, name: event.target.value }))} className={inputClassName} />
+                      </Field>
+                      <div className="grid gap-4 md:grid-cols-2">
+                        <Field label="التصنيف">
+                          <input value={medicineForm.category} onChange={(event) => setMedicineForm((current) => ({ ...current, category: event.target.value }))} className={inputClassName} />
+                        </Field>
+                        <Field label="الوحدة">
+                          <input value={medicineForm.unit} onChange={(event) => setMedicineForm((current) => ({ ...current, unit: event.target.value }))} className={inputClassName} />
+                        </Field>
+                        <Field label="السعر الافتراضي">
+                          <input type="number" value={medicineForm.defaultPrice} onChange={(event) => setMedicineForm((current) => ({ ...current, defaultPrice: event.target.value }))} className={inputClassName} />
+                        </Field>
+                        <Field label="الكمية الحالية">
+                          <input type="number" value={medicineForm.stockQuantity} onChange={(event) => setMedicineForm((current) => ({ ...current, stockQuantity: event.target.value }))} className={inputClassName} disabled={editingMedicineId !== null} />
+                        </Field>
+                        <Field label="حد التنبيه">
+                          <input type="number" value={medicineForm.minStockAlert} onChange={(event) => setMedicineForm((current) => ({ ...current, minStockAlert: event.target.value }))} className={inputClassName} />
+                        </Field>
+                        <Field label="تاريخ الانتهاء">
+                          <input type="date" value={medicineForm.expiryDate} onChange={(event) => setMedicineForm((current) => ({ ...current, expiryDate: event.target.value }))} className={inputClassName} />
+                        </Field>
+                      </div>
+                      <Field label="المورد">
+                        <input value={medicineForm.supplier} onChange={(event) => setMedicineForm((current) => ({ ...current, supplier: event.target.value }))} className={inputClassName} />
+                      </Field>
+                      <Field label="ملاحظات">
+                        <textarea rows={4} value={medicineForm.notes} onChange={(event) => setMedicineForm((current) => ({ ...current, notes: event.target.value }))} className={inputClassName} />
+                      </Field>
+                    </div>
+                    <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
+                      <button type="button" onClick={resetMedicineForm} className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-3)] px-5 py-3 text-sm font-bold">
+                        إلغاء
+                      </button>
+                      <button type="button" disabled={saving || (!canCreate && !canEdit)} onClick={() => void handleSaveMedicine()} className="rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950 disabled:opacity-60">
+                        {saving ? "جارٍ الحفظ..." : editingMedicineId ? "حفظ التعديلات" : "إضافة الدواء"}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+
+                {activePanel === "stock" ? (
+                  <div className="space-y-5">
+                    <div>
+                      <h2 className="text-2xl font-black">تحديث المخزون</h2>
+                      <p className="mt-2 text-sm text-[var(--muted)]">إدخال كمية جديدة أو صرف يدوي أو تصحيح مخزون.</p>
+                    </div>
+                    <SmartSelectWithCreate
+                      label="الدواء"
+                      value={stockForm.medicineId}
+                      options={medicineOptions}
+                      onSelect={(nextValue) => setStockForm((current) => ({ ...current, medicineId: nextValue }))}
+                      canCreate={canCreate}
+                      createLabel="إضافة دواء جديد"
+                      createFields={[
+                        { id: "name", label: "اسم الدواء", required: true },
+                        { id: "category", label: "التصنيف" },
+                        { id: "unit", label: "الوحدة" },
+                        { id: "defaultPrice", label: "السعر الافتراضي", type: "number" },
+                        { id: "stockQuantity", label: "الكمية الحالية", type: "number" },
+                        { id: "minStockAlert", label: "حد التنبيه", type: "number" },
+                        { id: "supplier", label: "المورد" },
+                        { id: "notes", label: "ملاحظات", type: "textarea" },
+                      ]}
+                      onCreate={createMedicineOption}
+                    />
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <Field label="نوع الحركة">
+                        <select value={stockForm.type} onChange={(event) => setStockForm((current) => ({ ...current, type: event.target.value as StockFormState["type"] }))} className={inputClassName}>
+                          <option value="IN">إدخال كمية</option>
+                          <option value="OUT">صرف / إخراج</option>
+                          <option value="ADJUSTMENT">تصحيح مخزون</option>
+                        </select>
+                      </Field>
+                      <Field label="الكمية">
+                        <input type="number" value={stockForm.quantity} onChange={(event) => setStockForm((current) => ({ ...current, quantity: event.target.value }))} className={inputClassName} />
+                      </Field>
+                    </div>
+                    <Field label="السبب">
+                      <input value={stockForm.reason} onChange={(event) => setStockForm((current) => ({ ...current, reason: event.target.value }))} className={inputClassName} />
+                    </Field>
+                    <button type="button" disabled={saving || !canEdit} onClick={() => void handleStockAdjustment()} className="w-full rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950 disabled:opacity-60">
+                      {saving ? "جارٍ التحديث..." : "حفظ حركة المخزون"}
+                    </button>
+                  </div>
+                ) : null}
+
+                {activePanel === "registered" ? (
+                  <div className="space-y-5">
+                    <div>
+                      <h2 className="text-2xl font-black">صرف علاج لمريض مسجل</h2>
+                      <p className="mt-2 text-sm text-[var(--muted)]">اختر المريض وملفه العلاجي الحالي ثم اصرف أكثر من دواء من المخزون.</p>
+                    </div>
+                    <Field label="المريض">
+                      <select
+                        value={registeredForm.patientId}
+                        onChange={(event) =>
+                          setRegisteredForm({ patientId: event.target.value, caseId: "" })
+                        }
+                        className={inputClassName}
+                      >
+                        <option value="">اختر المريض</option>
+                        {patients.map((patient) => (
+                          <option key={patient.id} value={patient.id}>
+                            {patient.fullName}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label="الملف العلاجي">
+                      <select
+                        value={registeredForm.caseId}
+                        onChange={(event) =>
+                          setRegisteredForm((current) => ({ ...current, caseId: event.target.value }))
+                        }
+                        className={inputClassName}
+                        disabled={!selectedPatient || (selectedPatient.cases?.length ?? 0) === 0}
+                      >
+                        <option value="">اختر الملف العلاجي</option>
+                        {(selectedPatient?.cases ?? []).map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.disease?.name || item.caseType} - {item.hospital || "بدون مستشفى"}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    {selectedPatient && (selectedPatient.cases?.length ?? 0) === 0 ? (
+                      <div className="rounded-2xl border border-amber-400/20 bg-amber-400/10 p-4 text-sm text-amber-100">
+                        يجب فتح ملف علاجي أولًا قبل صرف العلاج.
+                        <Link href={`/patients/${selectedPatient.id}`} className="mr-2 font-black underline">
+                          فتح ملف المريض
+                        </Link>
+                      </div>
+                    ) : null}
+                    <SmartSelectWithCreate
+                      label="إضافة دواء إلى الوصفة"
+                      value=""
+                      options={medicineOptions}
+                      onSelect={(_, option) => addMedicineDraft(setSelectedRegisteredMedicines, option)}
+                      onCreate={createMedicineOption}
+                      canCreate={canCreate}
+                      createLabel="إضافة دواء جديد"
+                      createFields={[
+                        { id: "name", label: "اسم الدواء", required: true },
+                        { id: "category", label: "التصنيف" },
+                        { id: "unit", label: "الوحدة" },
+                        { id: "defaultPrice", label: "السعر الافتراضي", type: "number" },
+                        { id: "stockQuantity", label: "الكمية الحالية", type: "number" },
+                        { id: "minStockAlert", label: "حد التنبيه", type: "number" },
+                        { id: "supplier", label: "المورد" },
+                        { id: "notes", label: "ملاحظات", type: "textarea" },
+                      ]}
+                    />
+                    <MedicineDraftList
+                      drafts={selectedRegisteredMedicines}
+                      medicines={medicines}
+                      onUpdate={(medicineId, field, value) =>
+                        updateMedicineDraft(setSelectedRegisteredMedicines, medicineId, field, value)
+                      }
+                      onRemove={(medicineId) => removeMedicineDraft(setSelectedRegisteredMedicines, medicineId)}
+                    />
+                    <button type="button" disabled={saving || !canCreate} onClick={() => void handleRegisteredDispense()} className="w-full rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950 disabled:opacity-60">
+                      {saving ? "جارٍ الصرف..." : "حفظ صرف العلاج"}
+                    </button>
+                  </div>
+                ) : null}
+
+                {activePanel === "direct" ? (
+                  <div className="space-y-5">
+                    <div>
+                      <h2 className="text-2xl font-black">صرف مباشر</h2>
+                      <p className="mt-2 text-sm text-[var(--muted)]">صرف لمريض غير مسجل بدون ربطه بمالية المرضى.</p>
+                    </div>
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <Field label="اسم المريض">
+                        <input value={directForm.patientName} onChange={(event) => setDirectForm((current) => ({ ...current, patientName: event.target.value }))} className={inputClassName} />
+                      </Field>
+                      <Field label="الهاتف">
+                        <input value={directForm.patientPhone} onChange={(event) => setDirectForm((current) => ({ ...current, patientPhone: event.target.value }))} className={inputClassName} />
+                      </Field>
+                      <Field label="العمر">
+                        <input value={directForm.age} onChange={(event) => setDirectForm((current) => ({ ...current, age: event.target.value }))} className={inputClassName} />
+                      </Field>
+                      <Field label="التشخيص / سبب الصرف">
+                        <input value={directForm.diagnosis} onChange={(event) => setDirectForm((current) => ({ ...current, diagnosis: event.target.value }))} className={inputClassName} />
+                      </Field>
+                    </div>
+                    <Field label="ملاحظات">
+                      <textarea rows={3} value={directForm.notes} onChange={(event) => setDirectForm((current) => ({ ...current, notes: event.target.value }))} className={inputClassName} />
+                    </Field>
+                    <SmartSelectWithCreate
+                      label="إضافة دواء إلى الصرف المباشر"
+                      value=""
+                      options={medicineOptions}
+                      onSelect={(_, option) => addMedicineDraft(setSelectedDirectMedicines, option)}
+                      onCreate={createMedicineOption}
+                      canCreate={canCreate}
+                      createLabel="إضافة دواء جديد"
+                      createFields={[
+                        { id: "name", label: "اسم الدواء", required: true },
+                        { id: "category", label: "التصنيف" },
+                        { id: "unit", label: "الوحدة" },
+                        { id: "defaultPrice", label: "السعر الافتراضي", type: "number" },
+                        { id: "stockQuantity", label: "الكمية الحالية", type: "number" },
+                        { id: "minStockAlert", label: "حد التنبيه", type: "number" },
+                        { id: "supplier", label: "المورد" },
+                        { id: "notes", label: "ملاحظات", type: "textarea" },
+                      ]}
+                    />
+                    <MedicineDraftList
+                      drafts={selectedDirectMedicines}
+                      medicines={medicines}
+                      onUpdate={(medicineId, field, value) =>
+                        updateMedicineDraft(setSelectedDirectMedicines, medicineId, field, value)
+                      }
+                      onRemove={(medicineId) => removeMedicineDraft(setSelectedDirectMedicines, medicineId)}
+                      compact
+                    />
+                    <button type="button" disabled={saving || !canCreate} onClick={() => void handleDirectDispense()} className="w-full rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950 disabled:opacity-60">
+                      {saving ? "جارٍ الصرف..." : "حفظ الصرف المباشر"}
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            </section>
+
+            <section className="grid gap-6 xl:grid-cols-2">
+              <div className="glass-panel p-6">
+                <h2 className="text-2xl font-black">الوصفات اليوم</h2>
+                <p className="mt-2 text-sm text-[var(--muted)]">الوصفات المرتبطة بملفات المرضى المسجلين.</p>
+                {todayDispenses.fromPrescriptions.length === 0 ? (
+                  <div className="mt-5">
+                    <EmptyState title="لا توجد وصفات اليوم" description="ستظهر هنا وصفات المرضى المسجلين بعد الصرف." />
+                  </div>
+                ) : (
+                  <div className="mt-5 space-y-3">
+                    {todayDispenses.fromPrescriptions.map((prescription) => (
+                      <article key={prescription.id} className="rounded-[1.4rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <h3 className="font-black">{prescription.patient?.fullName || `مريض #${prescription.patientId}`}</h3>
+                            <p className="mt-1 text-sm text-[var(--muted)]">{prescription.diagnosis || "بدون تشخيص"}</p>
+                          </div>
+                          <Link href={`/patients/${prescription.patientId}`} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-2 text-sm font-bold">
+                            فتح الملف
+                          </Link>
+                        </div>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {(prescription.items ?? []).map((item) => (
+                            <span key={item.id} className="rounded-full border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-1 text-xs font-bold">
+                              {item.medicineName} × {item.quantity}
+                            </span>
+                          ))}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="glass-panel p-6">
+                <h2 className="text-2xl font-black">الصرف المباشر اليوم</h2>
+                <p className="mt-2 text-sm text-[var(--muted)]">سجل منفصل لا يدخل في مالية المرضى أو الحالات.</p>
+                {todayDispenses.fromDirect.length === 0 ? (
+                  <div className="mt-5">
+                    <EmptyState title="لا يوجد صرف مباشر اليوم" description="ستظهر هنا سجلات الصرف المباشر غير المرتبطة بملف علاجي." />
+                  </div>
+                ) : (
+                  <div className="mt-5 space-y-3">
+                    {todayDispenses.fromDirect.map((item) => (
+                      <article key={item.id} className="rounded-[1.4rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <h3 className="font-black">{item.patientName}</h3>
+                            <p className="mt-1 text-sm text-[var(--muted)]">{item.diagnosis || "بدون تشخيص"}</p>
+                          </div>
+                          <div className="text-sm font-black text-[var(--accent-strong)]">{formatCurrency(item.total)}</div>
+                        </div>
+                        <p className="mt-2 text-sm text-[var(--muted)]">
+                          {item.medicineName} × {item.quantity}
+                        </p>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+
+            <section className="glass-panel p-6">
+              <h2 className="text-2xl font-black">آخر حركات المخزون</h2>
+              {movements.length === 0 ? (
+                <div className="mt-5">
+                  <EmptyState title="لا توجد حركات مخزون" description="ستظهر هنا آخر عمليات الإدخال والصرف والتصحيح." />
+                </div>
+              ) : (
+                <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {movements.slice(0, 12).map((movement) => (
+                    <article key={movement.id} className="rounded-[1.4rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <h3 className="font-black">{movement.medicine?.name || `دواء #${movement.medicineId}`}</h3>
+                        <Badge tone={movement.type === "OUT" ? "danger" : movement.type === "IN" ? "success" : "warning"}>
+                          {movement.type}
+                        </Badge>
+                      </div>
+                      <p className="mt-2 text-sm text-[var(--muted)]">الكمية: {movement.quantity}</p>
+                      <p className="mt-1 text-sm text-[var(--muted)]">{movement.reason || "بدون سبب"}</p>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          </>
+        ) : null}
       </div>
-        <ConfirmDialog
-          open={pendingDeleteRecord !== null}
-          title="تأكيد حذف العلاج"
-          description={pendingDeleteRecord ? `سيتم حذف ${pendingDeleteRecord.medicineName} من سجل الصيدلية الحالي.` : ""}
-          confirmLabel="حذف"
-          cancelLabel="إلغاء"
-          tone="danger"
-          onCancel={() => setPendingDeleteRecord(null)}
-          onConfirm={() => void handleDelete()}
-        />
     </ProtectedPage>
   );
 }
 
-function StatusBadge({ sourceType }: { sourceType: TreatmentRecord["sourceType"] }) {
-  const inside = sourceType === "inside";
+function MedicineDraftList({
+  drafts,
+  medicines,
+  onUpdate,
+  onRemove,
+  compact = false,
+}: {
+  drafts: Record<number, SelectedMedicineDraft>;
+  medicines: MedicineRecord[];
+  onUpdate: (medicineId: number, field: keyof SelectedMedicineDraft, value: string) => void;
+  onRemove: (medicineId: number) => void;
+  compact?: boolean;
+}) {
+  const items = Object.values(drafts);
+
+  if (items.length === 0) {
+    return (
+      <EmptyState
+        title="لا توجد أدوية مختارة"
+        description="اختر دواء واحدًا أو أكثر ليظهر هنا قبل حفظ الصرف."
+      />
+    );
+  }
 
   return (
-    <span
-      className={`inline-flex rounded-full border px-3 py-1 text-xs font-black ${
-        inside
-          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-          : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+    <div className="space-y-3">
+      {items.map((row) => {
+        const medicine = medicines.find((item) => item.id === row.medicineId);
+        const total = Number(row.quantity || 0) * Number(row.unitPrice || 0);
+
+        return (
+          <div key={row.medicineId} className="rounded-[1.4rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="font-black">{medicine?.name || `دواء #${row.medicineId}`}</p>
+                <p className="mt-1 text-sm text-[var(--muted)]">
+                  {medicine?.unit || "وحدة"} - متوفر {medicine?.stockQuantity ?? 0}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onRemove(row.medicineId)}
+                className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-sm font-bold text-rose-200"
+              >
+                إزالة
+              </button>
+            </div>
+
+            <div className={`grid gap-3 ${compact ? "md:grid-cols-3 xl:grid-cols-4" : "md:grid-cols-2 xl:grid-cols-6"}`}>
+              <Field label="الكمية">
+                <input type="number" value={row.quantity} onChange={(event) => onUpdate(row.medicineId, "quantity", event.target.value)} className={inputClassName} />
+              </Field>
+              <Field label="السعر">
+                <input type="number" value={row.unitPrice} onChange={(event) => onUpdate(row.medicineId, "unitPrice", event.target.value)} className={inputClassName} />
+              </Field>
+              {!compact ? (
+                <>
+                  <Field label="الجرعة">
+                    <input value={row.dosage} onChange={(event) => onUpdate(row.medicineId, "dosage", event.target.value)} className={inputClassName} />
+                  </Field>
+                  <Field label="مدة الاستخدام">
+                    <input value={row.duration} onChange={(event) => onUpdate(row.medicineId, "duration", event.target.value)} className={inputClassName} />
+                  </Field>
+                  <Field label="التعليمات">
+                    <input value={row.instructions} onChange={(event) => onUpdate(row.medicineId, "instructions", event.target.value)} className={inputClassName} />
+                  </Field>
+                </>
+              ) : null}
+              <InfoCard label="الإجمالي" value={formatCurrency(total)} />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ActionButton({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-2xl px-4 py-3 text-sm font-black transition ${
+        active
+          ? "bg-[var(--accent)] text-slate-950"
+          : "border border-[var(--border-color)] bg-[var(--surface-2)]"
       }`}
     >
-      {inside ? "داخلي" : "خارجي"}
-    </span>
+      {children}
+    </button>
   );
 }
 
-function DetailRow({ label, value }: { label: string; value: string }) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3">
-      <p className="text-xs font-bold text-[var(--muted)]">{label}</p>
-      <p className="mt-1 text-sm font-black leading-7">{value}</p>
-    </div>
+    <label className="block">
+      <span className="mb-2 block text-sm font-bold text-[var(--text-soft)]">{label}</span>
+      {children}
+    </label>
   );
 }
 
-function CardMeta({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-1)] px-3 py-3">
-      <p className="text-xs text-[var(--muted)]">{label}</p>
-      <p className="mt-1 font-black">{value}</p>
-    </div>
-  );
-}
-
-function MetricCard({ title, value }: { title: string; value: string }) {
+function MetricCard({
+  title,
+  value,
+  tone = "neutral",
+}: {
+  title: string;
+  value: string;
+  tone?: "neutral" | "warning" | "danger";
+}) {
   return (
     <div className="glass-panel p-5">
       <p className="text-sm text-[var(--muted)]">{title}</p>
-      <h2 className="mt-3 text-3xl font-black">{value}</h2>
+      <h2
+        className={`mt-3 text-3xl font-black ${
+          tone === "danger"
+            ? "text-rose-300"
+            : tone === "warning"
+              ? "text-amber-300"
+              : "text-[var(--text)]"
+        }`}
+      >
+        {value}
+      </h2>
     </div>
   );
 }
 
-function Field({
-  label,
-  children,
-  className = "",
-}: {
-  label: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
+function InfoCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className={className}>
-      <label className="mb-2 block text-sm font-bold">{label}</label>
-      {children}
+    <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-3)] p-3">
+      <p className="text-xs text-[var(--muted)]">{label}</p>
+      <p className="mt-2 text-sm font-black">{value}</p>
     </div>
   );
 }
 
-const fieldClass =
-  "w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-[var(--text-primary)] outline-none transition placeholder:text-[var(--muted)] focus:border-[var(--accent)]/60";
+function ErrorBanner({ message }: { message: string }) {
+  return (
+    <div className="rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-200">
+      {message}
+    </div>
+  );
+}
 
+function Badge({
+  children,
+  tone,
+}: {
+  children: ReactNode;
+  tone: "neutral" | "success" | "warning" | "danger";
+}) {
+  const className =
+    tone === "danger"
+      ? "border-rose-500/20 bg-rose-500/10 text-rose-200"
+      : tone === "warning"
+        ? "border-amber-400/20 bg-amber-400/10 text-amber-100"
+        : tone === "success"
+          ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-100"
+          : "border-[var(--border-color)] bg-[var(--surface-3)]";
+
+  return <span className={`rounded-full border px-3 py-1 text-xs font-bold ${className}`}>{children}</span>;
+}
+
+async function fetchJson<T>(url: string) {
+  const response = await fetch(url, {
+    method: "GET",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: {
+      Accept: "application/json; charset=utf-8",
+    },
+  });
+
+  const payload = (await response.json()) as T & { error?: string; message?: string };
+  if (!response.ok) {
+    throw new Error(payload.error || payload.message || "تعذر جلب البيانات.");
+  }
+
+  return payload;
+}
+
+async function postJson<T = { message?: string }>(url: string, body: Record<string, unknown>) {
+  const response = await fetch(url, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      Accept: "application/json; charset=utf-8",
+    },
+    body: JSON.stringify(body),
+  });
+
+  const payload = (await response.json()) as T & { error?: string; message?: string };
+  if (!response.ok) {
+    throw new Error(payload.error || payload.message || "تعذر حفظ البيانات.");
+  }
+
+  return payload;
+}
+
+async function putJson<T = { message?: string }>(url: string, body: Record<string, unknown>) {
+  const response = await fetch(url, {
+    method: "PUT",
+    credentials: "same-origin",
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      Accept: "application/json; charset=utf-8",
+    },
+    body: JSON.stringify(body),
+  });
+
+  const payload = (await response.json()) as T & { error?: string; message?: string };
+  if (!response.ok) {
+    throw new Error(payload.error || payload.message || "تعذر تحديث البيانات.");
+  }
+
+  return payload;
+}
+
+function formatCurrency(value: number) {
+  return new Intl.NumberFormat("ar-YE", {
+    style: "currency",
+    currency: "YER",
+    maximumFractionDigits: 0,
+  }).format(value || 0);
+}
+
+function isExpiringSoon(value?: string | null) {
+  if (!value) {
+    return false;
+  }
+  const expiryDate = new Date(value);
+  const threshold = new Date();
+  threshold.setDate(threshold.getDate() + 30);
+  return expiryDate.getTime() <= threshold.getTime();
+}

@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiAccess, requireManagerAccess } from "@/lib/guards";
+import {
+  ensurePatientExpenseFinancialLink,
+  syncPatientCaseFinancials,
+} from "@/lib/patient-case-finance";
 import { prisma } from "@/lib/prisma";
 import { createRoleNotification } from "@/lib/services/notifications";
 import { getSetting } from "@/lib/settings";
@@ -86,6 +90,38 @@ export async function POST(request: NextRequest) {
     for (const item of prescription.items) {
       totalPrescriptionCost += item.total;
 
+      const linkedService =
+        (await prisma.service.findFirst({
+          where: {
+            name: item.medicineName,
+            category: "Medication",
+          },
+        })) ??
+        (await prisma.service.create({
+          data: {
+            name: item.medicineName,
+            category: "Medication",
+            defaultPrice: item.unitPrice,
+            providerType: "Pharmacy",
+            active: true,
+          },
+        }));
+
+      await prisma.caseService.create({
+        data: {
+          caseId,
+          serviceId: linkedService.id,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          discount: 0,
+          total: item.total,
+          source: "pharmacy",
+          status: "مكتمل",
+          addedById: actor.id,
+          date: new Date(),
+        },
+      });
+
       // 1. Deduct Stock if internal medicine
       if (item.medicineId) {
         const med = await prisma.medicine.update({
@@ -121,10 +157,10 @@ export async function POST(request: NextRequest) {
       }
 
       // 2. Add to Case Expense
-      await prisma.patientCaseExpense.create({
+      const expense = await prisma.patientCaseExpense.create({
         data: {
           caseId,
-          serviceId: null, // No specific service, it's medication
+          serviceId: linkedService.id,
           category: "Medication",
           description: `صرف دواء: ${item.medicineName} (وصفة رقم ${prescription.id})`,
           amount: item.unitPrice,
@@ -134,13 +170,19 @@ export async function POST(request: NextRequest) {
           spentById: actor.id
         }
       });
+
+      await ensurePatientExpenseFinancialLink(prisma, {
+        caseId,
+        expenseId: expense.id,
+        category: "Medication",
+        amount: item.total,
+        actorId: actor.id,
+        notes: `صرف دواء ${item.medicineName} للحالة ${caseId}`,
+      });
     }
 
-    // 3. Update Case Spent Amount
-    await prisma.patientCase.update({
-      where: { id: caseId },
-      data: { spentAmount: { increment: totalPrescriptionCost } }
-    });
+    // 3. Sync case financial totals from real approvals/expenses
+    await syncPatientCaseFinancials(prisma, caseId);
 
     // 4. Record Timeline
     await prisma.timeline.create({
