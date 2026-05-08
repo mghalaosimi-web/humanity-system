@@ -45,6 +45,7 @@ model User {
 
   // New Patient Module Relations
   createdPatients     Patient[]               @relation("PatientCreatedBy")
+  createdReferenceOptions ReferenceOption[]   @relation("ReferenceOptionCreatedBy")
   createdPatientCases PatientCase[]           @relation("PatientCaseCreatedBy")
   addedCaseServices   CaseService[]           @relation("CaseServiceAddedBy")
   createdTimelines    Timeline[]              @relation("TimelineCreatedBy")
@@ -476,12 +477,28 @@ model Service {
   category     String
   defaultPrice Float    @default(0)
   providerType String
+  notes        String?
   active       Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   caseServices CaseService[]
   patientCaseExpenses PatientCaseExpense[]
+}
+
+model ReferenceOption {
+  id          Int      @id @default(autoincrement())
+  type        String
+  name        String
+  metadata    Json?
+  active      Boolean  @default(true)
+  createdById Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdBy   User?    @relation("ReferenceOptionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([type, active])
 }
 
 model PatientCase {
@@ -1006,6 +1023,7 @@ model Supporter {
   type          String   @default("ظپط±ط¯")
   contactInfo   String   @default("")
   phone         String   @default("")
+  notes         String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 

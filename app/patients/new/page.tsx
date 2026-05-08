@@ -1,12 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import SmartSelectWithCreate, {
+  type SmartSelectOption,
+} from "@/components/ui/smart-select-with-create";
 import ProtectedPage from "@/components/layout/protected-page";
 import { canUserPerform } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
+import type { ReferenceOptionRecord, ReferenceOptionType } from "@/types/reference-option";
 
 type PatientFormState = {
   fullName: string;
@@ -20,6 +24,7 @@ type PatientFormState = {
 };
 
 type CaseFormState = {
+  diseaseId: string;
   disease: string;
   hospital: string;
   doctor: string;
@@ -37,6 +42,8 @@ type ApprovalFormState = {
   notes: string;
 };
 
+type ReferenceCollections = Record<ReferenceOptionType, SmartSelectOption[]>;
+
 const defaultPatientForm: PatientFormState = {
   fullName: "",
   phone: "",
@@ -49,6 +56,7 @@ const defaultPatientForm: PatientFormState = {
 };
 
 const defaultCaseForm: CaseFormState = {
+  diseaseId: "",
   disease: "",
   hospital: "",
   doctor: "",
@@ -75,12 +83,24 @@ const approvalTypes = [
   "اعتماد إضافي",
 ] as const;
 
+const emptyReferenceCollections: ReferenceCollections = {
+  hospital: [],
+  doctor: [],
+  disease: [],
+  sponsor: [],
+  caseType: [],
+  service: [],
+};
+
 export default function NewPatientPage() {
   const router = useRouter();
   const { user } = useCurrentUser();
   const [patientForm, setPatientForm] = useState(defaultPatientForm);
   const [caseForm, setCaseForm] = useState(defaultCaseForm);
   const [approvalForm, setApprovalForm] = useState(defaultApprovalForm);
+  const [references, setReferences] = useState<ReferenceCollections>(emptyReferenceCollections);
+  const [referencesLoading, setReferencesLoading] = useState(true);
+  const [referencesError, setReferencesError] = useState("");
   const [openCareFile, setOpenCareFile] = useState(false);
   const [openInitialApproval, setOpenInitialApproval] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -90,6 +110,61 @@ export default function NewPatientPage() {
   const canCreateApproval =
     !!user &&
     (canUserPerform(user, "finance", "create") || canUserPerform(user, "cases", "create"));
+  const canManageReferences =
+    !!user &&
+    (canUserPerform(user, "settings", "create") || canUserPerform(user, "settings", "update"));
+
+  useEffect(() => {
+    void loadReferences();
+  }, []);
+
+  const loadReferences = async () => {
+    setReferencesLoading(true);
+    setReferencesError("");
+
+    try {
+      const [hospitals, doctors, diseases, sponsors, caseTypes] = await Promise.all([
+        fetchReferenceOptions("hospital"),
+        fetchReferenceOptions("doctor"),
+        fetchReferenceOptions("disease"),
+        fetchReferenceOptions("sponsor"),
+        fetchReferenceOptions("caseType"),
+      ]);
+
+      setReferences({
+        hospital: hospitals,
+        doctor: doctors,
+        disease: diseases,
+        sponsor: sponsors,
+        caseType: caseTypes,
+        service: [],
+      });
+    } catch (loadFailure) {
+      setReferencesError(
+        loadFailure instanceof Error ? loadFailure.message : "تعذر تحميل القوائم الذكية.",
+      );
+    } finally {
+      setReferencesLoading(false);
+    }
+  };
+
+  const createReference = async (
+    type: ReferenceOptionType,
+    name: string,
+    metadata: Record<string, unknown>,
+  ) => {
+    const created = await postJson<{ data?: ReferenceOptionRecord }>("/api/reference-options", {
+      type,
+      name,
+      metadata,
+    });
+    const option = toSmartOption(created.data);
+    setReferences((current) => ({
+      ...current,
+      [type]: mergeOptions(current[type], option),
+    }));
+    return option;
+  };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -123,6 +198,7 @@ export default function NewPatientPage() {
       if (openCareFile && canCreateCases) {
         const createdCase = await postJson<{ data?: { id: number } }>("/api/patient-cases", {
           patientId,
+          diseaseId: caseForm.diseaseId ? Number(caseForm.diseaseId) : null,
           disease: caseForm.disease,
           hospital: caseForm.hospital,
           doctor: caseForm.doctor,
@@ -166,7 +242,8 @@ export default function NewPatientPage() {
             <p className="text-sm font-bold tracking-[0.22em] text-cyan-300/80">PATIENT INTAKE</p>
             <h1 className="mt-3 text-3xl font-black text-white md:text-4xl">استمارة الملف الطبي الموحد</h1>
             <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-400">
-              أنشئ المريض، وافتح ملفه العلاجي، وأضف الاعتماد الأولي من نفس الاستمارة بدون تشتيت بين صفحات متعددة.
+              أنشئ المريض، وافتح ملفه العلاجي، وأضف الاعتماد الأولي من نفس الاستمارة بدون
+              الانتقال إلى صفحات أخرى.
             </p>
           </div>
           <Link
@@ -186,7 +263,7 @@ export default function NewPatientPage() {
         <form onSubmit={handleSubmit} className="space-y-6">
           <FormSection
             title="بطاقة بيانات المريض"
-            description="البيانات الأساسية التي سيعتمد عليها الملف الطبي للمريض داخل النظام."
+            description="البيانات الأساسية التي سيعتمد عليها ملف المريض داخل النظام."
           >
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               <Field label="الاسم الكامل *">
@@ -232,14 +309,18 @@ export default function NewPatientPage() {
               <Field label="اسم المرافق">
                 <input
                   value={patientForm.companionName}
-                  onChange={(event) => updateState(setPatientForm, "companionName", event.target.value)}
+                  onChange={(event) =>
+                    updateState(setPatientForm, "companionName", event.target.value)
+                  }
                   className={inputClassName}
                 />
               </Field>
               <Field label="هاتف المرافق">
                 <input
                   value={patientForm.companionPhone}
-                  onChange={(event) => updateState(setPatientForm, "companionPhone", event.target.value)}
+                  onChange={(event) =>
+                    updateState(setPatientForm, "companionPhone", event.target.value)
+                  }
                   className={inputClassName}
                 />
               </Field>
@@ -256,61 +337,169 @@ export default function NewPatientPage() {
 
           <FormSection
             title="فتح ملف علاجي مباشرة"
-            description="اختياري. فعّل هذا القسم إذا كنت تريد إنشاء الحالة العلاجية فورًا بعد حفظ بيانات المريض."
+            description="اختياري. فعّل هذا القسم إذا كنت تريد إنشاء الحالة العلاجية بعد حفظ بيانات المريض."
             aside={
               <Toggle
                 checked={openCareFile}
                 onChange={() => setOpenCareFile((current) => !current)}
                 disabled={!canCreateCases}
-                label={canCreateCases ? "فتح الملف العلاجي" : "لا تملك صلاحية إنشاء حالة"}
+                label={canCreateCases ? "فتح الملف العلاجي" : "ليس لديك صلاحية فتح ملف علاجي"}
               />
             }
           >
             {openCareFile ? (
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                <Field label="المرض / التشخيص">
-                  <input
-                    value={caseForm.disease}
-                    onChange={(event) => updateState(setCaseForm, "disease", event.target.value)}
-                    className={inputClassName}
-                  />
-                </Field>
-                <Field label="المستشفى">
-                  <input
-                    value={caseForm.hospital}
-                    onChange={(event) => updateState(setCaseForm, "hospital", event.target.value)}
-                    className={inputClassName}
-                  />
-                </Field>
-                <Field label="الطبيب">
-                  <input
-                    value={caseForm.doctor}
-                    onChange={(event) => updateState(setCaseForm, "doctor", event.target.value)}
-                    className={inputClassName}
-                  />
-                </Field>
-                <Field label="نوع الحالة">
-                  <input
-                    value={caseForm.caseType}
-                    onChange={(event) => updateState(setCaseForm, "caseType", event.target.value)}
-                    className={inputClassName}
-                  />
-                </Field>
+                <SmartSelectWithCreate
+                  label="التشخيص / المرض"
+                  value={caseForm.diseaseId}
+                  options={references.disease}
+                  loading={referencesLoading}
+                  error={referencesError}
+                  canCreate={canManageReferences}
+                  createLabel="إضافة تشخيص جديد"
+                  createFields={[
+                    { id: "name", label: "اسم المرض", required: true },
+                    { id: "category", label: "التصنيف" },
+                    { id: "defaultCost", label: "التكلفة الافتراضية", type: "number" },
+                    { id: "notes", label: "ملاحظات", type: "textarea" },
+                  ]}
+                  onSelect={(nextValue, option) =>
+                    setCaseForm((current) => ({
+                      ...current,
+                      diseaseId: nextValue,
+                      disease: option?.label || "",
+                      estimatedCost:
+                        current.estimatedCost ||
+                        String(option?.metadata?.defaultCost ?? ""),
+                    }))
+                  }
+                  onCreate={async (values) =>
+                    createReference("disease", values.name, {
+                      category: values.category,
+                      defaultCost: values.defaultCost,
+                      notes: values.notes,
+                    })
+                  }
+                />
+
+                <SmartSelectWithCreate
+                  label="المستشفى"
+                  value={caseForm.hospital}
+                  options={references.hospital}
+                  loading={referencesLoading}
+                  error={referencesError}
+                  canCreate={canManageReferences}
+                  createLabel="إضافة مستشفى جديد"
+                  createFields={[
+                    { id: "name", label: "اسم المستشفى", required: true },
+                    { id: "city", label: "المدينة" },
+                    { id: "hospitalType", label: "نوع المستشفى" },
+                    { id: "discountRate", label: "نسبة الخصم", type: "number" },
+                    { id: "notes", label: "ملاحظات", type: "textarea" },
+                  ]}
+                  onSelect={(nextValue, option) =>
+                    setCaseForm((current) => ({
+                      ...current,
+                      hospital: option?.label || nextValue,
+                    }))
+                  }
+                  onCreate={async (values) =>
+                    createReference("hospital", values.name, {
+                      city: values.city,
+                      hospitalType: values.hospitalType,
+                      discountRate: values.discountRate,
+                      notes: values.notes,
+                    })
+                  }
+                />
+
+                <SmartSelectWithCreate
+                  label="الطبيب"
+                  value={caseForm.doctor}
+                  options={references.doctor}
+                  loading={referencesLoading}
+                  error={referencesError}
+                  canCreate={canManageReferences}
+                  createLabel="إضافة طبيب جديد"
+                  createFields={[
+                    { id: "name", label: "اسم الطبيب", required: true },
+                    { id: "specialty", label: "التخصص" },
+                    { id: "phone", label: "الهاتف" },
+                    { id: "hospital", label: "المستشفى المرتبط" },
+                  ]}
+                  onSelect={(nextValue, option) =>
+                    setCaseForm((current) => ({
+                      ...current,
+                      doctor: option?.label || nextValue,
+                    }))
+                  }
+                  onCreate={async (values) =>
+                    createReference("doctor", values.name, {
+                      specialty: values.specialty,
+                      phone: values.phone,
+                      hospital: values.hospital,
+                    })
+                  }
+                />
+
+                <SmartSelectWithCreate
+                  label="نوع الحالة"
+                  value={caseForm.caseType}
+                  options={references.caseType}
+                  loading={referencesLoading}
+                  error={referencesError}
+                  canCreate={canManageReferences}
+                  createLabel="إضافة نوع حالة"
+                  createFields={[{ id: "name", label: "اسم نوع الحالة", required: true }]}
+                  onSelect={(nextValue, option) =>
+                    setCaseForm((current) => ({
+                      ...current,
+                      caseType: option?.label || nextValue,
+                    }))
+                  }
+                  onCreate={async (values) => createReference("caseType", values.name, {})}
+                />
+
                 <Field label="التكلفة التقديرية">
                   <input
                     type="number"
                     value={caseForm.estimatedCost}
-                    onChange={(event) => updateState(setCaseForm, "estimatedCost", event.target.value)}
+                    onChange={(event) =>
+                      updateState(setCaseForm, "estimatedCost", event.target.value)
+                    }
                     className={inputClassName}
                   />
                 </Field>
-                <Field label="الداعم">
-                  <input
-                    value={caseForm.sponsor}
-                    onChange={(event) => updateState(setCaseForm, "sponsor", event.target.value)}
-                    className={inputClassName}
-                  />
-                </Field>
+
+                <SmartSelectWithCreate
+                  label="الداعم / الممول"
+                  value={caseForm.sponsor}
+                  options={references.sponsor}
+                  loading={referencesLoading}
+                  error={referencesError}
+                  canCreate={canManageReferences}
+                  createLabel="إضافة داعم جديد"
+                  createFields={[
+                    { id: "name", label: "اسم الداعم", required: true },
+                    { id: "phone", label: "الهاتف" },
+                    { id: "supportType", label: "نوع الدعم" },
+                    { id: "notes", label: "ملاحظات", type: "textarea" },
+                  ]}
+                  onSelect={(nextValue, option) =>
+                    setCaseForm((current) => ({
+                      ...current,
+                      sponsor: option?.label || nextValue,
+                    }))
+                  }
+                  onCreate={async (values) =>
+                    createReference("sponsor", values.name, {
+                      phone: values.phone,
+                      supportType: values.supportType,
+                      notes: values.notes,
+                    })
+                  }
+                />
+
                 <div className="md:col-span-2 xl:col-span-3">
                   <Field label="ملاحظات الحالة">
                     <textarea
@@ -323,13 +512,13 @@ export default function NewPatientPage() {
                 </div>
               </div>
             ) : (
-              <SectionHint text="يمكنك حفظ المريض أولًا ثم إنشاء الملف العلاجي لاحقًا من صفحة ملف المريض." />
+              <SectionHint text="يمكنك حفظ المريض أولًا ثم فتح الملف العلاجي لاحقًا من صفحة ملف المريض." />
             )}
           </FormSection>
 
           <FormSection
             title="إضافة اعتماد أولي"
-            description="اختياري. إذا أضفت اعتمادًا هنا فسيتم ربطه تلقائيًا بالحالة التي تُنشأ في نفس العملية."
+            description="اختياري. إذا أضفت اعتمادًا هنا فسيتم ربطه تلقائيًا بالحالة التي ستنشأ في نفس العملية."
             aside={
               <Toggle
                 checked={openInitialApproval}
@@ -340,7 +529,7 @@ export default function NewPatientPage() {
                     ? "يتطلب فتح ملف علاجي"
                     : canCreateApproval
                       ? "إضافة اعتماد أولي"
-                      : "لا تملك صلاحية الاعتمادات"
+                      : "ليس لديك صلاحية إضافة اعتماد"
                 }
               />
             }
@@ -372,7 +561,9 @@ export default function NewPatientPage() {
                   <input
                     type="number"
                     value={approvalForm.dayLimit}
-                    onChange={(event) => updateState(setApprovalForm, "dayLimit", event.target.value)}
+                    onChange={(event) =>
+                      updateState(setApprovalForm, "dayLimit", event.target.value)
+                    }
                     className={inputClassName}
                   />
                 </Field>
@@ -400,13 +591,14 @@ export default function NewPatientPage() {
                 </div>
               </div>
             ) : (
-              <SectionHint text="يمكن إضافة الاعتماد الأولي لاحقًا من نفس ملف المريض إذا لم يكن جاهزًا الآن." />
+              <SectionHint text="يمكن إضافة الاعتماد لاحقًا من نفس ملف المريض إذا لم يكن جاهزًا الآن." />
             )}
           </FormSection>
 
           <div className="flex flex-col gap-3 rounded-[1.75rem] border border-white/10 bg-slate-950/50 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="text-sm text-slate-400">
-              بعد الحفظ سيتم فتح صفحة ملف المريض مباشرة، مع إنشاء الحالة والاعتماد تلقائيًا إذا تم تعبئة بياناتهما.
+              بعد الحفظ سيتم فتح ملف المريض مباشرة، مع إنشاء الحالة والاعتماد تلقائيًا إذا تم
+              تعبئة بياناتهما.
             </div>
             <button
               type="submit"
@@ -486,9 +678,7 @@ function Toggle({
           : "border-white/10 bg-white/5 text-slate-300"
       } disabled:cursor-not-allowed disabled:opacity-50`}
     >
-      <span
-        className={`h-2.5 w-2.5 rounded-full ${checked ? "bg-cyan-300" : "bg-slate-500"}`}
-      />
+      <span className={`h-2.5 w-2.5 rounded-full ${checked ? "bg-cyan-300" : "bg-slate-500"}`} />
       {label}
     </button>
   );
@@ -503,6 +693,54 @@ function updateState<T extends Record<string, string>>(
     ...current,
     [key]: value,
   }));
+}
+
+async function fetchReferenceOptions(type: ReferenceOptionType) {
+  const response = await fetch(`/api/reference-options?type=${type}`, {
+    method: "GET",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: {
+      Accept: "application/json; charset=utf-8",
+    },
+  });
+
+  const payload = (await response.json()) as { data?: ReferenceOptionRecord[]; error?: string; message?: string };
+  if (!response.ok) {
+    throw new Error(payload.error || payload.message || "تعذر تحميل القوائم الذكية.");
+  }
+
+  return (payload.data ?? []).map(toSmartOption);
+}
+
+function toSmartOption(record?: ReferenceOptionRecord | null): SmartSelectOption {
+  return {
+    value: String(record?.id ?? ""),
+    label: record?.name ?? "",
+    description: buildOptionDescription(record?.metadata ?? null),
+    metadata: (record?.metadata as Record<string, unknown> | null | undefined) ?? null,
+  };
+}
+
+function mergeOptions(current: SmartSelectOption[], next: SmartSelectOption) {
+  if (current.some((option) => option.value === next.value)) {
+    return current;
+  }
+
+  return [...current, next].sort((a, b) => a.label.localeCompare(b.label, "ar"));
+}
+
+function buildOptionDescription(metadata?: Record<string, unknown> | null) {
+  if (!metadata) {
+    return "";
+  }
+
+  const parts = [
+    String(metadata.category ?? metadata.city ?? metadata.specialty ?? metadata.supportType ?? "").trim(),
+    String(metadata.phone ?? metadata.hospital ?? "").trim(),
+  ].filter(Boolean);
+
+  return parts.join(" - ");
 }
 
 async function postJson<T>(url: string, body: Record<string, unknown>) {

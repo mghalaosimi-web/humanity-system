@@ -20,7 +20,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         cases: {
           include: {
             disease: true,
-            timelines: { orderBy: { createdAt: 'desc' } },
+            timelines: {
+              include: { createdBy: { select: { id: true, name: true } } },
+              orderBy: { createdAt: 'desc' },
+            },
             services: { include: { service: true, addedBy: { select: { id: true, name: true } } }, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }] },
             approvals: { include: { approvedBy: { select: { id: true, name: true } } }, orderBy: { createdAt: 'desc' } },
             expenses: { include: { spentBy: { select: { id: true, name: true } }, approval: true, service: true }, orderBy: { createdAt: 'desc' } },

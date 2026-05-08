@@ -54,6 +54,7 @@ export async function POST(request: NextRequest) {
     const category = String(body.category ?? "").trim();
     const providerType = String(body.providerType ?? "").trim();
     const defaultPrice = Number(body.defaultPrice ?? 0);
+    const notes = String(body.notes ?? "").trim() || null;
 
     if (!name || !category || !providerType) {
       return NextResponse.json(
@@ -68,6 +69,7 @@ export async function POST(request: NextRequest) {
         category,
         defaultPrice: Number.isFinite(defaultPrice) ? defaultPrice : 0,
         providerType,
+        notes,
       },
     });
 

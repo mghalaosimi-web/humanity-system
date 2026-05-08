@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { mkdir, writeFile } from "fs/promises";
 import { join } from "path";
 import { createAuditLog } from "@/lib/audit-server";
-import { requireAuth } from "@/lib/guards";
+import { requireApiAccess, requireAttachmentAccess, requireAuth } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 import { createRoleNotification } from "@/lib/services/notifications";
 
@@ -48,6 +48,14 @@ export async function POST(request: NextRequest) {
     const entityType = (formData.get("entityType") as string) || "case";
     const entityName = (formData.get("entityName") as string) || "";
     const numericEntityId = Number.parseInt(entityId, 10) || 0;
+
+    const attachmentAccess = await requireAttachmentAccess(request, "create", entityType).catch(() => null);
+    if (attachmentAccess instanceof NextResponse) {
+      const fallback = await requireApiAccess(request, "cases", "create").catch(() => null);
+      if (fallback instanceof NextResponse) {
+        return attachmentAccess;
+      }
+    }
 
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);

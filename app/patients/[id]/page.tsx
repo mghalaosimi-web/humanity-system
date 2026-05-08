@@ -1,20 +1,24 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
-import type { ChangeEvent, ReactNode } from "react";
+import { use, useEffect, useMemo, useState } from "react";
+import type { ChangeEvent, Dispatch, ReactNode, SetStateAction } from "react";
 import Link from "next/link";
 import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
 import { useToast } from "@/components/feedback/toast-provider";
 import ProtectedPage from "@/components/layout/protected-page";
+import SmartSelectWithCreate, {
+  type SmartSelectOption,
+} from "@/components/ui/smart-select-with-create";
 import { fetchAttachments, fetchPatientById } from "@/lib/api-client";
 import { canUserPerform } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
 import type { AttachmentRecord } from "@/types/attachment";
+import type { ReferenceOptionRecord, ReferenceOptionType } from "@/types/reference-option";
 
 type PatientApproval = {
   id: number;
-  approvalNumber: string;
+  approvalNumber?: string;
   type: string;
   amount: number;
   dayLimit?: number | null;
@@ -112,6 +116,18 @@ type ServiceCatalogItem = {
   category: string;
   defaultPrice: number;
   providerType: string;
+  notes?: string | null;
+};
+
+type CaseFormState = {
+  diseaseId: string;
+  disease: string;
+  hospital: string;
+  doctor: string;
+  caseType: string;
+  estimatedCost: string;
+  sponsor: string;
+  notes: string;
 };
 
 type ApprovalFormState = {
@@ -134,22 +150,18 @@ type NoteFormState = {
   note: string;
 };
 
-const patientTabs = [
-  { id: "summary", label: "الملخص" },
-  { id: "services", label: "الخدمات الطبية اليومية" },
-  { id: "finance", label: "الاعتمادات والمالية" },
-  { id: "treatments", label: "الأدوية والعلاجات" },
-  { id: "attachments", label: "المرفقات" },
-  { id: "timeline", label: "Timeline" },
-] as const;
+type ComposerMode = "case" | "service" | "approval" | "attachment" | "note" | null;
+type TabId = "summary" | "services" | "finance" | "treatments" | "attachments" | "timeline";
+type ReferenceCollections = Record<ReferenceOptionType, SmartSelectOption[]>;
 
-const quickServiceFilters = {
-  service: "all",
-  lab: "lab",
-  radiology: "radiology",
-  medication: "medication",
-  medical: "medical",
-} as const;
+const patientTabs: Array<{ id: TabId; label: string }> = [
+  { id: "summary", label: "الملخص" },
+  { id: "services", label: "الخدمات اليومية" },
+  { id: "finance", label: "المالية والاعتمادات" },
+  { id: "treatments", label: "العلاجات" },
+  { id: "attachments", label: "المرفقات" },
+  { id: "timeline", label: "السجل الزمني" },
+];
 
 const approvalTypes = [
   "اعتماد كلي",
@@ -159,6 +171,17 @@ const approvalTypes = [
   "اعتماد مفتوح",
   "اعتماد إضافي",
 ] as const;
+
+const defaultCaseForm: CaseFormState = {
+  diseaseId: "",
+  disease: "",
+  hospital: "",
+  doctor: "",
+  caseType: "علاج",
+  estimatedCost: "",
+  sponsor: "",
+  notes: "",
+};
 
 const defaultApprovalForm: ApprovalFormState = {
   type: "اعتماد بسقف",
@@ -172,6 +195,15 @@ const defaultNoteForm: NoteFormState = {
   note: "",
 };
 
+const emptyReferenceCollections: ReferenceCollections = {
+  hospital: [],
+  doctor: [],
+  disease: [],
+  sponsor: [],
+  caseType: [],
+  service: [],
+};
+
 export default function PatientDetailsPage({
   params,
 }: {
@@ -181,78 +213,136 @@ export default function PatientDetailsPage({
   const toast = useToast();
   const { user } = useCurrentUser();
   const [patient, setPatient] = useState<PatientDetails | null>(null);
-  const [servicesCatalog, setServicesCatalog] = useState<ServiceCatalogItem[]>([]);
   const [attachments, setAttachments] = useState<AttachmentRecord[]>([]);
   const [caseTreatments, setCaseTreatments] = useState<PatientTreatment[]>([]);
+  const [references, setReferences] = useState<ReferenceCollections>(emptyReferenceCollections);
   const [loading, setLoading] = useState(true);
+  const [referencesLoading, setReferencesLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [referencesError, setReferencesError] = useState("");
   const [activeCaseId, setActiveCaseId] = useState<number | null>(null);
-  const [activeTab, setActiveTab] = useState<(typeof patientTabs)[number]["id"]>("summary");
-  const [activeComposer, setActiveComposer] = useState<"service" | "approval" | "attachment" | "note" | null>(null);
+  const [activeTab, setActiveTab] = useState<TabId>("summary");
+  const [activeComposer, setActiveComposer] = useState<ComposerMode>(null);
   const [serviceDate, setServiceDate] = useState(new Date().toISOString().slice(0, 10));
   const [serviceFilter, setServiceFilter] = useState<string>("all");
   const [selectedServices, setSelectedServices] = useState<Record<number, SelectedServiceDraft>>({});
   const [approvalForm, setApprovalForm] = useState(defaultApprovalForm);
+  const [caseForm, setCaseForm] = useState(defaultCaseForm);
   const [attachmentCategory, setAttachmentCategory] = useState("medical-report");
   const [attachmentNotes, setAttachmentNotes] = useState("");
   const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
   const [noteForm, setNoteForm] = useState(defaultNoteForm);
 
-  const canCreateCases = !!user && canUserPerform(user, "cases", "create");
-  const canUpdateCases =
+  const canCreateCases =
     !!user &&
-    (canUserPerform(user, "cases", "update") || canUserPerform(user, "cases", "create"));
+    (canUserPerform(user, "cases", "create") || canUserPerform(user, "patients", "create"));
   const canManageApprovals =
     !!user &&
     (canUserPerform(user, "finance", "create") || canUserPerform(user, "cases", "create"));
   const canAddServices =
     !!user &&
-    (canUserPerform(user, "cases", "create") || canUserPerform(user, "hospitalServices", "create"));
+    (canUserPerform(user, "cases", "create") ||
+      canUserPerform(user, "hospitalServices", "create"));
+  const canCreateServiceDefinitions = !!user && canUserPerform(user, "hospitalServices", "create");
   const canUploadAttachments =
     !!user &&
     (canUserPerform(user, "attachments", "create") || canUserPerform(user, "cases", "create"));
+  const canAddNotes =
+    !!user &&
+    (canUserPerform(user, "cases", "create") || canUserPerform(user, "cases", "update"));
+  const canManageReferences =
+    !!user &&
+    (canUserPerform(user, "settings", "create") || canUserPerform(user, "settings", "update"));
   const canEditPrice =
     !!user &&
     (canUserPerform(user, "finance", "create") || canUserPerform(user, "cases", "update"));
 
   const selectedCase = patient?.cases?.find((item) => item.id === activeCaseId) ?? null;
-  const servicesByDay = groupServicesByDay(selectedCase?.services ?? []);
-  const filteredCatalog = servicesCatalog.filter((service) => matchesCategory(service.category, serviceFilter));
+  const servicesByDay = useMemo(
+    () => groupServicesByDay(selectedCase?.services ?? []),
+    [selectedCase?.services],
+  );
+  const filteredServiceOptions = useMemo(
+    () =>
+      references.service.filter((option) =>
+        serviceFilter === "all"
+          ? true
+          : String(option.metadata?.category ?? "")
+              .trim()
+              .toLowerCase()
+              .includes(serviceFilter),
+      ),
+    [references.service, serviceFilter],
+  );
   const financialSummary = buildFinancialSummary(selectedCase);
+
+  useEffect(() => {
+    void Promise.all([loadPatient(), loadReferences()]);
+  }, [resolvedParams.id]);
+
+  useEffect(() => {
+    if (!activeCaseId) {
+      setCaseTreatments([]);
+      setAttachments([]);
+      return;
+    }
+
+    void Promise.all([loadTreatments(activeCaseId), loadAttachments(activeCaseId)]);
+  }, [activeCaseId]);
 
   const loadPatient = async (preferredCaseId?: number | null) => {
     setLoading(true);
     setError("");
 
     try {
-      const [patientPayload, servicePayload] = await Promise.all([
-        fetchPatientById(Number(resolvedParams.id)),
-        fetchJson<{ data?: ServiceCatalogItem[] }>("/api/services"),
-      ]);
-
-      const nextPatient = patientPayload as PatientDetails;
+      const nextPatient = (await fetchPatientById(Number(resolvedParams.id))) as PatientDetails;
       setPatient(nextPatient);
-      setServicesCatalog(servicePayload.data ?? []);
 
       const nextCaseId = preferredCaseId ?? activeCaseId ?? nextPatient.cases?.[0]?.id ?? null;
       setActiveCaseId(nextCaseId);
-
-      if (nextCaseId) {
-        await Promise.all([loadTreatments(nextCaseId), loadAttachments(nextCaseId)]);
-      } else {
-        setCaseTreatments([]);
-        setAttachments([]);
-      }
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "تعذر تحميل ملف المريض.");
+    } catch (loadFailure) {
+      setError(loadFailure instanceof Error ? loadFailure.message : "تعذر تحميل ملف المريض.");
     } finally {
       setLoading(false);
     }
   };
 
+  const loadReferences = async () => {
+    setReferencesLoading(true);
+    setReferencesError("");
+
+    try {
+      const [hospitals, doctors, diseases, sponsors, caseTypes, services] = await Promise.all([
+        fetchReferenceOptions("hospital"),
+        fetchReferenceOptions("doctor"),
+        fetchReferenceOptions("disease"),
+        fetchReferenceOptions("sponsor"),
+        fetchReferenceOptions("caseType"),
+        fetchReferenceOptions("service"),
+      ]);
+
+      setReferences({
+        hospital: hospitals,
+        doctor: doctors,
+        disease: diseases,
+        sponsor: sponsors,
+        caseType: caseTypes,
+        service: services,
+      });
+    } catch (loadFailure) {
+      setReferencesError(
+        loadFailure instanceof Error ? loadFailure.message : "تعذر تحميل القوائم الذكية.",
+      );
+    } finally {
+      setReferencesLoading(false);
+    }
+  };
+
   const loadTreatments = async (caseId: number) => {
-    const payload = await fetchJson<{ data?: PatientTreatment[] }>(`/api/patient-cases/${caseId}/treatments`);
+    const payload = await fetchJson<{ data?: PatientTreatment[] }>(
+      `/api/patient-cases/${caseId}/treatments`,
+    );
     setCaseTreatments(payload.data ?? []);
   };
 
@@ -261,36 +351,50 @@ export default function PatientDetailsPage({
     setAttachments(records);
   };
 
-  useEffect(() => {
-    void loadPatient();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resolvedParams.id]);
-
-  useEffect(() => {
-    if (!activeCaseId) return;
-    void Promise.all([loadTreatments(activeCaseId), loadAttachments(activeCaseId)]);
-  }, [activeCaseId]);
+  const createReference = async (
+    type: ReferenceOptionType,
+    name: string,
+    metadata: Record<string, unknown>,
+  ) => {
+    const created = await postJson<{ data?: ReferenceOptionRecord }>("/api/reference-options", {
+      type,
+      name,
+      metadata,
+    });
+    const option = toSmartOption(created.data);
+    setReferences((current) => ({
+      ...current,
+      [type]: mergeOptions(current[type], option),
+    }));
+    return option;
+  };
 
   const openServiceComposer = (filter: string) => {
+    if (!selectedCase) {
+      return;
+    }
     setServiceFilter(filter);
     setActiveComposer("service");
     setActiveTab("services");
   };
 
-  const toggleServiceSelection = (service: ServiceCatalogItem) => {
+  const addServiceDraft = (option: SmartSelectOption) => {
+    const serviceId = Number(option.value);
+    if (!serviceId) {
+      return;
+    }
+
     setSelectedServices((current) => {
-      if (current[service.id]) {
-        const next = { ...current };
-        delete next[service.id];
-        return next;
+      if (current[serviceId]) {
+        return current;
       }
 
       return {
         ...current,
-        [service.id]: {
-          serviceId: service.id,
+        [serviceId]: {
+          serviceId,
           quantity: "1",
-          unitPrice: String(service.defaultPrice || 0),
+          unitPrice: String(option.metadata?.defaultPrice ?? 0),
           discount: "0",
           notes: "",
         },
@@ -312,12 +416,60 @@ export default function PatientDetailsPage({
     }));
   };
 
+  const removeSelectedService = (serviceId: number) => {
+    setSelectedServices((current) => {
+      const next = { ...current };
+      delete next[serviceId];
+      return next;
+    });
+  };
+
+  const handleCreateCase = async () => {
+    if (!patient) {
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const payload = await postJson<{ data?: { id: number } }>("/api/patient-cases", {
+        patientId: patient.id,
+        diseaseId: caseForm.diseaseId ? Number(caseForm.diseaseId) : null,
+        disease: caseForm.disease,
+        hospital: caseForm.hospital,
+        doctor: caseForm.doctor,
+        caseType: caseForm.caseType,
+        estimatedCost: Number(caseForm.estimatedCost || 0),
+        sponsor: caseForm.sponsor,
+        notes: caseForm.notes,
+        status: "مفتوحة",
+      });
+
+      const createdCaseId = payload.data?.id ?? null;
+      setCaseForm(defaultCaseForm);
+      setActiveComposer(null);
+      await loadPatient(createdCaseId);
+      if (createdCaseId) {
+        await Promise.all([loadTreatments(createdCaseId), loadAttachments(createdCaseId)]);
+      }
+      toast.success("تم فتح ملف علاجي", "أصبح الملف العلاجي الحالي جاهزًا لإضافة الخدمات والاعتمادات.");
+    } catch (submitError) {
+      toast.error(
+        "تعذر فتح الملف العلاجي",
+        submitError instanceof Error ? submitError.message : "فشل إنشاء الحالة العلاجية.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleAddServices = async () => {
-    if (!selectedCase) return;
+    if (!selectedCase) {
+      return;
+    }
 
     const rows = Object.values(selectedServices);
     if (rows.length === 0) {
-      toast.error("لا توجد خدمات محددة", "اختر أكثر من خدمة أو خدمة واحدة على الأقل قبل الحفظ.");
+      toast.error("لا توجد خدمات محددة", "اختر خدمة واحدة على الأقل قبل الحفظ.");
       return;
     }
 
@@ -339,7 +491,8 @@ export default function PatientDetailsPage({
       setSelectedServices({});
       setActiveComposer(null);
       await loadPatient(selectedCase.id);
-      toast.success("تمت إضافة الخدمات", "تم ربط الخدمات اليومية والمصروفات والملخص المالي بنجاح.");
+      await Promise.all([loadTreatments(selectedCase.id), loadAttachments(selectedCase.id)]);
+      toast.success("تمت إضافة الخدمات", "تم ربط الخدمات اليومية بالمصروفات وتحديث الملخص المالي.");
     } catch (submitError) {
       toast.error(
         "تعذر إضافة الخدمات",
@@ -352,7 +505,9 @@ export default function PatientDetailsPage({
 
   const handleAddApproval = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!selectedCase) return;
+    if (!selectedCase) {
+      return;
+    }
 
     setSaving(true);
     try {
@@ -371,7 +526,7 @@ export default function PatientDetailsPage({
       setApprovalForm(defaultApprovalForm);
       setActiveComposer(null);
       await loadPatient(selectedCase.id);
-      toast.success("تمت إضافة الاعتماد", "تحدث الملخص المالي والخط الزمني مباشرة.");
+      toast.success("تمت إضافة الاعتماد", "تم تحديث المالية والسجل الزمني مباشرة.");
     } catch (submitError) {
       toast.error(
         "تعذر إضافة الاعتماد",
@@ -413,12 +568,13 @@ export default function PatientDetailsPage({
       setAttachmentNotes("");
       setAttachmentCategory("medical-report");
       setActiveComposer(null);
+      await loadAttachments(selectedCase.id);
       await loadPatient(selectedCase.id);
-      toast.success("تم رفع المرفق", "المرفق يظهر الآن داخل ملف المريض نفسه.");
-    } catch (uploadError) {
+      toast.success("تم رفع المرفق", "أصبح المرفق ظاهرًا داخل ملف المريض.");
+    } catch (uploadFailure) {
       toast.error(
         "تعذر رفع المرفق",
-        uploadError instanceof Error ? uploadError.message : "فشل رفع المرفق.",
+        uploadFailure instanceof Error ? uploadFailure.message : "فشل رفع المرفق.",
       );
     } finally {
       setSaving(false);
@@ -427,7 +583,9 @@ export default function PatientDetailsPage({
 
   const handleAddNote = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!selectedCase || !noteForm.note.trim()) return;
+    if (!selectedCase || !noteForm.note.trim()) {
+      return;
+    }
 
     setSaving(true);
     try {
@@ -437,7 +595,7 @@ export default function PatientDetailsPage({
       setNoteForm(defaultNoteForm);
       setActiveComposer(null);
       await loadPatient(selectedCase.id);
-      toast.success("تم تسجيل الملاحظة", "أضيفت الملاحظة إلى الخط الزمني للملف الطبي.");
+      toast.success("تم تسجيل الملاحظة", "أضيفت الملاحظة إلى السجل الزمني للملف الطبي.");
     } catch (submitError) {
       toast.error(
         "تعذر تسجيل الملاحظة",
@@ -479,7 +637,7 @@ export default function PatientDetailsPage({
                   <p className="text-sm font-bold tracking-[0.22em] text-cyan-300/80">PATIENT FILE</p>
                   <h1 className="mt-3 text-3xl font-black text-white md:text-4xl">{patient.fullName}</h1>
                   <p className="mt-2 text-sm text-slate-400">
-                    ملف طبي موحد يضم الحالة الحالية، الخدمات اليومية، الاعتمادات، المصروفات، والمرفقات في صفحة واحدة.
+                    ملف طبي موحد يضم الحالة الحالية والخدمات اليومية والاعتمادات والمرفقات والسجل الزمني.
                   </p>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -497,373 +655,116 @@ export default function PatientDetailsPage({
                   <SummaryCard label="إجمالي المصروف" value={formatCurrency(financialSummary.spent)} />
                   <SummaryCard label="المتبقي" value={formatCurrency(financialSummary.remaining)} />
                 </div>
-                <div className="rounded-[1.5rem] border border-white/10 bg-slate-900/60 p-4">
-                  <label className="mb-2 block text-sm font-bold text-slate-300">الملف العلاجي الحالي</label>
-                  <select
-                    value={activeCaseId ?? ""}
-                    onChange={(event) => setActiveCaseId(Number(event.target.value))}
-                    className={inputClassName}
-                  >
-                    {(patient.cases ?? []).map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.disease?.name || item.caseType} - {item.hospital || "بدون مستشفى"}
-                      </option>
-                    ))}
-                  </select>
-                  {(patient.cases?.length ?? 0) === 0 ? (
-                    <p className="mt-3 text-sm text-slate-400">لا توجد حالات علاجية مرتبطة بهذا المريض بعد.</p>
-                  ) : null}
-                </div>
+                {(patient.cases?.length ?? 0) > 0 ? (
+                  <div className="rounded-[1.5rem] border border-white/10 bg-slate-900/60 p-4">
+                    <label className="mb-2 block text-sm font-bold text-slate-300">الملف العلاجي الحالي</label>
+                    <select
+                      value={activeCaseId ?? ""}
+                      onChange={(event) => setActiveCaseId(Number(event.target.value))}
+                      className={inputClassName}
+                    >
+                      {(patient.cases ?? []).map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.disease?.name || item.caseType} - {item.hospital || "بدون مستشفى"}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
               </div>
             </div>
           </section>
 
-          <section className="rounded-[2rem] border border-white/10 bg-slate-950/65 p-5">
-            <div className="flex flex-wrap gap-3">
-              <QuickAction onClick={() => openServiceComposer(quickServiceFilters.service)} disabled={!selectedCase || !canAddServices}>
-                إضافة خدمة
-              </QuickAction>
-              <QuickAction onClick={() => openServiceComposer(quickServiceFilters.lab)} disabled={!selectedCase || !canAddServices}>
-                إضافة فحص
-              </QuickAction>
-              <QuickAction onClick={() => openServiceComposer(quickServiceFilters.radiology)} disabled={!selectedCase || !canAddServices}>
-                إضافة أشعة
-              </QuickAction>
-              <QuickAction onClick={() => openServiceComposer(quickServiceFilters.medication)} disabled={!selectedCase || !canAddServices}>
-                إضافة دواء
-              </QuickAction>
-              <QuickAction
-                onClick={() => {
-                  setActiveComposer("approval");
-                  setActiveTab("finance");
-                }}
-                disabled={!selectedCase || !canManageApprovals}
-              >
-                إضافة اعتماد
-              </QuickAction>
-              <QuickAction
-                onClick={() => {
-                  setActiveComposer("attachment");
-                  setActiveTab("attachments");
-                }}
-                disabled={!selectedCase || !canUploadAttachments}
-              >
-                رفع مرفق
-              </QuickAction>
-              <QuickAction
-                onClick={() => {
-                  setActiveComposer("note");
-                  setActiveTab("timeline");
-                }}
-                disabled={!selectedCase || !canUpdateCases}
-              >
-                تسجيل ملاحظة
-              </QuickAction>
-            </div>
-          </section>
+          {!selectedCase ? (
+            <section className="rounded-[2rem] border border-white/10 bg-slate-950/60 p-8">
+              <div className="mx-auto max-w-3xl space-y-5 text-center">
+                <div className="rounded-[1.75rem] border border-dashed border-cyan-300/20 bg-cyan-300/5 p-6">
+                  <h2 className="text-2xl font-black text-white">لا يوجد ملف علاجي لهذا المريض</h2>
+                  <p className="mt-3 text-sm leading-7 text-slate-400">
+                    افتح ملفًا علاجيًا أولًا حتى تتمكن من إضافة الخدمات والفحوصات والأشعة والأدوية والاعتمادات والمرفقات والملاحظات.
+                  </p>
+                </div>
 
-          {selectedCase ? (
-            <section className="space-y-5">
-              {activeComposer === "service" ? (
-                <PanelCard title="إضافة خدمات طبية للمريض" description="اختر عدة خدمات دفعة واحدة من جدول الخدمات الحقيقي، وحدد تفاصيل كل خدمة قبل حفظ اليوم العلاجي.">
-                  <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
-                    <div className="space-y-4">
-                      <Field label="تاريخ الخدمة">
-                        <input
-                          type="date"
-                          value={serviceDate}
-                          onChange={(event) => setServiceDate(event.target.value)}
-                          className={inputClassName}
-                        />
-                      </Field>
-                      <div className="grid gap-2">
-                        <FilterButton active={serviceFilter === "all"} onClick={() => setServiceFilter("all")}>
-                          كل الخدمات
-                        </FilterButton>
-                        <FilterButton active={serviceFilter === "lab"} onClick={() => setServiceFilter("lab")}>
-                          فحوصات
-                        </FilterButton>
-                        <FilterButton active={serviceFilter === "radiology"} onClick={() => setServiceFilter("radiology")}>
-                          أشعة
-                        </FilterButton>
-                        <FilterButton active={serviceFilter === "medication"} onClick={() => setServiceFilter("medication")}>
-                          أدوية
-                        </FilterButton>
-                        <FilterButton active={serviceFilter === "medical"} onClick={() => setServiceFilter("medical")}>
-                          خدمات طبية
-                        </FilterButton>
-                      </div>
-                    </div>
-
-                    <div className="space-y-4">
-                      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                        {filteredCatalog.map((service) => {
-                          const selected = selectedServices[service.id];
-                          return (
-                            <button
-                              key={service.id}
-                              type="button"
-                              onClick={() => toggleServiceSelection(service)}
-                              className={`rounded-[1.4rem] border p-4 text-right transition ${
-                                selected
-                                  ? "border-cyan-300/40 bg-cyan-300/10"
-                                  : "border-white/10 bg-slate-900/60"
-                              }`}
-                            >
-                              <p className="text-xs font-bold text-cyan-200/80">{translateCategory(service.category)}</p>
-                              <h4 className="mt-2 font-black text-white">{service.name}</h4>
-                              <p className="mt-2 text-sm text-slate-400">{formatCurrency(service.defaultPrice)}</p>
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {Object.values(selectedServices).length > 0 ? (
-                        <div className="space-y-3">
-                          {Object.values(selectedServices).map((item) => {
-                            const service = servicesCatalog.find((entry) => entry.id === item.serviceId);
-                            const total =
-                              Number(item.quantity || 0) * Number(item.unitPrice || 0) - Number(item.discount || 0);
-                            return (
-                              <div key={item.serviceId} className="rounded-[1.4rem] border border-white/10 bg-slate-900/70 p-4">
-                                <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-                                  <div>
-                                    <p className="font-black text-white">{service?.name}</p>
-                                    <p className="mt-1 text-sm text-slate-400">{translateCategory(service?.category || "")}</p>
-                                  </div>
-                                  <div className="text-left">
-                                    <p className="text-xs text-slate-400">الإجمالي</p>
-                                    <p className="font-black text-cyan-200">{formatCurrency(total)}</p>
-                                  </div>
-                                </div>
-
-                                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                                  <Field label="الكمية">
-                                    <input
-                                      type="number"
-                                      value={item.quantity}
-                                      onChange={(event) =>
-                                        updateSelectedService(item.serviceId, "quantity", event.target.value)
-                                      }
-                                      className={inputClassName}
-                                    />
-                                  </Field>
-                                  <Field label="السعر">
-                                    <input
-                                      type="number"
-                                      value={item.unitPrice}
-                                      disabled={!canEditPrice}
-                                      onChange={(event) =>
-                                        updateSelectedService(item.serviceId, "unitPrice", event.target.value)
-                                      }
-                                      className={`${inputClassName} disabled:opacity-50`}
-                                    />
-                                  </Field>
-                                  <Field label="الخصم">
-                                    <input
-                                      type="number"
-                                      value={item.discount}
-                                      onChange={(event) =>
-                                        updateSelectedService(item.serviceId, "discount", event.target.value)
-                                      }
-                                      className={inputClassName}
-                                    />
-                                  </Field>
-                                  <Field label="ملاحظات">
-                                    <input
-                                      value={item.notes}
-                                      onChange={(event) =>
-                                        updateSelectedService(item.serviceId, "notes", event.target.value)
-                                      }
-                                      className={inputClassName}
-                                    />
-                                  </Field>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      ) : null}
-                    </div>
+                {canCreateCases ? (
+                  <button
+                    type="button"
+                    onClick={() => setActiveComposer("case")}
+                    className="inline-flex items-center justify-center rounded-2xl bg-cyan-300 px-6 py-3 text-sm font-black text-slate-950"
+                  >
+                    فتح ملف علاجي
+                  </button>
+                ) : (
+                  <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-4 text-sm text-slate-300">
+                    ليس لديك صلاحية لتنفيذ هذا الإجراء.
                   </div>
+                )}
+              </div>
+            </section>
+          ) : (
+            <>
+              <section className="rounded-[2rem] border border-white/10 bg-[#07111f]/92 p-5">
+                <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+                  <div>
+                    <h2 className="text-xl font-black text-white">الإجراءات السريعة</h2>
+                    <p className="mt-2 text-sm text-slate-400">
+                      كل إجراء يعمل من داخل ملف المريض مباشرة بدون صفحات إضافية.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-3">
+                    {canAddServices ? (
+                      <>
+                        <QuickAction onClick={() => openServiceComposer("all")}>إضافة خدمة</QuickAction>
+                        <QuickAction onClick={() => openServiceComposer("lab")}>إضافة فحص</QuickAction>
+                        <QuickAction onClick={() => openServiceComposer("radiology")}>إضافة أشعة</QuickAction>
+                        <QuickAction onClick={() => openServiceComposer("medication")}>إضافة دواء</QuickAction>
+                      </>
+                    ) : null}
+                    {canManageApprovals ? (
+                      <QuickAction onClick={() => setActiveComposer("approval")}>إضافة اعتماد</QuickAction>
+                    ) : null}
+                    {canUploadAttachments ? (
+                      <QuickAction onClick={() => setActiveComposer("attachment")}>رفع مرفق</QuickAction>
+                    ) : null}
+                    {canAddNotes ? (
+                      <QuickAction onClick={() => setActiveComposer("note")}>تسجيل ملاحظة</QuickAction>
+                    ) : null}
+                  </div>
+                </div>
+              </section>
 
-                  <PanelActions
-                    onClose={() => setActiveComposer(null)}
-                    onSubmit={() => void handleAddServices()}
-                    disabled={saving || Object.keys(selectedServices).length === 0}
-                    submitLabel={saving ? "جارٍ حفظ اليوم العلاجي..." : "حفظ الخدمات اليومية"}
-                  />
-                </PanelCard>
-              ) : null}
-
-              {activeComposer === "approval" ? (
-                <PanelCard title="إضافة اعتماد للحالة" description="يُربط الاعتماد مباشرة بالحالة العلاجية الحالية ويظهر في تبويب المالية والخط الزمني.">
-                  <form onSubmit={handleAddApproval} className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    <Field label="نوع الاعتماد">
-                      <select
-                        value={approvalForm.type}
-                        onChange={(event) => updateState(setApprovalForm, "type", event.target.value)}
-                        className={inputClassName}
-                      >
-                        {approvalTypes.map((type) => (
-                          <option key={type} value={type}>
-                            {type}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
-                    <Field label="المبلغ">
-                      <input
-                        type="number"
-                        value={approvalForm.amount}
-                        onChange={(event) => updateState(setApprovalForm, "amount", event.target.value)}
-                        className={inputClassName}
-                      />
-                    </Field>
-                    <Field label="عدد الأيام">
-                      <input
-                        type="number"
-                        value={approvalForm.dayLimit}
-                        onChange={(event) => updateState(setApprovalForm, "dayLimit", event.target.value)}
-                        className={inputClassName}
-                      />
-                    </Field>
-                    <div className="md:col-span-2 xl:col-span-3">
-                      <Field label="البنود المشمولة">
-                        <input
-                          value={approvalForm.includedServices}
-                          onChange={(event) =>
-                            updateState(setApprovalForm, "includedServices", event.target.value)
-                          }
-                          placeholder="فحوصات، أشعة، أدوية، عمليات..."
-                          className={inputClassName}
-                        />
-                      </Field>
-                    </div>
-                    <div className="md:col-span-2 xl:col-span-3">
-                      <Field label="ملاحظات">
-                        <textarea
-                          rows={4}
-                          value={approvalForm.notes}
-                          onChange={(event) => updateState(setApprovalForm, "notes", event.target.value)}
-                          className={inputClassName}
-                        />
-                      </Field>
-                    </div>
-                    <div className="md:col-span-2 xl:col-span-3">
-                      <PanelActions
-                        onClose={() => setActiveComposer(null)}
-                        disabled={saving}
-                        submitLabel={saving ? "جارٍ إضافة الاعتماد..." : "حفظ الاعتماد"}
-                      />
-                    </div>
-                  </form>
-                </PanelCard>
-              ) : null}
-
-              {activeComposer === "attachment" ? (
-                <PanelCard title="رفع مرفق داخل الملف الطبي" description="المرفقات تُحفظ داخل ملف المريض والحالة الحالية وتظهر مباشرة في تبويب المرفقات.">
-                  <form onSubmit={handleUploadAttachment} className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    <Field label="نوع المرفق">
-                      <select
-                        value={attachmentCategory}
-                        onChange={(event) => setAttachmentCategory(event.target.value)}
-                        className={inputClassName}
-                      >
-                        <option value="medical-report">تقرير طبي</option>
-                        <option value="invoice">فاتورة</option>
-                        <option value="approval">اعتماد</option>
-                        <option value="identity">هوية</option>
-                        <option value="other">أخرى</option>
-                      </select>
-                    </Field>
-                    <Field label="الملف">
-                      <input type="file" onChange={handleAttachmentChange(setAttachmentFile)} className={inputClassName} />
-                    </Field>
-                    <div className="md:col-span-2 xl:col-span-3">
-                      <Field label="ملاحظات">
-                        <textarea
-                          rows={4}
-                          value={attachmentNotes}
-                          onChange={(event) => setAttachmentNotes(event.target.value)}
-                          className={inputClassName}
-                        />
-                      </Field>
-                    </div>
-                    <div className="md:col-span-2 xl:col-span-3">
-                      <PanelActions
-                        onClose={() => setActiveComposer(null)}
-                        disabled={saving || !attachmentFile}
-                        submitLabel={saving ? "جارٍ رفع المرفق..." : "رفع المرفق"}
-                      />
-                    </div>
-                  </form>
-                </PanelCard>
-              ) : null}
-
-              {activeComposer === "note" ? (
-                <PanelCard title="تسجيل ملاحظة داخل الملف الطبي" description="الملاحظة تُسجل كحدث رسمي داخل الخط الزمني للحالة الحالية.">
-                  <form onSubmit={handleAddNote} className="space-y-4">
-                    <Field label="الملاحظة">
-                      <textarea
-                        rows={4}
-                        value={noteForm.note}
-                        onChange={(event) => setNoteForm({ note: event.target.value })}
-                        className={inputClassName}
-                      />
-                    </Field>
-                    <PanelActions
-                      onClose={() => setActiveComposer(null)}
-                      disabled={saving || !noteForm.note.trim()}
-                      submitLabel={saving ? "جارٍ تسجيل الملاحظة..." : "حفظ الملاحظة"}
-                    />
-                  </form>
-                </PanelCard>
-              ) : null}
-
-              <section className="rounded-[2rem] border border-white/10 bg-slate-950/65 p-5">
-                <div className="mb-5 flex flex-wrap gap-2">
+              <section className="space-y-5">
+                <div className="flex flex-wrap gap-3">
                   {patientTabs.map((tab) => (
-                    <button
+                    <FilterButton
                       key={tab.id}
-                      type="button"
+                      active={activeTab === tab.id}
                       onClick={() => setActiveTab(tab.id)}
-                      className={`rounded-full px-4 py-2 text-sm font-bold transition ${
-                        activeTab === tab.id
-                          ? "bg-cyan-300 text-slate-950"
-                          : "border border-white/10 bg-white/5 text-slate-200"
-                      }`}
                     >
                       {tab.label}
-                    </button>
+                    </FilterButton>
                   ))}
                 </div>
 
                 {activeTab === "summary" ? (
                   <div className="grid gap-5 xl:grid-cols-[1.1fr_0.9fr]">
-                    <div className="space-y-5">
-                      <PanelCard title="الملف العلاجي الحالي" description="عرض سريع للحالة الحالية بدون إظهارها كصفحات منفصلة مشتتة.">
-                        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                          <SummaryCard label="التشخيص" value={selectedCase.disease?.name || "-"} />
-                          <SummaryCard label="المستشفى" value={selectedCase.hospital || "-"} />
-                          <SummaryCard label="الطبيب" value={selectedCase.doctor || "-"} />
-                          <SummaryCard label="نوع الحالة" value={selectedCase.caseType} />
-                          <SummaryCard label="الداعم" value={selectedCase.sponsor || "-"} />
-                          <SummaryCard label="التكلفة التقديرية" value={formatCurrency(selectedCase.estimatedCost)} />
-                        </div>
-                      </PanelCard>
-
-                      <PanelCard title="آخر الخدمات المضافة" description="ملخص سريع لآخر يوم علاجي داخل الملف الطبي.">
-                        {servicesByDay.length === 0 ? (
-                          <EmptyState title="لا توجد خدمات يومية" description="ابدأ من زر إضافة خدمة لإدخال اليوم العلاجي الأول." />
-                        ) : (
-                          <ServiceDayCard dayLabel={servicesByDay[0].label} services={servicesByDay[0].services} />
-                        )}
-                      </PanelCard>
-                    </div>
-
-                    <PanelCard title="نظرة مالية" description="صورة سريعة للوضع المالي الحالي للحالة.">
-                      <div className="grid gap-3 sm:grid-cols-2">
+                    <PanelCard
+                      title="ملخص الحالة الطبية"
+                      description="بيانات الحالة العلاجية الحالية للمريض."
+                    >
+                      <div className="grid gap-4 md:grid-cols-2">
+                        <SummaryCard label="التشخيص" value={selectedCase.disease?.name || "-"} />
+                        <SummaryCard label="نوع الحالة" value={selectedCase.caseType || "-"} />
+                        <SummaryCard label="المستشفى" value={selectedCase.hospital || "-"} />
+                        <SummaryCard label="الطبيب" value={selectedCase.doctor || "-"} />
+                        <SummaryCard label="الداعم" value={selectedCase.sponsor || "-"} />
+                        <SummaryCard label="التكلفة التقديرية" value={formatCurrency(selectedCase.estimatedCost)} />
+                      </div>
+                    </PanelCard>
+                    <PanelCard
+                      title="الملخص المالي"
+                      description="الإجماليات الحالية المرتبطة بهذه الحالة."
+                    >
+                      <div className="grid gap-4 md:grid-cols-2">
                         <SummaryCard label="إجمالي الاعتماد" value={formatCurrency(financialSummary.approved)} />
                         <SummaryCard label="إجمالي المصروف" value={formatCurrency(financialSummary.spent)} />
                         <SummaryCard label="المتبقي" value={formatCurrency(financialSummary.remaining)} />
@@ -874,22 +775,30 @@ export default function PatientDetailsPage({
                 ) : null}
 
                 {activeTab === "services" ? (
-                  <div className="space-y-4">
+                  <PanelCard
+                    title="الخدمات الطبية اليومية"
+                    description="الخدمات تظهر داخل الملف حسب اليوم العلاجي وتاريخ التنفيذ."
+                  >
                     {servicesByDay.length === 0 ? (
-                      <EmptyState title="لا توجد خدمات يومية" description="ستظهر الخدمات هنا مجمعة حسب اليوم العلاجي." />
+                      <EmptyState
+                        title="لا توجد خدمات يومية"
+                        description="استخدم الإجراء السريع لإضافة خدمة أو فحص أو أشعة أو دواء."
+                      />
                     ) : (
-                      servicesByDay.map((day) => (
-                        <ServiceDayCard key={day.date} dayLabel={day.label} services={day.services} />
-                      ))
+                      <div className="space-y-4">
+                        {servicesByDay.map((group) => (
+                          <ServiceDayCard key={group.date} dayLabel={group.label} services={group.services} />
+                        ))}
+                      </div>
                     )}
-                  </div>
+                  </PanelCard>
                 ) : null}
 
                 {activeTab === "finance" ? (
                   <div className="grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
-                    <PanelCard title="الاعتمادات" description="كل اعتماد مرتبط بهذه الحالة العلاجية الحالية فقط.">
+                    <PanelCard title="الاعتمادات" description="كل الاعتمادات المرتبطة بالحالة الحالية.">
                       {(selectedCase.approvals?.length ?? 0) === 0 ? (
-                        <EmptyState title="لا توجد اعتمادات" description="أضف أول اعتماد مالي من الإجراء السريع أعلى الصفحة." />
+                        <EmptyState title="لا توجد اعتمادات" description="أضف أول اعتماد من داخل الملف." />
                       ) : (
                         <div className="space-y-3">
                           {selectedCase.approvals?.map((approval) => (
@@ -898,12 +807,12 @@ export default function PatientDetailsPage({
                                 <div>
                                   <p className="font-black text-white">{approval.type}</p>
                                   <p className="mt-1 text-sm text-slate-400">
-                                    {approval.includedServices || approval.notes || "بدون ملاحظات"}
+                                    {approval.notes || approval.includedServices || "بدون ملاحظات"}
                                   </p>
                                 </div>
                                 <div className="text-left">
                                   <p className="font-black text-cyan-200">{formatCurrency(approval.amount)}</p>
-                                  <p className="mt-1 text-xs text-slate-400">{approval.dayLimit ? `${approval.dayLimit} يوم` : "بدون حد أيام"}</p>
+                                  <p className="mt-1 text-xs text-slate-400">{formatDate(approval.createdAt)}</p>
                                 </div>
                               </div>
                             </div>
@@ -912,19 +821,17 @@ export default function PatientDetailsPage({
                       )}
                     </PanelCard>
 
-                    <PanelCard title="المصروفات الناتجة" description="كل خدمة مضافة تُنشئ مصروفها تلقائيًا وتنعكس هنا مباشرة.">
+                    <PanelCard title="المصروفات" description="المصروفات التي نشأت تلقائيًا من الخدمات والمصروفات الطبية.">
                       {(selectedCase.expenses?.length ?? 0) === 0 ? (
-                        <EmptyState title="لا توجد مصروفات" description="عند إضافة الخدمات اليومية ستظهر المصروفات هنا تلقائيًا." />
+                        <EmptyState title="لا توجد مصروفات" description="ستظهر هنا تلقائيًا عند إضافة الخدمات." />
                       ) : (
                         <div className="space-y-3">
                           {selectedCase.expenses?.map((expense) => (
                             <div key={expense.id} className="rounded-[1.3rem] border border-white/10 bg-slate-900/70 p-4">
                               <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div>
-                                  <p className="font-black text-white">{translateCategory(expense.category)}</p>
-                                  <p className="mt-1 text-sm text-slate-400">
-                                    {expense.service?.name || expense.description || "بدون وصف"}
-                                  </p>
+                                  <p className="font-black text-white">{expense.service?.name || expense.description || "مصروف طبي"}</p>
+                                  <p className="mt-1 text-sm text-slate-400">{translateCategory(expense.category)}</p>
                                 </div>
                                 <div className="text-left">
                                   <p className="font-black text-cyan-200">{formatCurrency(expense.total)}</p>
@@ -948,7 +855,7 @@ export default function PatientDetailsPage({
                       <CategoryBucket title="العمليات والخدمات الطبية" items={filterServicesByCategory(selectedCase.services ?? [], "medical", "surgery")} />
                     </div>
 
-                    <PanelCard title="الوصفات والعلاجات" description="الوصفات الصادرة من الصيدلية للقراءة داخل ملف المريض.">
+                    <PanelCard title="الوصفات والعلاجات" description="الوصفات الصادرة من الصيدلية تظهر هنا للقراءة داخل ملف المريض.">
                       {caseTreatments.length === 0 ? (
                         <EmptyState title="لا توجد وصفات" description="ستظهر هنا الأدوية والعلاجات المرتبطة بهذه الحالة." />
                       ) : (
@@ -978,9 +885,9 @@ export default function PatientDetailsPage({
                 ) : null}
 
                 {activeTab === "attachments" ? (
-                  <PanelCard title="مرفقات الملف الطبي" description="كل المرفقات الخاصة بالحالة الحالية تظهر داخل الملف نفسه بدون صفحة منفصلة.">
+                  <PanelCard title="مرفقات الملف الطبي" description="كل المرفقات الخاصة بالحالة الحالية تظهر داخل الملف نفسه.">
                     {attachments.length === 0 ? (
-                      <EmptyState title="لا توجد مرفقات" description="استخدم زر رفع مرفق لإضافة أول مستند للحالة الحالية." />
+                      <EmptyState title="لا توجد مرفقات" description="استخدم الإجراء السريع لرفع أول مستند للحالة الحالية." />
                     ) : (
                       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                         {attachments.map((attachment) => (
@@ -1003,7 +910,7 @@ export default function PatientDetailsPage({
                 ) : null}
 
                 {activeTab === "timeline" ? (
-                  <PanelCard title="الخط الزمني" description="سجل موحّد للحالة يشمل الإنشاء، الاعتمادات، الخدمات، المرفقات، والملاحظات.">
+                  <PanelCard title="السجل الزمني" description="سجل موحد للحالة يشمل الإنشاء والاعتمادات والخدمات والمرفقات والملاحظات.">
                     {(selectedCase.timelines?.length ?? 0) === 0 ? (
                       <EmptyState title="لا توجد أحداث" description="سيظهر هنا كل ما يحدث داخل الملف الطبي بالتسلسل الزمني." />
                     ) : (
@@ -1027,18 +934,7 @@ export default function PatientDetailsPage({
                   </PanelCard>
                 ) : null}
               </section>
-            </section>
-          ) : (
-            <section className="rounded-[2rem] border border-white/10 bg-slate-950/60 p-8">
-              <EmptyState
-                title="لا يوجد ملف علاجي بعد"
-                description={
-                  canCreateCases
-                    ? "أضف ملفًا علاجيًا لهذا المريض حتى تبدأ إدارة الاعتمادات والخدمات اليومية من نفس الصفحة."
-                    : "هذا المريض لا يملك حالة علاجية مرتبطة حتى الآن."
-                }
-              />
-            </section>
+            </>
           )}
 
           <div className="flex justify-end">
@@ -1051,7 +947,517 @@ export default function PatientDetailsPage({
           </div>
         </div>
       </div>
+
+      {activeComposer === "case" ? (
+        <OverlayPanel
+          title="فتح ملف علاجي"
+          description="أنشئ حالة علاجية جديدة لهذا المريض من داخل نفس الصفحة."
+          onClose={() => setActiveComposer(null)}
+        >
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <SmartSelectWithCreate
+              label="التشخيص / المرض"
+              value={caseForm.diseaseId}
+              options={references.disease}
+              loading={referencesLoading}
+              error={referencesError}
+              canCreate={canManageReferences}
+              createLabel="إضافة تشخيص جديد"
+              createFields={[
+                { id: "name", label: "اسم المرض", required: true },
+                { id: "category", label: "التصنيف" },
+                { id: "defaultCost", label: "التكلفة الافتراضية", type: "number" },
+                { id: "notes", label: "ملاحظات", type: "textarea" },
+              ]}
+              onSelect={(nextValue, option) =>
+                setCaseForm((current) => ({
+                  ...current,
+                  diseaseId: nextValue,
+                  disease: option?.label || "",
+                  estimatedCost: current.estimatedCost || String(option?.metadata?.defaultCost ?? ""),
+                }))
+              }
+              onCreate={async (values) =>
+                createReference("disease", values.name, {
+                  category: values.category,
+                  defaultCost: values.defaultCost,
+                  notes: values.notes,
+                })
+              }
+            />
+
+            <SmartSelectWithCreate
+              label="المستشفى"
+              value={caseForm.hospital}
+              options={references.hospital}
+              loading={referencesLoading}
+              error={referencesError}
+              canCreate={canManageReferences}
+              createLabel="إضافة مستشفى جديد"
+              createFields={[
+                { id: "name", label: "اسم المستشفى", required: true },
+                { id: "city", label: "المدينة" },
+                { id: "hospitalType", label: "نوع المستشفى" },
+                { id: "discountRate", label: "نسبة الخصم", type: "number" },
+                { id: "notes", label: "ملاحظات", type: "textarea" },
+              ]}
+              onSelect={(nextValue, option) =>
+                setCaseForm((current) => ({
+                  ...current,
+                  hospital: option?.label || nextValue,
+                }))
+              }
+              onCreate={async (values) =>
+                createReference("hospital", values.name, {
+                  city: values.city,
+                  hospitalType: values.hospitalType,
+                  discountRate: values.discountRate,
+                  notes: values.notes,
+                })
+              }
+            />
+
+            <SmartSelectWithCreate
+              label="الطبيب"
+              value={caseForm.doctor}
+              options={references.doctor}
+              loading={referencesLoading}
+              error={referencesError}
+              canCreate={canManageReferences}
+              createLabel="إضافة طبيب جديد"
+              createFields={[
+                { id: "name", label: "اسم الطبيب", required: true },
+                { id: "specialty", label: "التخصص" },
+                { id: "phone", label: "الهاتف" },
+                { id: "hospital", label: "المستشفى المرتبط" },
+              ]}
+              onSelect={(nextValue, option) =>
+                setCaseForm((current) => ({
+                  ...current,
+                  doctor: option?.label || nextValue,
+                }))
+              }
+              onCreate={async (values) =>
+                createReference("doctor", values.name, {
+                  specialty: values.specialty,
+                  phone: values.phone,
+                  hospital: values.hospital,
+                })
+              }
+            />
+
+            <SmartSelectWithCreate
+              label="نوع الحالة"
+              value={caseForm.caseType}
+              options={references.caseType}
+              loading={referencesLoading}
+              error={referencesError}
+              canCreate={canManageReferences}
+              createLabel="إضافة نوع حالة"
+              createFields={[{ id: "name", label: "اسم نوع الحالة", required: true }]}
+              onSelect={(nextValue, option) =>
+                setCaseForm((current) => ({
+                  ...current,
+                  caseType: option?.label || nextValue,
+                }))
+              }
+              onCreate={async (values) => createReference("caseType", values.name, {})}
+            />
+
+            <Field label="التكلفة التقديرية">
+              <input
+                type="number"
+                value={caseForm.estimatedCost}
+                onChange={(event) => updateState(setCaseForm, "estimatedCost", event.target.value)}
+                className={inputClassName}
+              />
+            </Field>
+
+            <SmartSelectWithCreate
+              label="الداعم / الممول"
+              value={caseForm.sponsor}
+              options={references.sponsor}
+              loading={referencesLoading}
+              error={referencesError}
+              canCreate={canManageReferences}
+              createLabel="إضافة داعم جديد"
+              createFields={[
+                { id: "name", label: "اسم الداعم", required: true },
+                { id: "phone", label: "الهاتف" },
+                { id: "supportType", label: "نوع الدعم" },
+                { id: "notes", label: "ملاحظات", type: "textarea" },
+              ]}
+              onSelect={(nextValue, option) =>
+                setCaseForm((current) => ({
+                  ...current,
+                  sponsor: option?.label || nextValue,
+                }))
+              }
+              onCreate={async (values) =>
+                createReference("sponsor", values.name, {
+                  phone: values.phone,
+                  supportType: values.supportType,
+                  notes: values.notes,
+                })
+              }
+            />
+          </div>
+
+          <Field label="ملاحظات الحالة">
+            <textarea
+              rows={4}
+              value={caseForm.notes}
+              onChange={(event) => updateState(setCaseForm, "notes", event.target.value)}
+              className={inputClassName}
+            />
+          </Field>
+
+          <PanelActions
+            onClose={() => setActiveComposer(null)}
+            onSubmit={() => void handleCreateCase()}
+            disabled={saving}
+            submitLabel={saving ? "جارٍ الحفظ..." : "حفظ الملف العلاجي"}
+          />
+        </OverlayPanel>
+      ) : null}
+
+      {activeComposer === "service" && selectedCase ? (
+        <OverlayPanel
+          title="إضافة خدمات طبية"
+          description="اختر عدة خدمات دفعة واحدة من القائمة الحقيقية، وسيتم ربطها تلقائيًا بالمصروفات والملخص المالي."
+          onClose={() => setActiveComposer(null)}
+        >
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field label="تاريخ الخدمة">
+              <input
+                type="date"
+                value={serviceDate}
+                onChange={(event) => setServiceDate(event.target.value)}
+                className={inputClassName}
+              />
+            </Field>
+            <Field label="نوع العرض">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <FilterButton active={serviceFilter === "all"} onClick={() => setServiceFilter("all")}>
+                  كل الخدمات
+                </FilterButton>
+                <FilterButton active={serviceFilter === "lab"} onClick={() => setServiceFilter("lab")}>
+                  Lab
+                </FilterButton>
+                <FilterButton active={serviceFilter === "radiology"} onClick={() => setServiceFilter("radiology")}>
+                  Radiology
+                </FilterButton>
+                <FilterButton active={serviceFilter === "medication"} onClick={() => setServiceFilter("medication")}>
+                  Medication
+                </FilterButton>
+              </div>
+            </Field>
+          </div>
+
+          <SmartSelectWithCreate
+            label="اختيار خدمة وإضافتها إلى القائمة"
+            value=""
+            options={filteredServiceOptions}
+            loading={referencesLoading}
+            error={referencesError}
+            canCreate={canCreateServiceDefinitions}
+            createLabel="إضافة خدمة طبية جديدة"
+            createFields={[
+              { id: "name", label: "اسم الخدمة", required: true },
+              {
+                id: "category",
+                label: "التصنيف",
+                type: "select",
+                options: [
+                  { label: "Lab", value: "Lab" },
+                  { label: "Radiology", value: "Radiology" },
+                  { label: "Medication", value: "Medication" },
+                  { label: "Medical", value: "Medical" },
+                  { label: "Surgery", value: "Surgery" },
+                  { label: "Emergency", value: "Emergency" },
+                  { label: "Administrative", value: "Administrative" },
+                  { label: "Companion", value: "Companion" },
+                  { label: "Financial", value: "Financial" },
+                ],
+              },
+              { id: "defaultPrice", label: "السعر الافتراضي", type: "number" },
+              { id: "providerType", label: "مقدم الخدمة" },
+              { id: "notes", label: "ملاحظات", type: "textarea" },
+            ]}
+            onSelect={(nextValue, option) => {
+              if (!nextValue || !option) {
+                return;
+              }
+              addServiceDraft(option);
+            }}
+            onCreate={async (values) =>
+              createReference("service", values.name, {
+                category: values.category,
+                defaultPrice: values.defaultPrice,
+                providerType: values.providerType,
+                notes: values.notes,
+              })
+            }
+          />
+
+          {Object.keys(selectedServices).length === 0 ? (
+            <EmptyState title="لا توجد خدمات مختارة" description="اختر خدمة واحدة أو أكثر لتكوين خدمات اليوم." />
+          ) : (
+            <div className="space-y-3">
+              {Object.values(selectedServices).map((row) => {
+                const option = references.service.find((item) => Number(item.value) === row.serviceId);
+                return (
+                  <div key={row.serviceId} className="rounded-[1.4rem] border border-white/10 bg-slate-900/70 p-4">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="font-black text-white">{option?.label || `خدمة #${row.serviceId}`}</p>
+                        <p className="mt-1 text-sm text-slate-400">
+                          {String(option?.metadata?.category ?? "Medical")}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeSelectedService(row.serviceId)}
+                        className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-sm font-bold text-rose-200"
+                      >
+                        إزالة
+                      </button>
+                    </div>
+
+                    <div className="grid gap-3 md:grid-cols-4">
+                      <Field label="الكمية">
+                        <input
+                          type="number"
+                          value={row.quantity}
+                          onChange={(event) =>
+                            updateSelectedService(row.serviceId, "quantity", event.target.value)
+                          }
+                          className={inputClassName}
+                        />
+                      </Field>
+                      <Field label="السعر">
+                        <input
+                          type="number"
+                          value={row.unitPrice}
+                          disabled={!canEditPrice}
+                          onChange={(event) =>
+                            updateSelectedService(row.serviceId, "unitPrice", event.target.value)
+                          }
+                          className={inputClassName}
+                        />
+                      </Field>
+                      <Field label="الخصم">
+                        <input
+                          type="number"
+                          value={row.discount}
+                          onChange={(event) =>
+                            updateSelectedService(row.serviceId, "discount", event.target.value)
+                          }
+                          className={inputClassName}
+                        />
+                      </Field>
+                      <SummaryCard
+                        label="الإجمالي"
+                        value={formatCurrency(
+                          Number(row.quantity || 0) * Number(row.unitPrice || 0) - Number(row.discount || 0),
+                        )}
+                      />
+                    </div>
+
+                    <Field label="ملاحظات">
+                      <textarea
+                        rows={3}
+                        value={row.notes}
+                        onChange={(event) =>
+                          updateSelectedService(row.serviceId, "notes", event.target.value)
+                        }
+                        className={inputClassName}
+                      />
+                    </Field>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <PanelActions
+            onClose={() => setActiveComposer(null)}
+            onSubmit={() => void handleAddServices()}
+            disabled={saving}
+            submitLabel={saving ? "جارٍ الحفظ..." : "حفظ خدمات اليوم"}
+          />
+        </OverlayPanel>
+      ) : null}
+
+      {activeComposer === "approval" && selectedCase ? (
+        <OverlayPanel
+          title="إضافة اعتماد مالي"
+          description="الاعتماد سيرتبط بالحالة الحالية مباشرة."
+          onClose={() => setActiveComposer(null)}
+        >
+          <form onSubmit={handleAddApproval} className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <Field label="نوع الاعتماد">
+                <select
+                  value={approvalForm.type}
+                  onChange={(event) => updateState(setApprovalForm, "type", event.target.value)}
+                  className={inputClassName}
+                >
+                  {approvalTypes.map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="المبلغ">
+                <input
+                  type="number"
+                  value={approvalForm.amount}
+                  onChange={(event) => updateState(setApprovalForm, "amount", event.target.value)}
+                  className={inputClassName}
+                />
+              </Field>
+              <Field label="عدد الأيام إن وجد">
+                <input
+                  type="number"
+                  value={approvalForm.dayLimit}
+                  onChange={(event) => updateState(setApprovalForm, "dayLimit", event.target.value)}
+                  className={inputClassName}
+                />
+              </Field>
+            </div>
+
+            <Field label="البنود المشمولة">
+              <input
+                value={approvalForm.includedServices}
+                onChange={(event) =>
+                  updateState(setApprovalForm, "includedServices", event.target.value)
+                }
+                placeholder="مثال: فحوصات، أشعة، أدوية"
+                className={inputClassName}
+              />
+            </Field>
+
+            <Field label="ملاحظات">
+              <textarea
+                rows={4}
+                value={approvalForm.notes}
+                onChange={(event) => updateState(setApprovalForm, "notes", event.target.value)}
+                className={inputClassName}
+              />
+            </Field>
+
+            <PanelActions
+              onClose={() => setActiveComposer(null)}
+              disabled={saving}
+              submitLabel={saving ? "جارٍ الحفظ..." : "حفظ الاعتماد"}
+            />
+          </form>
+        </OverlayPanel>
+      ) : null}
+
+      {activeComposer === "attachment" && selectedCase ? (
+        <OverlayPanel
+          title="رفع مرفق"
+          description="ارفع ملفًا واحدًا وسيظهر مباشرة في تبويب المرفقات."
+          onClose={() => setActiveComposer(null)}
+        >
+          <form onSubmit={handleUploadAttachment} className="space-y-4">
+            <Field label="تصنيف المرفق">
+              <select
+                value={attachmentCategory}
+                onChange={(event) => setAttachmentCategory(event.target.value)}
+                className={inputClassName}
+              >
+                <option value="medical-report">تقرير طبي</option>
+                <option value="lab-report">نتيجة فحص</option>
+                <option value="radiology-report">تقرير أشعة</option>
+                <option value="invoice">فاتورة</option>
+                <option value="other">أخرى</option>
+              </select>
+            </Field>
+
+            <Field label="المرفق">
+              <input type="file" onChange={handleAttachmentChange(setAttachmentFile)} className={inputClassName} />
+            </Field>
+
+            <Field label="ملاحظات">
+              <textarea
+                rows={4}
+                value={attachmentNotes}
+                onChange={(event) => setAttachmentNotes(event.target.value)}
+                className={inputClassName}
+              />
+            </Field>
+
+            <PanelActions
+              onClose={() => setActiveComposer(null)}
+              disabled={saving}
+              submitLabel={saving ? "جارٍ الرفع..." : "رفع المرفق"}
+            />
+          </form>
+        </OverlayPanel>
+      ) : null}
+
+      {activeComposer === "note" && selectedCase ? (
+        <OverlayPanel
+          title="تسجيل ملاحظة"
+          description="الملاحظة ستظهر مباشرة في السجل الزمني للحالة الحالية."
+          onClose={() => setActiveComposer(null)}
+        >
+          <form onSubmit={handleAddNote} className="space-y-4">
+            <Field label="نص الملاحظة">
+              <textarea
+                rows={5}
+                value={noteForm.note}
+                onChange={(event) => updateState(setNoteForm, "note", event.target.value)}
+                className={inputClassName}
+              />
+            </Field>
+
+            <PanelActions
+              onClose={() => setActiveComposer(null)}
+              disabled={saving}
+              submitLabel={saving ? "جارٍ الحفظ..." : "حفظ الملاحظة"}
+            />
+          </form>
+        </OverlayPanel>
+      ) : null}
     </ProtectedPage>
+  );
+}
+
+function OverlayPanel({
+  title,
+  description,
+  onClose,
+  children,
+}: {
+  title: string;
+  description: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-4 backdrop-blur-sm sm:items-center">
+      <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-[2rem] border border-white/10 bg-[#07111f] p-5 shadow-[0_32px_90px_rgba(2,8,23,0.45)]">
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-2xl font-black text-white">{title}</h2>
+            <p className="mt-2 text-sm leading-7 text-slate-400">{description}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-2xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-bold text-slate-200"
+          >
+            إغلاق
+          </button>
+        </div>
+        <div className="space-y-4">{children}</div>
+      </div>
+    </div>
   );
 }
 
@@ -1085,18 +1491,15 @@ function SummaryCard({ label, value }: { label: string; value: string }) {
 function QuickAction({
   children,
   onClick,
-  disabled,
 }: {
   children: ReactNode;
   onClick: () => void;
-  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      disabled={disabled}
-      className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-bold text-slate-100 transition hover:bg-cyan-300/10 hover:text-cyan-100 disabled:cursor-not-allowed disabled:opacity-40"
+      className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-bold text-slate-100 transition hover:bg-cyan-300/10 hover:text-cyan-100"
     >
       {children}
     </button>
@@ -1137,9 +1540,7 @@ function FilterButton({
       type="button"
       onClick={onClick}
       className={`rounded-2xl px-4 py-3 text-right text-sm font-bold transition ${
-        active
-          ? "bg-cyan-300/10 text-cyan-200"
-          : "border border-white/10 bg-white/5 text-slate-300"
+        active ? "bg-cyan-300/10 text-cyan-200" : "border border-white/10 bg-white/5 text-slate-300"
       }`}
     >
       {children}
@@ -1240,7 +1641,7 @@ function CategoryBucket({
 }
 
 function updateState<T extends Record<string, string>>(
-  setter: React.Dispatch<React.SetStateAction<T>>,
+  setter: Dispatch<SetStateAction<T>>,
   key: keyof T,
   value: string,
 ) {
@@ -1296,13 +1697,7 @@ function buildFinancialSummary(selectedCase: PatientCase | null) {
     spent,
     remaining: remaining > 0 ? remaining : 0,
     status:
-      approved === 0
-        ? "بدون اعتماد"
-        : remaining < 0
-          ? "متجاوز"
-          : remaining === 0
-            ? "مستنفد"
-            : "ضمن السقف",
+      approved === 0 ? "بدون اعتماد" : remaining < 0 ? "متجاوز" : remaining === 0 ? "مستنفد" : "ضمن السقف",
   };
 }
 
@@ -1319,16 +1714,58 @@ function translateCategory(category: string) {
   return "خدمة طبية";
 }
 
-function matchesCategory(category: string, filter: string) {
-  if (filter === "all") return true;
-  const normalized = category.trim().toLowerCase();
-  return normalized.includes(filter);
-}
-
 function filterServicesByCategory(services: PatientService[], ...categories: string[]) {
   return services.filter((service) =>
     categories.some((category) => service.service.category.trim().toLowerCase().includes(category)),
   );
+}
+
+async function fetchReferenceOptions(type: ReferenceOptionType) {
+  const response = await fetch(`/api/reference-options?type=${type}`, {
+    method: "GET",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: {
+      Accept: "application/json; charset=utf-8",
+    },
+  });
+
+  const payload = (await response.json()) as { data?: ReferenceOptionRecord[]; error?: string; message?: string };
+  if (!response.ok) {
+    throw new Error(payload.error || payload.message || "تعذر تحميل القوائم الذكية.");
+  }
+
+  return (payload.data ?? []).map(toSmartOption);
+}
+
+function toSmartOption(record?: ReferenceOptionRecord | null): SmartSelectOption {
+  return {
+    value: String(record?.id ?? ""),
+    label: record?.name ?? "",
+    description: buildOptionDescription(record?.metadata ?? null),
+    metadata: (record?.metadata as Record<string, unknown> | null | undefined) ?? null,
+  };
+}
+
+function mergeOptions(current: SmartSelectOption[], next: SmartSelectOption) {
+  if (current.some((option) => option.value === next.value)) {
+    return current;
+  }
+
+  return [...current, next].sort((a, b) => a.label.localeCompare(b.label, "ar"));
+}
+
+function buildOptionDescription(metadata?: Record<string, unknown> | null) {
+  if (!metadata) {
+    return "";
+  }
+
+  const parts = [
+    String(metadata.category ?? metadata.city ?? metadata.specialty ?? metadata.supportType ?? "").trim(),
+    String(metadata.phone ?? metadata.hospital ?? metadata.providerType ?? "").trim(),
+  ].filter(Boolean);
+
+  return parts.join(" - ");
 }
 
 async function fetchJson<T>(url: string) {
