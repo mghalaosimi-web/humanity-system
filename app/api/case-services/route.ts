@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ensurePatientExpenseFinancialLink, syncPatientCaseFinancials } from "@/lib/patient-case-finance";
+import {
+  assertPatientCaseCanSpend,
+  ensurePatientExpenseFinancialLink,
+  syncPatientCaseFinancials,
+} from "@/lib/patient-case-finance";
 import { requireApiAccess } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 
@@ -106,6 +110,10 @@ export async function POST(request: NextRequest) {
           : catalog.defaultPrice;
         const discount = Number(requested.discount ?? 0);
         const total = quantity * unitPrice - discount;
+        await assertPatientCaseCanSpend(tx, {
+          caseId,
+          additionalAmount: total,
+        });
 
         const caseService = await tx.caseService.create({
           data: {

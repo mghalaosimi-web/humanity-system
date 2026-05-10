@@ -1,8 +1,55 @@
 import { NextRequest, NextResponse } from "next/server";
+import { jsonUtf8 } from "@/lib/api-response";
 import { requireApiAccess } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
+
+function getPatientAlertStatus(approved: number, spent: number, hasOpenApproval = false) {
+  if (hasOpenApproval) {
+    return null;
+  }
+
+  if (approved > 0 && spent > approved) {
+    return { type: "danger", message: "تجاوزت هذه الحالة سقف الاعتماد." };
+  }
+
+  if (approved > 0 && spent >= approved * 0.85) {
+    return { type: "warning", message: "هذه الحالة قريبة من انتهاء الاعتماد." };
+  }
+
+  return null;
+}
+
+function getTransactionSection(
+  entityType: string | null | undefined,
+  category: string | null | undefined,
+  source: string | null | undefined,
+) {
+  const entity = String(entityType || "").trim().toLowerCase();
+  const normalizedCategory = String(category || "").trim().toLowerCase();
+  const normalizedSource = String(source || "").trim().toLowerCase();
+
+  if (entity === "direct_pharmacy_dispense") return "pharmacy";
+  if (entity === "patient_case_expense") {
+    if (normalizedSource === "pharmacy" || normalizedCategory.includes("medic")) {
+      return "pharmacy";
+    }
+
+    if (
+      normalizedCategory.includes("lab") ||
+      normalizedCategory.includes("radio") ||
+      normalizedCategory.includes("surg") ||
+      normalizedSource === "internal"
+    ) {
+      return "services";
+    }
+
+    return "patients";
+  }
+
+  return "general";
+}
 
 export async function GET(request: NextRequest) {
   let actor = await requireApiAccess(request, "finance", "read").catch(() => null);
@@ -13,99 +60,310 @@ export async function GET(request: NextRequest) {
 
   try {
     const [
+      patientAggregate,
       patientCases,
-      prisonerFiles,
-      treatmentApprovals,
-      directPharmacyDispenses,
-      externalDispenses,
-      supplies,
+      patientApprovalsAggregate,
+      patientExpensesByCategory,
+      recentPatientExpenses,
+      prisonerAggregate,
+      recentPrisoners,
+      directDispenseAggregate,
+      externalDispenseAggregate,
+      suppliesAggregate,
+      recentTransactions,
     ] = await Promise.all([
-      prisma.patientCase.findMany({
-        select: {
-          id: true,
+      prisma.patientCase.aggregate({
+        _sum: {
           approvedAmount: true,
           spentAmount: true,
           remainingAmount: true,
-          patient: { select: { fullName: true } },
         },
-        take: 12,
+      }),
+      prisma.patientCase.findMany({
+        orderBy: { updatedAt: "desc" },
+        take: 24,
+        select: {
+          id: true,
+          patientId: true,
+          caseType: true,
+          approvedAmount: true,
+          spentAmount: true,
+          remainingAmount: true,
+          approvals: {
+            where: { status: { not: "ملغي" } },
+            select: {
+              hasLimit: true,
+              type: true,
+            },
+          },
+          patient: {
+            select: {
+              fullName: true,
+            },
+          },
+        },
+      }),
+      prisma.patientCaseApproval.aggregate({
+        where: { status: { not: "ملغي" } },
+        _sum: { amount: true },
+        _count: { id: true },
+      }),
+      prisma.patientCaseExpense.groupBy({
+        by: ["category"],
+        _sum: { total: true },
+      }),
+      prisma.patientCaseExpense.findMany({
         orderBy: { createdAt: "desc" },
+        take: 12,
+        select: {
+          id: true,
+          caseId: true,
+          category: true,
+          description: true,
+          total: true,
+          quantity: true,
+          source: true,
+          createdAt: true,
+          patientCase: {
+            select: {
+              patientId: true,
+              patient: {
+                select: {
+                  fullName: true,
+                },
+              },
+            },
+          },
+          service: {
+            select: {
+              name: true,
+            },
+          },
+        },
+      }),
+      prisma.prisoner.aggregate({
+        _sum: {
+          approvedAmount: true,
+          usedAmount: true,
+        },
+        _count: { id: true },
       }),
       prisma.prisoner.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 8,
         select: {
           id: true,
           name: true,
           approvedAmount: true,
           usedAmount: true,
         },
-        take: 12,
-        orderBy: { createdAt: "desc" },
-      }),
-      prisma.treatmentApproval.aggregate({
-        _sum: { amount: true, spentAmount: true, remainingAmount: true },
       }),
       prisma.directPharmacyDispense.aggregate({
         _sum: { total: true },
+        _count: { id: true },
       }),
       prisma.externalTreatmentDispense.aggregate({
         _sum: { total: true },
+        _count: { id: true },
       }),
       prisma.supply.aggregate({
         _sum: { price: true },
       }),
+      prisma.financialTransaction.findMany({
+        orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+        take: 20,
+        select: {
+          id: true,
+          transactionType: true,
+          amount: true,
+          date: true,
+          notes: true,
+          entityType: true,
+          entityId: true,
+          account: {
+            select: {
+              code: true,
+              name: true,
+            },
+          },
+          costCenter: {
+            select: {
+              code: true,
+              name: true,
+            },
+          },
+        },
+      }),
     ]);
 
-    const patientsApproved = patientCases.reduce((sum, item) => sum + item.approvedAmount, 0);
-    const patientsSpent = patientCases.reduce((sum, item) => sum + item.spentAmount, 0);
-    const patientsRemaining = patientCases.reduce((sum, item) => sum + item.remainingAmount, 0);
+    const expenseEntityIds = recentTransactions
+      .filter((item) => item.entityType === "patient_case_expense" && item.entityId)
+      .map((item) => item.entityId as number);
+    const directDispenseIds = recentTransactions
+      .filter((item) => item.entityType === "direct_pharmacy_dispense" && item.entityId)
+      .map((item) => item.entityId as number);
 
-    const prisonersApproved = prisonerFiles.reduce((sum, item) => sum + item.approvedAmount, 0);
-    const prisonersSpent = prisonerFiles.reduce((sum, item) => sum + item.usedAmount, 0);
-    const prisonersRemaining = Math.max(prisonersApproved - prisonersSpent, 0);
+    const [transactionExpenses, transactionDirectDispenses] = await Promise.all([
+      expenseEntityIds.length === 0
+        ? Promise.resolve([])
+        : prisma.patientCaseExpense.findMany({
+            where: { id: { in: expenseEntityIds } },
+            select: {
+              id: true,
+              caseId: true,
+              category: true,
+              source: true,
+              description: true,
+              patientCase: {
+                select: {
+                  patientId: true,
+                  patient: {
+                    select: {
+                      fullName: true,
+                    },
+                  },
+                },
+              },
+            },
+          }),
+      directDispenseIds.length === 0
+        ? Promise.resolve([])
+        : prisma.directPharmacyDispense.findMany({
+            where: { id: { in: directDispenseIds } },
+            select: {
+              id: true,
+              patientName: true,
+              medicineName: true,
+            },
+          }),
+    ]);
 
-    const pharmacySpent =
-      (treatmentApprovals._sum.spentAmount || 0) +
-      (directPharmacyDispenses._sum.total || 0) +
-      (externalDispenses._sum.total || 0);
+    const transactionExpenseMap = new Map(transactionExpenses.map((item) => [item.id, item]));
+    const directDispenseMap = new Map(transactionDirectDispenses.map((item) => [item.id, item]));
 
-    const suppliesSpent = supplies._sum.price || 0;
+    const patientAlerts = patientCases
+      .map((item) => {
+        const hasOpenApproval = item.approvals.some((approval) => !approval.hasLimit || approval.type.includes("مفتوح"));
+        const alert = getPatientAlertStatus(item.approvedAmount, item.spentAmount, hasOpenApproval);
+        if (!alert) return null;
 
-    return NextResponse.json({
+        return {
+          id: item.patientId,
+          caseId: item.id,
+          patientName: item.patient.fullName,
+          caseLabel: item.caseType || `حالة #${item.id}`,
+          type: alert.type,
+          message: alert.message,
+        };
+      })
+      .filter(Boolean)
+      .slice(0, 8);
+
+    const recentFinancialTransactions = recentTransactions.map((transaction) => {
+      const linkedExpense =
+        transaction.entityType === "patient_case_expense" && transaction.entityId
+          ? transactionExpenseMap.get(transaction.entityId)
+          : null;
+      const linkedDirectDispense =
+        transaction.entityType === "direct_pharmacy_dispense" && transaction.entityId
+          ? directDispenseMap.get(transaction.entityId)
+          : null;
+
+      const section = getTransactionSection(
+        transaction.entityType,
+        linkedExpense?.category,
+        linkedExpense?.source,
+      );
+
+      return {
+        ...transaction,
+        section,
+        caseId: linkedExpense?.caseId ?? null,
+        patientId: linkedExpense?.patientCase.patientId ?? null,
+        patientName: linkedExpense?.patientCase.patient.fullName ?? linkedDirectDispense?.patientName ?? null,
+        label:
+          linkedExpense?.description ||
+          linkedDirectDispense?.medicineName ||
+          transaction.notes,
+      };
+    });
+
+    return jsonUtf8({
       data: {
         patients: {
-          approved: patientsApproved,
-          spent: patientsSpent,
-          remaining: patientsRemaining,
+          approved: Number(patientAggregate._sum.approvedAmount || 0),
+          spent: Number(patientAggregate._sum.spentAmount || 0),
+          remaining: Number(patientAggregate._sum.remainingAmount || 0),
+          casesOverLimit: patientAlerts.filter((item) => item?.type === "danger").length,
+          casesNearLimit: patientAlerts.filter((item) => item?.type === "warning").length,
+          approvalCount: patientApprovalsAggregate._count.id,
+          recentCases: patientCases.slice(0, 8).map((item) => ({
+            id: item.id,
+            patientId: item.patientId,
+            patientName: item.patient.fullName,
+            caseType: item.caseType,
+            approved: item.approvedAmount,
+            spent: item.spentAmount,
+            remaining: item.remainingAmount,
+          })),
+          recentExpenses: recentPatientExpenses.map((expense) => ({
+            id: expense.id,
+            caseId: expense.caseId,
+            patientId: expense.patientCase.patientId,
+            patientName: expense.patientCase.patient.fullName,
+            category: expense.category,
+            description: expense.description || expense.service?.name || "مصروف طبي",
+            quantity: expense.quantity,
+            total: expense.total,
+            source: expense.source,
+            createdAt: expense.createdAt,
+          })),
+          distribution: patientExpensesByCategory.map((row) => ({
+            category: row.category,
+            total: Number(row._sum.total || 0),
+          })),
+          alerts: patientAlerts,
         },
-        prisoners: {
-          approved: prisonersApproved,
-          spent: prisonersSpent,
-          remaining: prisonersRemaining,
-        },
+        prisoners: prisonerAggregate._count.id
+          ? {
+              approved: Number(prisonerAggregate._sum.approvedAmount || 0),
+              spent: Number(prisonerAggregate._sum.usedAmount || 0),
+              remaining: Math.max(
+                Number(prisonerAggregate._sum.approvedAmount || 0) -
+                  Number(prisonerAggregate._sum.usedAmount || 0),
+                0,
+              ),
+              count: prisonerAggregate._count.id,
+              recent: recentPrisoners.map((item) => ({
+                id: item.id,
+                name: item.name,
+                approved: item.approvedAmount,
+                spent: item.usedAmount,
+                remaining: Math.max(item.approvedAmount - item.usedAmount, 0),
+              })),
+            }
+          : null,
         general: {
-          pharmacySpent,
-          suppliesSpent,
-          treatmentApprovalsApproved: treatmentApprovals._sum.amount || 0,
-          treatmentApprovalsRemaining: treatmentApprovals._sum.remainingAmount || 0,
+          pharmacyDirectSpent: Number(directDispenseAggregate._sum.total || 0),
+          pharmacyDirectCount: directDispenseAggregate._count.id,
+          externalTreatmentSpent: Number(externalDispenseAggregate._sum.total || 0),
+          externalTreatmentCount: externalDispenseAggregate._count.id,
+          suppliesSpent: Number(suppliesAggregate._sum.price || 0),
+          hasData:
+            Number(directDispenseAggregate._sum.total || 0) > 0 ||
+            Number(externalDispenseAggregate._sum.total || 0) > 0 ||
+            Number(suppliesAggregate._sum.price || 0) > 0,
         },
-        recentPatients: patientCases.map((item) => ({
-          id: item.id,
-          name: item.patient?.fullName || `حالة #${item.id}`,
-          approved: item.approvedAmount,
-          spent: item.spentAmount,
-          remaining: item.remainingAmount,
-        })),
-        recentPrisoners: prisonerFiles.map((item) => ({
-          id: item.id,
-          name: item.name,
-          approved: item.approvedAmount,
-          spent: item.usedAmount,
-          remaining: Math.max(item.approvedAmount - item.usedAmount, 0),
-        })),
+        recentTransactions: recentFinancialTransactions,
       },
     });
   } catch (error) {
     console.error("Finance summary error:", error);
-    return NextResponse.json({ error: "Failed to fetch finance summary" }, { status: 500 });
+    return jsonUtf8(
+      {
+        error: error instanceof Error ? error.message : "Failed to fetch finance summary",
+      },
+      { status: 500 },
+    );
   }
 }

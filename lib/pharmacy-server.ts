@@ -2,6 +2,10 @@ import type { Prisma, PrismaClient, User } from "@prisma/client";
 import { createAuditLog } from "@/lib/audit-server";
 import { jsonUtf8 } from "@/lib/api-response";
 import {
+  createFinancialTransactionForDirectPharmacyDispense,
+} from "@/lib/finance-accounting";
+import {
+  assertPatientCaseCanSpend,
   ensurePatientExpenseFinancialLink,
   syncPatientCaseFinancials,
 } from "@/lib/patient-case-finance";
@@ -243,6 +247,11 @@ export async function createPrescriptionWorkflow(input: {
     for (const item of prescription.items) {
       totalCost += item.total;
 
+      await assertPatientCaseCanSpend(tx, {
+        caseId,
+        additionalAmount: item.total,
+      });
+
       const service = await ensureMedicationService(tx, item.medicineName, item.unitPrice);
 
       await tx.caseService.create({
@@ -379,6 +388,13 @@ export async function createDirectDispenseWorkflow(input: {
 
       totalCost += item.total;
       createdRecords.push(record);
+
+      await createFinancialTransactionForDirectPharmacyDispense(tx, {
+        dispenseId: record.id,
+        amount: item.total,
+        actorId: input.actor.id,
+        notes: `صرف مباشر للمريض ${input.patientName} - ${item.medicineName}`,
+      });
 
       await tx.medicine.update({
         where: { id: item.medicineId },

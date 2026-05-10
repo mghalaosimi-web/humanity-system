@@ -1,0 +1,412 @@
+import type { Prisma, PrismaClient } from "@prisma/client";
+
+type DbClient = PrismaClient | Prisma.TransactionClient;
+
+export type PatientExpenseCategoryKey =
+  | "lab"
+  | "radiology"
+  | "medication"
+  | "medical"
+  | "surgery"
+  | "emergency"
+  | "administrative"
+  | "companion"
+  | "transport"
+  | "other";
+
+type AccountConfig = {
+  root: {
+    code: string;
+    name: string;
+  };
+  leaf: {
+    code: string;
+    name: string;
+  };
+};
+
+type CostCenterConfig = {
+  code: string;
+  name: string;
+  description: string;
+};
+
+const OPEN_APPROVAL_TYPES = new Set(["اعتماد مفتوح", "مفتوح"]);
+
+const PATIENT_EXPENSE_ACCOUNT_ROOT: AccountConfig["root"] = {
+  code: "EXP-PATIENTS",
+  name: "مصروفات المرضى",
+};
+
+const PHARMACY_GENERAL_ACCOUNT_ROOT: AccountConfig["root"] = {
+  code: "EXP-PHARMACY",
+  name: "مصروفات الصيدلية",
+};
+
+const PATIENT_ACCOUNT_MAP: Record<PatientExpenseCategoryKey, AccountConfig> = {
+  lab: {
+    root: PATIENT_EXPENSE_ACCOUNT_ROOT,
+    leaf: { code: "EXP-PAT-LAB", name: "حساب فحوصات المرضى" },
+  },
+  radiology: {
+    root: PATIENT_EXPENSE_ACCOUNT_ROOT,
+    leaf: { code: "EXP-PAT-RAD", name: "حساب أشعة المرضى" },
+  },
+  medication: {
+    root: PATIENT_EXPENSE_ACCOUNT_ROOT,
+    leaf: { code: "EXP-PAT-MED", name: "حساب أدوية المرضى" },
+  },
+  medical: {
+    root: PATIENT_EXPENSE_ACCOUNT_ROOT,
+    leaf: { code: "EXP-PAT-MEDICAL", name: "حساب خدمات طبية" },
+  },
+  surgery: {
+    root: PATIENT_EXPENSE_ACCOUNT_ROOT,
+    leaf: { code: "EXP-PAT-SUR", name: "حساب عمليات" },
+  },
+  emergency: {
+    root: PATIENT_EXPENSE_ACCOUNT_ROOT,
+    leaf: { code: "EXP-PAT-ER", name: "حساب طوارئ" },
+  },
+  administrative: {
+    root: PATIENT_EXPENSE_ACCOUNT_ROOT,
+    leaf: { code: "EXP-PAT-ADM", name: "حساب إداري" },
+  },
+  companion: {
+    root: PATIENT_EXPENSE_ACCOUNT_ROOT,
+    leaf: { code: "EXP-PAT-COM", name: "حساب مرافق" },
+  },
+  transport: {
+    root: PATIENT_EXPENSE_ACCOUNT_ROOT,
+    leaf: { code: "EXP-PAT-TRN", name: "حساب نقل" },
+  },
+  other: {
+    root: PATIENT_EXPENSE_ACCOUNT_ROOT,
+    leaf: { code: "EXP-PAT-OTH", name: "حساب مصروفات مرضى أخرى" },
+  },
+};
+
+const PHARMACY_GENERAL_ACCOUNT: AccountConfig = {
+  root: PHARMACY_GENERAL_ACCOUNT_ROOT,
+  leaf: { code: "EXP-PHARMACY-DIRECT", name: "حساب صرف صيدلية مباشر" },
+};
+
+const COST_CENTER_MAP: Record<string, CostCenterConfig> = {
+  patients: {
+    code: "CC-PATIENTS",
+    name: "مركز تكلفة المرضى",
+    description: "مركز تكلفة عام لملفات المرضى والمصروفات المساندة.",
+  },
+  pharmacy: {
+    code: "CC-PHARMACY",
+    name: "مركز تكلفة الصيدلية",
+    description: "مركز تكلفة صرف الأدوية والحركات العامة للصيدلية.",
+  },
+  medical: {
+    code: "CC-MEDICAL",
+    name: "مركز تكلفة الخدمات الطبية",
+    description: "مركز تكلفة الخدمات الطبية اليومية للمريض.",
+  },
+  surgery: {
+    code: "CC-SURGERY",
+    name: "مركز تكلفة العمليات",
+    description: "مركز تكلفة العمليات والإجراءات الجراحية.",
+  },
+  diagnostics: {
+    code: "CC-DIAGNOSTICS",
+    name: "مركز تكلفة الفحوصات والأشعة",
+    description: "مركز تكلفة الفحوصات المخبرية والأشعة.",
+  },
+};
+
+export function normalizePatientExpenseCategory(category: string | null | undefined): PatientExpenseCategoryKey {
+  const value = (category || "").trim().toLowerCase();
+
+  if (!value) return "other";
+  if (["lab", "laboratory", "فحوصات", "مختبر", "cbc"].includes(value)) return "lab";
+  if (["radiology", "xray", "x-ray", "أشعة", "اشعة"].includes(value)) return "radiology";
+  if (["medication", "medicine", "pharmacy", "أدوية", "ادوية"].includes(value)) return "medication";
+  if (["medical", "treatment", "علاج", "خدمات طبية", "consultation"].includes(value)) return "medical";
+  if (["surgery", "operation", "operations", "عمليات", "جراحة"].includes(value)) return "surgery";
+  if (["emergency", "طوارئ"].includes(value)) return "emergency";
+  if (["administrative", "admin", "إداري", "اداري"].includes(value)) return "administrative";
+  if (["companion", "مرافق"].includes(value)) return "companion";
+  if (["transport", "نقل"].includes(value)) return "transport";
+  if (["other", "أخرى", "اخرى"].includes(value)) return "other";
+  return "other";
+}
+
+export function mapServiceCategoryToAccount(category: string | null | undefined) {
+  const normalized = normalizePatientExpenseCategory(category);
+  return PATIENT_ACCOUNT_MAP[normalized];
+}
+
+export function mapServiceCategoryToCostCenter(category: string | null | undefined) {
+  const normalized = normalizePatientExpenseCategory(category);
+
+  if (normalized === "lab" || normalized === "radiology") {
+    return COST_CENTER_MAP.diagnostics;
+  }
+
+  if (normalized === "medication") {
+    return COST_CENTER_MAP.pharmacy;
+  }
+
+  if (normalized === "surgery") {
+    return COST_CENTER_MAP.surgery;
+  }
+
+  if (normalized === "medical" || normalized === "emergency") {
+    return COST_CENTER_MAP.medical;
+  }
+
+  return COST_CENTER_MAP.patients;
+}
+
+async function ensureAccountTree(db: DbClient, config: AccountConfig) {
+  const root = await db.account.upsert({
+    where: { code: config.root.code },
+    update: {
+      name: config.root.name,
+      type: "expense",
+      isActive: true,
+      isLeaf: false,
+      level: 1,
+    },
+    create: {
+      code: config.root.code,
+      name: config.root.name,
+      type: "expense",
+      isActive: true,
+      isLeaf: false,
+      level: 1,
+    },
+  });
+
+  const leaf = await db.account.upsert({
+    where: { code: config.leaf.code },
+    update: {
+      name: config.leaf.name,
+      type: "expense",
+      isActive: true,
+      isLeaf: true,
+      level: 2,
+      parentId: root.id,
+    },
+    create: {
+      code: config.leaf.code,
+      name: config.leaf.name,
+      type: "expense",
+      isActive: true,
+      isLeaf: true,
+      level: 2,
+      parentId: root.id,
+    },
+  });
+
+  return { root, leaf };
+}
+
+export async function ensurePatientExpenseAccount(db: DbClient, category: string | null | undefined) {
+  const config = mapServiceCategoryToAccount(category);
+  const { leaf } = await ensureAccountTree(db, config);
+  return leaf;
+}
+
+export async function ensurePatientCostCenter(db: DbClient, category: string | null | undefined) {
+  const config = mapServiceCategoryToCostCenter(category);
+
+  return db.costCenter.upsert({
+    where: { code: config.code },
+    update: {
+      name: config.name,
+      description: config.description,
+      isActive: true,
+    },
+    create: {
+      code: config.code,
+      name: config.name,
+      description: config.description,
+      isActive: true,
+    },
+  });
+}
+
+async function ensurePharmacyGeneralAccount(db: DbClient) {
+  const { leaf } = await ensureAccountTree(db, PHARMACY_GENERAL_ACCOUNT);
+  return leaf;
+}
+
+export async function createFinancialTransactionForCaseExpense(
+  db: DbClient,
+  input: {
+    caseId: number;
+    expenseId: number;
+    category: string;
+    amount: number;
+    actorId?: number | null;
+    notes?: string | null;
+  },
+) {
+  const existing = await db.financialTransaction.findFirst({
+    where: {
+      entityType: "patient_case_expense",
+      entityId: input.expenseId,
+    },
+    select: {
+      id: true,
+      accountId: true,
+      costCenterId: true,
+    },
+  });
+
+  if (existing) {
+    return existing;
+  }
+
+  const [account, costCenter] = await Promise.all([
+    ensurePatientExpenseAccount(db, input.category),
+    ensurePatientCostCenter(db, input.category),
+  ]);
+
+  return db.financialTransaction.create({
+    data: {
+      transactionType: "expense",
+      amount: input.amount,
+      notes: input.notes || `مصروف حالة علاجية #${input.caseId}`,
+      accountId: account.id,
+      costCenterId: costCenter.id,
+      entityType: "patient_case_expense",
+      entityId: input.expenseId,
+      createdById: input.actorId ?? null,
+    },
+    include: {
+      account: true,
+      costCenter: true,
+    },
+  });
+}
+
+export async function createFinancialTransactionForDirectPharmacyDispense(
+  db: DbClient,
+  input: {
+    dispenseId: number;
+    amount: number;
+    actorId?: number | null;
+    notes?: string | null;
+  },
+) {
+  const existing = await db.financialTransaction.findFirst({
+    where: {
+      entityType: "direct_pharmacy_dispense",
+      entityId: input.dispenseId,
+    },
+    select: { id: true },
+  });
+
+  if (existing) {
+    return existing;
+  }
+
+  const [account, costCenter] = await Promise.all([
+    ensurePharmacyGeneralAccount(db),
+    db.costCenter.upsert({
+      where: { code: COST_CENTER_MAP.pharmacy.code },
+      update: {
+        name: COST_CENTER_MAP.pharmacy.name,
+        description: COST_CENTER_MAP.pharmacy.description,
+        isActive: true,
+      },
+      create: {
+        code: COST_CENTER_MAP.pharmacy.code,
+        name: COST_CENTER_MAP.pharmacy.name,
+        description: COST_CENTER_MAP.pharmacy.description,
+        isActive: true,
+      },
+    }),
+  ]);
+
+  return db.financialTransaction.create({
+    data: {
+      transactionType: "expense",
+      amount: input.amount,
+      notes: input.notes || "صرف مباشر من الصيدلية",
+      accountId: account.id,
+      costCenterId: costCenter.id,
+      entityType: "direct_pharmacy_dispense",
+      entityId: input.dispenseId,
+      createdById: input.actorId ?? null,
+    },
+    include: {
+      account: true,
+      costCenter: true,
+    },
+  });
+}
+
+export async function assertPatientCaseCanSpend(
+  db: DbClient,
+  input: {
+    caseId: number;
+    additionalAmount: number;
+  },
+) {
+  const additionalAmount = Number(input.additionalAmount || 0);
+  if (additionalAmount <= 0) {
+    return {
+      totalApproved: 0,
+      totalSpent: 0,
+      remaining: 0,
+      hasOpenApproval: false,
+      blocked: false,
+    };
+  }
+
+  const [approvals, expensesAggregate] = await Promise.all([
+    db.patientCaseApproval.findMany({
+      where: {
+        caseId: input.caseId,
+        status: { not: "ملغي" },
+      },
+      select: {
+        amount: true,
+        hasLimit: true,
+        type: true,
+      },
+    }),
+    db.patientCaseExpense.aggregate({
+      where: { caseId: input.caseId },
+      _sum: { total: true },
+    }),
+  ]);
+
+  const totalApproved = approvals.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const totalSpent = Number(expensesAggregate._sum.total || 0);
+  const hasOpenApproval = approvals.some(
+    (item) => !item.hasLimit || OPEN_APPROVAL_TYPES.has((item.type || "").trim()),
+  );
+
+  if (hasOpenApproval || totalApproved <= 0) {
+    return {
+      totalApproved,
+      totalSpent,
+      remaining: Math.max(totalApproved - totalSpent, 0),
+      hasOpenApproval,
+      blocked: false,
+    };
+  }
+
+  const remaining = totalApproved - totalSpent;
+  const nextSpent = totalSpent + additionalAmount;
+  if (nextSpent > totalApproved) {
+    throw new Error("لا يمكن تجاوز سقف الاعتماد الحالي لهذه الحالة.");
+  }
+
+  return {
+    totalApproved,
+    totalSpent,
+    remaining,
+    hasOpenApproval,
+    blocked: false,
+  };
+}

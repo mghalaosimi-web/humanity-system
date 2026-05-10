@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ensurePatientExpenseFinancialLink, syncPatientCaseFinancials } from "@/lib/patient-case-finance";
+import {
+  assertPatientCaseCanSpend,
+  ensurePatientExpenseFinancialLink,
+  syncPatientCaseFinancials,
+} from "@/lib/patient-case-finance";
 import { requireApiAccess } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 
@@ -82,6 +86,11 @@ export async function POST(
     if (!patientCase) {
       return NextResponse.json({ error: "Case not found" }, { status: 404 });
     }
+
+    await assertPatientCaseCanSpend(prisma, {
+      caseId,
+      additionalAmount: total,
+    });
 
     const expense = await prisma.patientCaseExpense.create({
       data: {

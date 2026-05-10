@@ -33,9 +33,17 @@ type PatientExpense = {
   id: number;
   category: string;
   description?: string | null;
+  amount?: number;
   quantity: number;
   total: number;
   source?: string | null;
+  paidTo?: string | null;
+  notes?: string | null;
+  sourceLabel?: string | null;
+  spentBy?: { id?: number; name?: string | null } | null;
+  account?: { id?: number; code?: string | null; name?: string | null } | null;
+  costCenter?: { id?: number; code?: string | null; name?: string | null } | null;
+  transactionId?: number | null;
   service?: { name: string } | null;
   createdAt: string;
 };
@@ -85,6 +93,28 @@ type PatientTreatment = {
   }>;
 };
 
+type CaseFinancialDetails = {
+  caseId: number;
+  patientId: number;
+  patientName: string;
+  summary: {
+    totalApproved: number;
+    totalSpent: number;
+    remaining: number;
+    surplus: number;
+    overrun: number;
+    spendPercentage: number;
+    financialStatus: string;
+    hasOpenApproval: boolean;
+  };
+  approvals: PatientApproval[];
+  expenses: PatientExpense[];
+  distribution: Array<{
+    category: string;
+    total: number;
+  }>;
+};
+
 type PatientCase = {
   id: number;
   status: string;
@@ -118,15 +148,6 @@ type PatientDetails = {
   companionPhone?: string | null;
   notes?: string | null;
   cases?: PatientCase[];
-};
-
-type ServiceCatalogItem = {
-  id: number;
-  name: string;
-  category: string;
-  defaultPrice: number;
-  providerType: string;
-  notes?: string | null;
 };
 
 type MedicineCatalogItem = {
@@ -256,6 +277,7 @@ export default function PatientDetailsPage({
   const [patient, setPatient] = useState<PatientDetails | null>(null);
   const [attachments, setAttachments] = useState<AttachmentRecord[]>([]);
   const [caseTreatments, setCaseTreatments] = useState<PatientTreatment[]>([]);
+  const [caseFinancialDetails, setCaseFinancialDetails] = useState<CaseFinancialDetails | null>(null);
   const [medicines, setMedicines] = useState<MedicineCatalogItem[]>([]);
   const [references, setReferences] = useState<ReferenceCollections>(emptyReferenceCollections);
   const [loading, setLoading] = useState(true);
@@ -349,7 +371,25 @@ export default function PatientDetailsPage({
         })),
     [medicines],
   );
-  const financialSummary = buildFinancialSummary(selectedCase);
+  const fallbackFinancialSummary = buildFinancialSummary(selectedCase);
+  const financialSummary = caseFinancialDetails?.summary
+    ? {
+        approved: caseFinancialDetails.summary.totalApproved,
+        spent: caseFinancialDetails.summary.totalSpent,
+        remaining: caseFinancialDetails.summary.remaining,
+        rawRemaining:
+          caseFinancialDetails.summary.totalApproved - caseFinancialDetails.summary.totalSpent,
+        spendRatio: caseFinancialDetails.summary.spendPercentage / 100,
+        status: caseFinancialDetails.summary.financialStatus,
+        warning:
+          caseFinancialDetails.summary.financialStatus === "قريب من الانتهاء"
+            ? "هذه الحالة قاربت على انتهاء الاعتماد."
+            : caseFinancialDetails.summary.financialStatus === "تجاوز السقف"
+              ? "هذه الحالة تجاوزت سقف الاعتماد الحالي."
+              : "",
+        overrun: caseFinancialDetails.summary.overrun,
+      }
+    : fallbackFinancialSummary;
 
   useEffect(() => {
     void Promise.all([loadPatient(), loadReferences(), loadMedicines()]);
@@ -359,13 +399,18 @@ export default function PatientDetailsPage({
     if (!activeCaseId) {
       setCaseTreatments([]);
       setAttachments([]);
+      setCaseFinancialDetails(null);
       return;
     }
 
-    void Promise.all([loadTreatments(activeCaseId), loadAttachments(activeCaseId)]);
+    void Promise.all([
+      loadTreatments(activeCaseId),
+      loadAttachments(activeCaseId),
+      loadCaseFinancialDetails(activeCaseId),
+    ]);
   }, [activeCaseId]);
 
-  const loadPatient = async (preferredCaseId?: number | null) => {
+  async function loadPatient(preferredCaseId?: number | null) {
     setLoading(true);
     setError("");
 
@@ -380,9 +425,9 @@ export default function PatientDetailsPage({
     } finally {
       setLoading(false);
     }
-  };
+  }
 
-  const loadReferences = async () => {
+  async function loadReferences() {
     setReferencesLoading(true);
     setReferencesError("");
 
@@ -411,9 +456,9 @@ export default function PatientDetailsPage({
     } finally {
       setReferencesLoading(false);
     }
-  };
+  }
 
-  const loadMedicines = async () => {
+  async function loadMedicines() {
     setMedicinesLoading(true);
     setMedicinesError("");
 
@@ -427,19 +472,26 @@ export default function PatientDetailsPage({
     } finally {
       setMedicinesLoading(false);
     }
-  };
+  }
 
-  const loadTreatments = async (caseId: number) => {
+  async function loadTreatments(caseId: number) {
     const payload = await fetchJson<{ data?: PatientTreatment[] }>(
       `/api/patient-cases/${caseId}/treatments`,
     );
     setCaseTreatments(payload.data ?? []);
-  };
+  }
 
-  const loadAttachments = async (caseId: number) => {
+  async function loadAttachments(caseId: number) {
     const records = await fetchAttachments("case", caseId);
     setAttachments(records);
-  };
+  }
+
+  async function loadCaseFinancialDetails(caseId: number) {
+    const payload = await fetchJson<{ data?: CaseFinancialDetails }>(
+      `/api/patient-cases/${caseId}/financial-summary`,
+    );
+    setCaseFinancialDetails(payload.data ?? null);
+  }
 
   const createReference = async (
     type: ReferenceOptionType,
@@ -599,7 +651,11 @@ export default function PatientDetailsPage({
       setActiveComposer(null);
       await loadPatient(createdCaseId);
       if (createdCaseId) {
-        await Promise.all([loadTreatments(createdCaseId), loadAttachments(createdCaseId)]);
+        await Promise.all([
+          loadTreatments(createdCaseId),
+          loadAttachments(createdCaseId),
+          loadCaseFinancialDetails(createdCaseId),
+        ]);
       }
       toast.success("تم فتح ملف علاجي", "أصبح الملف العلاجي الحالي جاهزًا لإضافة الخدمات والاعتمادات.");
     } catch (submitError) {
@@ -641,7 +697,11 @@ export default function PatientDetailsPage({
       setSelectedServices({});
       setActiveComposer(null);
       await loadPatient(selectedCase.id);
-      await Promise.all([loadTreatments(selectedCase.id), loadAttachments(selectedCase.id)]);
+      await Promise.all([
+        loadTreatments(selectedCase.id),
+        loadAttachments(selectedCase.id),
+        loadCaseFinancialDetails(selectedCase.id),
+      ]);
       toast.success("تمت إضافة الخدمات", "تم ربط الخدمات اليومية بالمصروفات وتحديث الملخص المالي.");
     } catch (submitError) {
       toast.error(
@@ -695,6 +755,7 @@ export default function PatientDetailsPage({
         loadPatient(selectedCase.id),
         loadTreatments(selectedCase.id),
         loadMedicines(),
+        loadCaseFinancialDetails(selectedCase.id),
       ]);
       toast.success("تم صرف العلاج", "تم خصم الأدوية من المخزون وربطها بملف المريض وماليته.");
     } catch (submitError) {
@@ -730,6 +791,7 @@ export default function PatientDetailsPage({
       setApprovalForm(defaultApprovalForm);
       setActiveComposer(null);
       await loadPatient(selectedCase.id);
+      await loadCaseFinancialDetails(selectedCase.id);
       toast.success("تمت إضافة الاعتماد", "تم تحديث المالية والسجل الزمني مباشرة.");
     } catch (submitError) {
       toast.error(
@@ -774,6 +836,7 @@ export default function PatientDetailsPage({
       setActiveComposer(null);
       await loadAttachments(selectedCase.id);
       await loadPatient(selectedCase.id);
+      await loadCaseFinancialDetails(selectedCase.id);
       toast.success("تم رفع المرفق", "أصبح المرفق ظاهرًا داخل ملف المريض.");
     } catch (uploadFailure) {
       toast.error(
@@ -828,6 +891,9 @@ export default function PatientDetailsPage({
       setPhotoPreview("");
       setActiveComposer(null);
       await loadPatient(activeCaseId);
+      if (activeCaseId) {
+        await loadCaseFinancialDetails(activeCaseId);
+      }
       toast.success("تم تحديث صورة المريض", "ظهرت الصورة الجديدة في بطاقة المريض وقائمة المرضى.");
     } catch (uploadFailure) {
       toast.error(
@@ -853,6 +919,7 @@ export default function PatientDetailsPage({
       setNoteForm(defaultNoteForm);
       setActiveComposer(null);
       await loadPatient(selectedCase.id);
+      await loadCaseFinancialDetails(selectedCase.id);
       toast.success("تم تسجيل الملاحظة", "أضيفت الملاحظة إلى السجل الزمني للملف الطبي.");
     } catch (submitError) {
       toast.error(
@@ -1115,47 +1182,124 @@ export default function PatientDetailsPage({
                 ) : null}
 
                 {activeTab === "finance" ? (
-                  <div className="grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
-                    <PanelCard title="الاعتمادات" description="كل الاعتمادات المرتبطة بالحالة الحالية.">
-                      {(selectedCase.approvals?.length ?? 0) === 0 ? (
-                        <EmptyState title="لا توجد اعتمادات" description="أضف أول اعتماد من داخل الملف." />
-                      ) : (
-                        <div className="space-y-3">
-                          {selectedCase.approvals?.map((approval) => (
-                            <div key={approval.id} className="rounded-[1.3rem] border border-white/10 bg-slate-900/70 p-4">
-                              <div className="flex flex-wrap items-start justify-between gap-3">
-                                <div>
-                                  <p className="font-black text-white">{approval.type}</p>
-                                  <p className="mt-1 text-sm text-slate-400">
-                                    {approval.notes || approval.includedServices || "بدون ملاحظات"}
-                                  </p>
-                                </div>
-                                <div className="text-left">
-                                  <p className="font-black text-cyan-200">{formatCurrency(approval.amount)}</p>
-                                  <p className="mt-1 text-xs text-slate-400">{formatDate(approval.createdAt)}</p>
-                                </div>
-                              </div>
-                            </div>
-                          ))}
+                  <div className="space-y-5">
+                    <PanelCard
+                      title="الملخص المالي"
+                      description="ملخص الاعتماد والمصروفات للحالة العلاجية الحالية مع حالة السقف المالي."
+                    >
+                      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
+                        <SummaryCard label="إجمالي الاعتمادات" value={formatCurrency(financialSummary.approved)} />
+                        <SummaryCard label="إجمالي المصروفات" value={formatCurrency(financialSummary.spent)} />
+                        <SummaryCard label="المتبقي" value={formatCurrency(financialSummary.remaining)} />
+                        <SummaryCard label="الفائض" value={formatCurrency(financialSummary.overrun || 0)} />
+                        <SummaryCard label="نسبة الصرف" value={`${getSpendPercentage(financialSummary)}%`} />
+                        <SummaryCard label="حالة الاعتماد" value={financialSummary.status} />
+                      </div>
+                      {financialSummary.warning ? (
+                        <div className="mt-4 rounded-[1.3rem] border border-amber-400/20 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
+                          {financialSummary.warning}
                         </div>
-                      )}
+                      ) : null}
                     </PanelCard>
 
-                    <PanelCard title="المصروفات" description="المصروفات التي نشأت تلقائيًا من الخدمات والمصروفات الطبية.">
-                      {(selectedCase.expenses?.length ?? 0) === 0 ? (
-                        <EmptyState title="لا توجد مصروفات" description="ستظهر هنا تلقائيًا عند إضافة الخدمات." />
+                    <div className="grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
+                      <PanelCard title="الاعتمادات" description="كل الاعتمادات المضافة على هذه الحالة مع نوعها وحالتها.">
+                        {(caseFinancialDetails?.approvals?.length ?? selectedCase.approvals?.length ?? 0) === 0 ? (
+                          <EmptyState title="لا توجد اعتمادات" description="أضف أول اعتماد من داخل الملف." />
+                        ) : (
+                          <div className="space-y-3">
+                            {(caseFinancialDetails?.approvals ?? selectedCase.approvals ?? []).map((approval) => (
+                              <div key={approval.id} className="rounded-[1.3rem] border border-white/10 bg-slate-900/70 p-4">
+                                <div className="grid gap-3 lg:grid-cols-[1.15fr_0.85fr]">
+                                  <div>
+                                    <p className="font-black text-white">{approval.type}</p>
+                                    <p className="mt-1 text-sm text-slate-400">
+                                      الرقم: {approval.approvalNumber || `APP-${approval.id}`}
+                                    </p>
+                                    <p className="mt-2 text-sm text-slate-300">
+                                      {approval.includedServices || approval.notes || "يشمل خدمات الحالة حسب الاعتماد."}
+                                    </p>
+                                  </div>
+                                  <div className="grid gap-2 sm:grid-cols-2">
+                                    <SummaryCard label="المبلغ" value={formatCurrency(approval.amount)} />
+                                    <SummaryCard label="الحالة" value={approval.status || "-"} />
+                                    <SummaryCard
+                                      label="الأيام"
+                                      value={approval.dayLimit ? `${approval.dayLimit} يوم` : "-"}
+                                    />
+                                    <SummaryCard
+                                      label="من أضاف"
+                                      value={approval.approvedBy?.name || "النظام"}
+                                    />
+                                  </div>
+                                </div>
+                                <p className="mt-3 text-xs text-slate-400">{formatDate(approval.createdAt)}</p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </PanelCard>
+
+                      <PanelCard title="توزيع المصروفات" description="توزيع واضح لبنود المصروفات حسب التصنيف المالي.">
+                        {(caseFinancialDetails?.distribution?.length ?? 0) === 0 ? (
+                          <EmptyState title="لا يوجد توزيع بعد" description="سيظهر توزيع المصروفات بعد إضافة خدمات أو أدوية أو مصروفات." />
+                        ) : (
+                          <div className="grid gap-3 md:grid-cols-2">
+                            {(caseFinancialDetails?.distribution ?? []).map((bucket) => (
+                              <div key={bucket.category} className="rounded-[1.3rem] border border-white/10 bg-slate-900/70 p-4">
+                                <p className="text-sm text-slate-400">{translateCategory(bucket.category)}</p>
+                                <p className="mt-2 text-xl font-black text-white">{formatCurrency(bucket.total)}</p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </PanelCard>
+                    </div>
+
+                    <PanelCard title="المصروفات" description="كل مصروف ظاهر مع مصدره والحساب المحاسبي ومركز التكلفة المرتبط به.">
+                      {(caseFinancialDetails?.expenses?.length ?? selectedCase.expenses?.length ?? 0) === 0 ? (
+                        <EmptyState title="لا توجد مصروفات" description="ستظهر هنا تلقائيًا عند إضافة الخدمات أو صرف الأدوية." />
                       ) : (
                         <div className="space-y-3">
-                          {selectedCase.expenses?.map((expense) => (
+                          {(caseFinancialDetails?.expenses ?? selectedCase.expenses ?? []).map((expense) => (
                             <div key={expense.id} className="rounded-[1.3rem] border border-white/10 bg-slate-900/70 p-4">
-                              <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div className="grid gap-3 xl:grid-cols-[1.1fr_0.9fr_0.9fr]">
                                 <div>
-                                  <p className="font-black text-white">{expense.service?.name || expense.description || "مصروف طبي"}</p>
-                                  <p className="mt-1 text-sm text-slate-400">{translateCategory(expense.category)}</p>
+                                  <p className="font-black text-white">
+                                    {expense.service?.name || expense.description || "مصروف طبي"}
+                                  </p>
+                                  <p className="mt-1 text-sm text-slate-400">
+                                    {expense.sourceLabel || mapExpenseSourceLabel(expense.source, expense.category)}
+                                    {" · "}
+                                    {translateCategory(expense.category)}
+                                  </p>
+                                  <p className="mt-2 text-sm text-slate-300">
+                                    {expense.notes || expense.description || "بدون ملاحظات إضافية"}
+                                  </p>
                                 </div>
-                                <div className="text-left">
-                                  <p className="font-black text-cyan-200">{formatCurrency(expense.total)}</p>
-                                  <p className="mt-1 text-xs text-slate-400">{formatDate(expense.createdAt)}</p>
+                                <div className="grid gap-2 sm:grid-cols-2">
+                                  <SummaryCard label="الكمية" value={String(expense.quantity || 1)} />
+                                  <SummaryCard label="السعر" value={formatCurrency(Number(expense.amount || 0))} />
+                                  <SummaryCard label="الإجمالي" value={formatCurrency(expense.total)} />
+                                  <SummaryCard label="التاريخ" value={formatDate(expense.createdAt)} />
+                                </div>
+                                <div className="grid gap-2">
+                                  <SummaryCard
+                                    label="الحساب المحاسبي"
+                                    value={
+                                      expense.account?.name
+                                        ? `${expense.account.name}${expense.account.code ? ` - ${expense.account.code}` : ""}`
+                                        : "غير مرتبط"
+                                    }
+                                  />
+                                  <SummaryCard
+                                    label="مركز التكلفة"
+                                    value={
+                                      expense.costCenter?.name
+                                        ? `${expense.costCenter.name}${expense.costCenter.code ? ` - ${expense.costCenter.code}` : ""}`
+                                        : "غير مرتبط"
+                                    }
+                                  />
                                 </div>
                               </div>
                             </div>
@@ -2301,6 +2445,7 @@ function buildFinancialSummary(selectedCase: PatientCase | null) {
   const spent = selectedCase?.expenses?.reduce((sum, item) => sum + (item.total || 0), 0) ?? 0;
   const remaining = approved - spent;
   const spendRatio = approved > 0 ? spent / approved : 0;
+  const overrun = Math.max(spent - approved, 0);
 
   let status = "بدون اعتماد";
   let warning = "";
@@ -2326,6 +2471,7 @@ function buildFinancialSummary(selectedCase: PatientCase | null) {
     remaining: remaining > 0 ? remaining : 0,
     rawRemaining: remaining,
     spendRatio,
+    overrun,
     status,
     warning,
   };
@@ -2371,6 +2517,19 @@ function translateCategory(category: string) {
   if (normalized.includes("finan")) return "مالية";
   if (normalized.includes("admin")) return "إداري";
   return "خدمة طبية";
+}
+
+function mapExpenseSourceLabel(source?: string | null, category?: string | null) {
+  const sourceValue = String(source || "").trim().toLowerCase();
+  const categoryValue = String(category || "").trim().toLowerCase();
+
+  if (sourceValue === "pharmacy" || categoryValue.includes("medic")) return "دواء";
+  if (categoryValue.includes("lab")) return "فحص";
+  if (categoryValue.includes("radio")) return "أشعة";
+  if (categoryValue.includes("surg")) return "عملية";
+  if (categoryValue.includes("compan")) return "مرافق";
+  if (sourceValue === "internal") return "خدمة";
+  return "مصروف";
 }
 
 function filterServicesByCategory(services: PatientService[], ...categories: string[]) {
