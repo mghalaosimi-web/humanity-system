@@ -402,7 +402,7 @@ export default function PatientDetailsPage({
   const invoiceNumber = useMemo(
     () =>
       selectedCase
-        ? `INV-${selectedCase.id}-${patient?.id ?? resolvedParams.id}-${new Date().toISOString().slice(0, 10).replaceAll("-", "")}`
+        ? `INV-${new Date().getFullYear()}-${selectedCase.id || patient?.id || resolvedParams.id}`
         : "",
     [patient?.id, resolvedParams.id, selectedCase],
   );
@@ -2241,10 +2241,12 @@ export default function PatientDetailsPage({
               hospital: selectedCase.hospital,
               doctor: selectedCase.doctor,
               status: selectedCase.status,
+              createdAt: selectedCase.createdAt,
               disease: selectedCase.disease,
             }}
             approvals={caseFinancialDetails?.approvals ?? selectedCase.approvals ?? []}
             expenses={caseFinancialDetails?.expenses ?? selectedCase.expenses ?? []}
+            services={selectedCase.services ?? []}
             treatments={caseTreatments}
             distribution={caseFinancialDetails?.distribution ?? []}
             summary={financialSummary}
