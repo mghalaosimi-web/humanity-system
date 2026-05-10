@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { forwardRef } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 
 type InvoiceApproval = {
   id: number;
@@ -86,20 +87,7 @@ type InvoiceLine = {
   total: number;
 };
 
-export default function TreatmentInvoice({
-  patient,
-  patientCase,
-  approvals,
-  expenses,
-  services = [],
-  treatments,
-  distribution,
-  summary,
-  invoiceNumber,
-  invoiceDate,
-  currency = "YER",
-  actionSlot,
-}: {
+const TreatmentInvoice = forwardRef<HTMLElement, {
   patient: InvoicePatient;
   patientCase: InvoiceCase;
   approvals: InvoiceApproval[];
@@ -112,7 +100,22 @@ export default function TreatmentInvoice({
   invoiceDate: string;
   currency?: string;
   actionSlot?: ReactNode;
-}) {
+} & HTMLAttributes<HTMLElement>>(function TreatmentInvoice({
+  patient,
+  patientCase,
+  approvals,
+  expenses,
+  services = [],
+  treatments,
+  distribution,
+  summary,
+  invoiceNumber,
+  invoiceDate,
+  currency = "YER",
+  actionSlot,
+  className = "",
+  ...articleProps
+}, ref) {
   const approvalType = approvals[0]?.type || "غير محدد";
   const approvedAmount = approvals.reduce((sum, item) => sum + Number(item.amount || 0), 0);
   const invoiceLines = buildInvoiceLines({ expenses, services, treatments });
@@ -184,7 +187,11 @@ export default function TreatmentInvoice({
         {actionSlot ? <div className="invoice-print-actions flex flex-wrap gap-3">{actionSlot}</div> : null}
       </div>
 
-      <article className="invoice-print-root relative mx-auto w-full max-w-[210mm] overflow-hidden rounded-[2rem] bg-white text-slate-900 shadow-[0_30px_90px_rgba(15,23,42,0.18)] print:rounded-none print:shadow-none">
+      <article
+        ref={ref}
+        className={`invoice-print-root relative mx-auto w-full max-w-[210mm] overflow-hidden rounded-[2rem] bg-white text-slate-900 shadow-[0_30px_90px_rgba(15,23,42,0.18)] print:rounded-none print:shadow-none ${className}`}
+        {...articleProps}
+      >
         <div className="pointer-events-none absolute inset-[10px] rounded-[1.7rem] border-2 border-[#d4af37]/75 print:rounded-none" />
         <CornerDecoration side="top-right" />
         <CornerDecoration side="top-left" />
@@ -387,7 +394,9 @@ export default function TreatmentInvoice({
       </article>
     </div>
   );
-}
+});
+
+export default TreatmentInvoice;
 
 function buildInvoiceLines({
   expenses,

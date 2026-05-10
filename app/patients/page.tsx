@@ -61,6 +61,13 @@ export default function PatientsPage() {
   }, []);
 
   const canCreatePatient = !!user && canUserPerform(user, "patients", "create");
+  const canViewInvoice =
+    !!user && (canUserPerform(user, "finance", "read") || canUserPerform(user, "reports", "read"));
+  const canAddServices =
+    !!user &&
+    (canUserPerform(user, "cases", "create") ||
+      canUserPerform(user, "hospitalServices", "create") ||
+      canUserPerform(user, "cases", "update"));
 
   const filterOptions = useMemo(() => {
     const cities = Array.from(new Set(patients.map((patient) => patient.city).filter(Boolean))).sort();
@@ -78,13 +85,38 @@ export default function PatientsPage() {
     return patients.filter((patient) => {
       const currentCase = getCurrentCase(patient);
       const normalizedName = searchName.trim().toLowerCase();
-      const normalizedPhone = searchPhone.trim();
+      const normalizedPhone = searchPhone.trim().toLowerCase();
+      const diagnosis = (
+        currentCase?.disease?.name ||
+        currentCase?.diagnosis ||
+        currentCase?.caseType ||
+        ""
+      ).toLowerCase();
+      const hospital = (currentCase?.hospital || "").toLowerCase();
+      const doctor = (currentCase?.doctor || "").toLowerCase();
+      const caseId = String(currentCase?.id || "");
+      const searchableText = [
+        patient.fullName,
+        patient.phone,
+        diagnosis,
+        hospital,
+        doctor,
+        caseId,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
 
-      if (normalizedName && !patient.fullName.toLowerCase().includes(normalizedName)) {
+      if (normalizedName && !searchableText.includes(normalizedName)) {
         return false;
       }
 
-      if (normalizedPhone && !(patient.phone || "").includes(normalizedPhone)) {
+      if (
+        normalizedPhone &&
+        ![(patient.phone || "").toLowerCase(), caseId, diagnosis, hospital, doctor]
+          .join(" ")
+          .includes(normalizedPhone)
+      ) {
         return false;
       }
 
@@ -241,7 +273,12 @@ export default function PatientsPage() {
               ) : (
                 <div className="grid gap-4 xl:grid-cols-2">
                   {filteredPatients.map((patient) => (
-                    <PatientCard key={patient.id} patient={patient} />
+                    <PatientCard
+                      key={patient.id}
+                      patient={patient}
+                      canViewInvoice={canViewInvoice}
+                      canAddServices={canAddServices}
+                    />
                   ))}
                 </div>
               )}
@@ -253,7 +290,15 @@ export default function PatientsPage() {
   );
 }
 
-function PatientCard({ patient }: { patient: PatientRecord }) {
+function PatientCard({
+  patient,
+  canViewInvoice,
+  canAddServices,
+}: {
+  patient: PatientRecord;
+  canViewInvoice: boolean;
+  canAddServices: boolean;
+}) {
   const currentCase = getCurrentCase(patient);
   const financial = getFinancialSummary(currentCase);
   const currentDiagnosis =
@@ -275,12 +320,30 @@ function PatientCard({ patient }: { patient: PatientRecord }) {
           </div>
         </div>
 
-        <Link
-          href={`/patients/${patient.id}`}
-          className="inline-flex items-center justify-center rounded-2xl bg-[var(--accent)] px-4 py-2 text-sm font-black text-slate-950 shadow-[0_16px_30px_var(--accent-ring)] transition hover:opacity-95"
-        >
-          فتح الملف
-        </Link>
+        <div className="flex flex-wrap gap-2 sm:max-w-[16rem] sm:justify-end">
+          <Link
+            href={`/patients/${patient.id}`}
+            className="inline-flex items-center justify-center rounded-2xl bg-[var(--accent)] px-4 py-2 text-sm font-black text-slate-950 shadow-[0_16px_30px_var(--accent-ring)] transition hover:opacity-95"
+          >
+            فتح الملف
+          </Link>
+          {currentCase && canViewInvoice ? (
+            <Link
+              href={`/patients/${patient.id}?tab=report&invoice=1`}
+              className="inline-flex items-center justify-center rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2 text-sm font-bold text-[var(--text-primary)]"
+            >
+              فاتورة
+            </Link>
+          ) : null}
+          {currentCase && canAddServices ? (
+            <Link
+              href={`/patients/${patient.id}?tab=services`}
+              className="inline-flex items-center justify-center rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2 text-sm font-bold text-[var(--text-primary)]"
+            >
+              إضافة خدمة
+            </Link>
+          ) : null}
+        </div>
       </div>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2">

@@ -248,10 +248,9 @@ export default function FinancePage() {
                 ) : (
                   <div className="space-y-3">
                     {summary.patients.recentExpenses.map((expense) => (
-                      <Link
+                      <div
                         key={expense.id}
-                        href={`/patients/${expense.patientId}`}
-                        className="block rounded-[1.3rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4"
+                        className="rounded-[1.3rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
@@ -265,7 +264,15 @@ export default function FinancePage() {
                             <p className="mt-1 text-xs text-[var(--muted)]">{formatDate(expense.createdAt)}</p>
                           </div>
                         </div>
-                      </Link>
+                        <div className="mt-4 flex flex-wrap gap-3">
+                          <Link href={`/patients/${expense.patientId}`} className="text-sm font-bold text-[var(--accent-strong)]">
+                            فتح الملف
+                          </Link>
+                          <Link href={`/patients/${expense.patientId}?tab=report&invoice=1`} className="text-sm font-bold text-[var(--accent)]">
+                            فتح الفاتورة
+                          </Link>
+                        </div>
+                      </div>
                     ))}
                   </div>
                 )}
@@ -277,10 +284,9 @@ export default function FinancePage() {
                 ) : (
                   <div className="space-y-3">
                     {summary.patients.recentCases.map((patientCase) => (
-                      <Link
+                      <div
                         key={patientCase.id}
-                        href={`/patients/${patientCase.patientId}`}
-                        className="block rounded-[1.3rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4"
+                        className="rounded-[1.3rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
@@ -293,7 +299,15 @@ export default function FinancePage() {
                             <p className="text-[var(--accent-strong)]">{formatCurrency(patientCase.remaining)}</p>
                           </div>
                         </div>
-                      </Link>
+                        <div className="mt-4 flex flex-wrap gap-3">
+                          <Link href={`/patients/${patientCase.patientId}`} className="text-sm font-bold text-[var(--accent-strong)]">
+                            فتح الملف
+                          </Link>
+                          <Link href={`/patients/${patientCase.patientId}?tab=report&invoice=1`} className="text-sm font-bold text-[var(--accent)]">
+                            فتح الفاتورة
+                          </Link>
+                        </div>
+                      </div>
                     ))}
                   </div>
                 )}
@@ -391,12 +405,20 @@ export default function FinancePage() {
                       </div>
                     );
 
-                    return href ? (
-                      <Link key={transaction.id} href={href} className="block">
+                    return (
+                      <div key={transaction.id}>
                         {content}
-                      </Link>
-                    ) : (
-                      <div key={transaction.id}>{content}</div>
+                        {href ? (
+                          <div className="mt-3 flex flex-wrap gap-3 px-1">
+                            <Link href={href} className="text-sm font-bold text-[var(--accent-strong)]">
+                              فتح الملف
+                            </Link>
+                            <Link href={`${href}?tab=report&invoice=1`} className="text-sm font-bold text-[var(--accent)]">
+                              فتح الفاتورة
+                            </Link>
+                          </div>
+                        ) : null}
+                      </div>
                     );
                   })}
                 </div>

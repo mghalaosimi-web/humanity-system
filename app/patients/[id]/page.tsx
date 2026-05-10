@@ -1,8 +1,9 @@
 "use client";
 
-import { use, useEffect, useMemo, useState } from "react";
+import { use, useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, Dispatch, ReactNode, SetStateAction } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import EmptyState from "@/components/feedback/empty-state";
 import TreatmentInvoice from "@/components/invoices/treatment-invoice";
 import LoadingBlock from "@/components/feedback/loading-block";
@@ -274,6 +275,7 @@ export default function PatientDetailsPage({
   params: Promise<{ id: string }>;
 }) {
   const resolvedParams = use(params);
+  const searchParams = useSearchParams();
   const toast = useToast();
   const { user } = useCurrentUser();
   const [patient, setPatient] = useState<PatientDetails | null>(null);
@@ -305,6 +307,9 @@ export default function PatientDetailsPage({
   const [photoPreview, setPhotoPreview] = useState("");
   const [noteForm, setNoteForm] = useState(defaultNoteForm);
   const [invoicePreviewOpen, setInvoicePreviewOpen] = useState(false);
+  const [pendingInvoiceAction, setPendingInvoiceAction] = useState<"print" | "pdf" | null>(null);
+  const [invoiceAutoOpenHandled, setInvoiceAutoOpenHandled] = useState(false);
+  const invoiceRef = useRef<HTMLElement | null>(null);
 
   const canCreateCases =
     !!user &&
@@ -415,10 +420,52 @@ export default function PatientDetailsPage({
       }),
     [],
   );
+  const requestedTab = searchParams.get("tab");
+  const requestedInvoice = searchParams.get("invoice");
 
   useEffect(() => {
     void Promise.all([loadPatient(), loadReferences(), loadMedicines()]);
   }, [resolvedParams.id]);
+
+  useEffect(() => {
+    if (!requestedTab) {
+      return;
+    }
+
+    const allowedTabs = new Set<TabId>(["summary", "report", "services", "finance", "treatments", "attachments", "timeline"]);
+    if (allowedTabs.has(requestedTab as TabId)) {
+      setActiveTab(requestedTab as TabId);
+    }
+  }, [requestedTab]);
+
+  useEffect(() => {
+    if (requestedInvoice !== "1") {
+      setInvoiceAutoOpenHandled(false);
+      return;
+    }
+
+    if (!selectedCase || !canViewInvoice || invoiceAutoOpenHandled) {
+      return;
+    }
+
+    setActiveTab("report");
+    setInvoicePreviewOpen(true);
+    setInvoiceAutoOpenHandled(true);
+  }, [canViewInvoice, invoiceAutoOpenHandled, requestedInvoice, selectedCase]);
+
+  useEffect(() => {
+    if (!pendingInvoiceAction || !invoicePreviewOpen || !invoiceRef.current) {
+      return;
+    }
+
+    const action = pendingInvoiceAction;
+    const timer = window.setTimeout(() => {
+      void runInvoiceOutput(action);
+      setPendingInvoiceAction(null);
+    }, 180);
+
+    return () => window.clearTimeout(timer);
+  }, [invoicePreviewOpen, pendingInvoiceAction]);
 
   useEffect(() => {
     if (!activeCaseId) {
@@ -956,13 +1003,146 @@ export default function PatientDetailsPage({
     }
   };
 
+  const openInvoicePreviewAndQueue = (action: "print" | "pdf") => {
+    setInvoicePreviewOpen(true);
+    setPendingInvoiceAction(action);
+  };
+
+  const getInvoicePrintDocument = () => {
+    if (!invoiceRef.current) {
+      return "";
+    }
+
+    const styleNodes = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+      .map((node) => node.outerHTML)
+      .join("\n");
+
+    return `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${invoiceNumber}</title>
+    ${styleNodes}
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        background: #ffffff;
+        direction: rtl;
+      }
+      body {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .invoice-screen-only,
+      .invoice-print-actions {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    ${invoiceRef.current.outerHTML}
+  </body>
+</html>`;
+  };
+
+  const runInvoiceOutput = async (action: "print" | "pdf") => {
+    if (!invoiceRef.current) {
+      toast.error("تعذر تجهيز الفاتورة", "افتح معاينة الفاتورة أولًا ثم أعد المحاولة.");
+      return;
+    }
+
+    const invoiceHtml = getInvoicePrintDocument();
+    if (!invoiceHtml) {
+      toast.error("تعذر تجهيز الفاتورة", "لم نتمكن من تجهيز محتوى الفاتورة للطباعة.");
+      return;
+    }
+
+    if (action === "pdf") {
+      toast.info("تصدير PDF", "سيتم فتح نافذة الطباعة لنفس الفاتورة. اختر حفظ كـ PDF من المتصفح.");
+    }
+
+    if (typeof window === "undefined" || typeof document === "undefined") {
+      return;
+    }
+
+    const iframe = document.createElement("iframe");
+    iframe.setAttribute("title", "invoice-print-frame");
+    iframe.style.position = "fixed";
+    iframe.style.left = "0";
+    iframe.style.top = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.opacity = "0";
+    iframe.style.pointerEvents = "none";
+    iframe.style.border = "0";
+
+    const cleanup = () => {
+      window.setTimeout(() => {
+        iframe.remove();
+      }, 1200);
+    };
+
+    iframe.onload = () => {
+      const printWindow = iframe.contentWindow;
+      if (!printWindow) {
+        cleanup();
+        toast.error("تعذر فتح الطباعة", "المتصفح لم يجهز نافذة الطباعة لهذه الفاتورة.");
+        return;
+      }
+
+      printWindow.focus();
+      window.setTimeout(() => {
+        try {
+          printWindow.print();
+          cleanup();
+        } catch {
+          cleanup();
+          toast.info("الطباعة من المتصفح", "إذا لم تظهر الطباعة تلقائيًا، استخدم معاينة الفاتورة ثم اختر طباعة من قائمة المتصفح.");
+        }
+      }, 300);
+    };
+
+    document.body.appendChild(iframe);
+    const frameDocument = iframe.contentDocument;
+    if (!frameDocument) {
+      cleanup();
+      toast.error("تعذر تجهيز الطباعة", "لم نتمكن من إنشاء مستند الطباعة.");
+      return;
+    }
+
+    frameDocument.open();
+    frameDocument.write(invoiceHtml);
+    frameDocument.close();
+  };
+
   const handlePrintInvoice = () => {
-    window.print();
+    if (!selectedCase) {
+      toast.info("لا توجد حالة علاجية", "يجب فتح ملف علاجي أولًا لإصدار فاتورة.");
+      return;
+    }
+
+    if (!invoicePreviewOpen || !invoiceRef.current) {
+      openInvoicePreviewAndQueue("print");
+      return;
+    }
+
+    void runInvoiceOutput("print");
   };
 
   const handleExportInvoicePdf = () => {
-    toast.info("تصدير PDF", "اختر حفظ كـ PDF من نافذة الطباعة لإصدار نسخة PDF.");
-    window.print();
+    if (!selectedCase) {
+      toast.info("لا توجد حالة علاجية", "يجب فتح ملف علاجي أولًا لإصدار فاتورة.");
+      return;
+    }
+
+    if (!invoicePreviewOpen || !invoiceRef.current) {
+      openInvoicePreviewAndQueue("pdf");
+      return;
+    }
+
+    void runInvoiceOutput("pdf");
   };
 
   if (loading) {
@@ -1185,6 +1365,16 @@ export default function PatientDetailsPage({
                       title="تقرير الحالة"
                       description="تقرير موحد من نفس بيانات ملف المريض الحالية، يشمل الاعتماد والمصروفات والخدمات والعلاجات والمرفقات والسجل الزمني."
                     >
+                      <div className="mb-4 rounded-[1.35rem] border border-white/10 bg-slate-900/70 p-4">
+                        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                          <div>
+                            <p className="text-sm font-bold text-cyan-200">فاتورة الدعم العلاجي</p>
+                            <p className="mt-1 text-sm text-slate-400">
+                              فاتورة كاملة للحالة العلاجية الحالية تشمل الخدمات والمصروفات والأدوية والاعتمادات.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
                       {canViewInvoice ? (
                         <div className="mb-4 flex flex-wrap gap-3">
                           <QuickAction onClick={() => setInvoicePreviewOpen(true)}>معاينة الفاتورة</QuickAction>
@@ -1348,6 +1538,27 @@ export default function PatientDetailsPage({
                       title="الملخص المالي"
                       description="ملخص الاعتماد والمصروفات للحالة العلاجية الحالية مع حالة السقف المالي."
                     >
+                      {canViewInvoice ? (
+                        <div className="mb-4 rounded-[1.35rem] border border-white/10 bg-slate-900/70 p-4">
+                          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                            <div>
+                              <p className="text-sm font-bold text-cyan-200">فاتورة الدعم العلاجي</p>
+                              <p className="mt-1 text-sm text-slate-400">
+                                يمكن فتح نفس فاتورة الحالة الحالية من تبويب المالية للطباعة أو التصدير.
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap gap-3">
+                              <QuickAction onClick={() => setInvoicePreviewOpen(true)}>معاينة الفاتورة</QuickAction>
+                              {canExportInvoice ? (
+                                <>
+                                  <QuickAction onClick={handlePrintInvoice}>طباعة الفاتورة</QuickAction>
+                                  <QuickAction onClick={handleExportInvoicePdf}>تصدير PDF</QuickAction>
+                                </>
+                              ) : null}
+                            </div>
+                          </div>
+                        </div>
+                      ) : null}
                       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
                         <SummaryCard label="إجمالي الاعتمادات" value={formatCurrency(financialSummary.approved)} />
                         <SummaryCard label="إجمالي المصروفات" value={formatCurrency(financialSummary.spent)} />
@@ -2228,6 +2439,8 @@ export default function PatientDetailsPage({
           onClose={() => setInvoicePreviewOpen(false)}
         >
           <TreatmentInvoice
+            ref={invoiceRef}
+            data-invoice-root="patient-treatment-invoice"
             patient={{
               id: patient.id,
               fullName: patient.fullName,
