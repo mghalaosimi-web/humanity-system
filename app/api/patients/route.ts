@@ -6,6 +6,21 @@ import { createRoleNotification } from "@/lib/services/notifications";
 
 export const runtime = "nodejs";
 
+const DEFAULT_PATIENTS_LIMIT = 50;
+const MAX_PATIENTS_LIMIT = 100;
+
+function normalizePrismaPatientError(error: unknown) {
+  const message = error instanceof Error ? error.message : "";
+  if (
+    message.includes("Timed out fetching a new connection from the connection pool") ||
+    message.includes("prisma.patient.findMany")
+  ) {
+    return "تعذر تحميل المرضى بسبب ضغط الاتصال بقاعدة البيانات. يرجى المحاولة بعد لحظات.";
+  }
+
+  return "تعذر تحميل بيانات المرضى حاليًا.";
+}
+
 export async function GET(request: NextRequest) {
   const actor = await requireApiAccess(request, "patients", "read").catch(() => null);
   if (actor instanceof NextResponse) {
@@ -14,14 +29,40 @@ export async function GET(request: NextRequest) {
   }
 
   const { searchParams } = new URL(request.url);
-  const q = searchParams.get("q") || "";
+  const q = searchParams.get("q")?.trim() || "";
+  const takeParam = Number.parseInt(searchParams.get("take") || "", 10);
+  const take =
+    Number.isFinite(takeParam) && takeParam > 0
+      ? Math.min(takeParam, MAX_PATIENTS_LIMIT)
+      : DEFAULT_PATIENTS_LIMIT;
 
   try {
     const patients = await prisma.patient.findMany({
       where: {
-        OR: [{ fullName: { contains: q } }, { phone: { contains: q } }],
+        ...(q
+          ? {
+              OR: [
+                { fullName: { contains: q } },
+                { phone: { contains: q } },
+                { city: { contains: q } },
+                {
+                  cases: {
+                    some: {
+                      OR: [
+                        { caseType: { contains: q } },
+                        { hospital: { contains: q } },
+                        { doctor: { contains: q } },
+                        { disease: { name: { contains: q } } },
+                      ],
+                    },
+                  },
+                },
+              ],
+            }
+          : {}),
       },
       orderBy: { createdAt: "desc" },
+      take,
       select: {
         id: true,
         fullName: true,
@@ -35,6 +76,7 @@ export async function GET(request: NextRequest) {
         createdAt: true,
         cases: {
           orderBy: { createdAt: "desc" },
+          take: 1,
           select: {
             id: true,
             hospital: true,
@@ -51,29 +93,9 @@ export async function GET(request: NextRequest) {
                 name: true,
               },
             },
-            approvals: {
-              orderBy: { createdAt: "desc" },
-              select: {
-                id: true,
-                amount: true,
-                createdAt: true,
-              },
-            },
-            expenses: {
-              orderBy: { createdAt: "desc" },
-              select: {
-                id: true,
-                amount: true,
-                total: true,
-                quantity: true,
-                category: true,
-                description: true,
-                createdAt: true,
-              },
-            },
             services: {
               orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-              take: 5,
+              take: 1,
               select: {
                 id: true,
                 quantity: true,
@@ -128,13 +150,14 @@ export async function GET(request: NextRequest) {
         ...patient,
         photoUrl: photoMap.get(patient.id) ?? null,
       })),
+      meta: {
+        limit: take,
+        count: patients.length,
+      },
     });
   } catch (error) {
     console.error("Error fetching patients:", error);
-    return jsonUtf8(
-      { error: error instanceof Error ? error.message : "Failed to fetch patients" },
-      { status: 500 },
-    );
+    return jsonUtf8({ error: normalizePrismaPatientError(error) }, { status: 500 });
   }
 }
 

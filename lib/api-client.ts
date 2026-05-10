@@ -226,10 +226,13 @@ export async function fetchPrisoners() {
   return requestJson<PrisonerRecord[]>("/api/prisoners", { method: "GET" });
 }
 
-export async function fetchPatients(search = "") {
+export async function fetchPatients(search = "", take = 50) {
   const params = new URLSearchParams();
   if (search.trim()) {
     params.set("q", search.trim());
+  }
+  if (take > 0) {
+    params.set("take", String(take));
   }
 
   const payload = await requestJson<{ data?: PatientRecord[] } | PatientRecord[]>(

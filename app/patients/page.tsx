@@ -22,6 +22,8 @@ export default function PatientsPage() {
   const [error, setError] = useState("");
   const [searchName, setSearchName] = useState("");
   const [searchPhone, setSearchPhone] = useState("");
+  const [debouncedSearchName, setDebouncedSearchName] = useState("");
+  const [debouncedSearchPhone, setDebouncedSearchPhone] = useState("");
   const [cityFilter, setCityFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [hospitalFilter, setHospitalFilter] = useState("");
@@ -60,6 +62,15 @@ export default function PatientsPage() {
     };
   }, []);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearchName(searchName);
+      setDebouncedSearchPhone(searchPhone);
+    }, 250);
+
+    return () => window.clearTimeout(timer);
+  }, [searchName, searchPhone]);
+
   const canCreatePatient = !!user && canUserPerform(user, "patients", "create");
   const canViewInvoice =
     !!user && (canUserPerform(user, "finance", "read") || canUserPerform(user, "reports", "read"));
@@ -84,8 +95,8 @@ export default function PatientsPage() {
   const filteredPatients = useMemo(() => {
     return patients.filter((patient) => {
       const currentCase = getCurrentCase(patient);
-      const normalizedName = searchName.trim().toLowerCase();
-      const normalizedPhone = searchPhone.trim().toLowerCase();
+      const normalizedName = debouncedSearchName.trim().toLowerCase();
+      const normalizedPhone = debouncedSearchPhone.trim().toLowerCase();
       const diagnosis = (
         currentCase?.disease?.name ||
         currentCase?.diagnosis ||
@@ -138,7 +149,7 @@ export default function PatientsPage() {
 
       return true;
     });
-  }, [patients, searchName, searchPhone, cityFilter, statusFilter, hospitalFilter, withoutCaseOnly]);
+  }, [patients, debouncedSearchName, debouncedSearchPhone, cityFilter, statusFilter, hospitalFilter, withoutCaseOnly]);
 
   const stats = useMemo(() => {
     const totalCases = patients.reduce((sum, patient) => sum + (patient.cases?.length ?? 0), 0);
