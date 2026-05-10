@@ -1,65 +1,68 @@
 import { NextRequest, NextResponse } from "next/server";
+import { jsonUtf8 } from "@/lib/api-response";
 import { requireApiAccess } from "@/lib/guards";
+import { adjustMedicineStock, pharmacyError } from "@/lib/pharmacy-server";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
   const actor = await requireApiAccess(request, "pharmacy", "read");
-  if (actor instanceof NextResponse) return actor;
+  if (actor instanceof NextResponse) {
+    return actor;
+  }
 
   try {
     const movements = await prisma.pharmacyStockMovement.findMany({
-      orderBy: { createdAt: 'desc' },
-      take: 50,
-      include: { medicine: true, createdBy: { select: { name: true } } }
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      include: {
+        medicine: true,
+        createdBy: { select: { name: true } },
+        patientCase: {
+          select: {
+            id: true,
+            patient: { select: { id: true, fullName: true } },
+          },
+        },
+      },
     });
-    return NextResponse.json({ data: movements });
-  } catch (error: any) {
-    return NextResponse.json({ error: "Failed to fetch stock movements" }, { status: 500 });
+
+    return jsonUtf8({ data: movements });
+  } catch (error) {
+    console.error("Failed to fetch stock movements:", error);
+    return pharmacyError("تعذر جلب حركات المخزون.", 500);
   }
 }
 
 export async function POST(request: NextRequest) {
-  // Only pharmacy managers/creators can adjust stock manually
-  const actor = await requireApiAccess(request, "pharmacy", "create");
-  if (actor instanceof NextResponse) return actor;
+  const actor = await requireApiAccess(request, "pharmacy", "update");
+  if (actor instanceof NextResponse) {
+    return actor;
+  }
 
   try {
-    const body = await request.json();
-    const { medicineId, type, quantity, reason } = body;
-
-    const qty = parseFloat(quantity.toString());
-
-    if (type === "OUT") {
-       const med = await prisma.medicine.findUnique({ where: { id: medicineId } });
-       if (!med || med.stockQuantity < qty) {
-           return NextResponse.json({ error: "الكمية المطلوبة غير متوفرة في المخزون" }, { status: 400 });
-       }
-    }
-
-    const movement = await prisma.pharmacyStockMovement.create({
-      data: {
-        medicineId,
-        type,
-        quantity: qty,
-        reason,
-        createdById: actor.id
-      }
+    const body = (await request.json()) as Record<string, unknown>;
+    const result = await adjustMedicineStock({
+      actor: { id: actor.id, name: actor.name, role: actor.role },
+      medicineId: Number(body.medicineId ?? 0),
+      type: String(body.type ?? "IN") as "IN" | "OUT" | "ADJUSTMENT",
+      quantity: Number(body.quantity ?? 0),
+      reason: String(body.reason ?? "").trim() || null,
     });
 
-    // Update medicine stock
-    const stockChange = type === "IN" ? qty : (type === "OUT" ? -qty : qty); // ADJUSTMENT is handled as absolute change if needed, but let's assume quantity can be negative or positive for adjustment.
-    
-    await prisma.medicine.update({
-      where: { id: medicineId },
-      data: {
-        stockQuantity: type === "ADJUSTMENT" ? qty : { increment: stockChange }
-      }
-    });
-
-    return NextResponse.json({ data: movement, message: "تم تحديث المخزون بنجاح" }, { status: 201 });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to update stock" }, { status: 500 });
+    return jsonUtf8(
+      {
+        data: result.movement,
+        message: "تم تحديث المخزون بنجاح.",
+      },
+      { status: 201 },
+    );
+  } catch (error) {
+    console.error("Failed to update stock:", error);
+    return pharmacyError(
+      error instanceof Error ? error.message : "تعذر تحديث المخزون.",
+      400,
+    );
   }
 }

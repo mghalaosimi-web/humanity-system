@@ -1,79 +1,108 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createAuditLog } from "@/lib/audit-server";
+import { jsonUtf8 } from "@/lib/api-response";
 import { requireApiAccess } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
+function toNumber(value: unknown, fallback = 0) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function toText(value: unknown) {
+  const text = String(value ?? "").trim();
+  return text || null;
+}
+
 export async function GET(request: NextRequest) {
-  // Allow pharmacy or cases or manager access
   let actor = await requireApiAccess(request, "pharmacy", "read").catch(() => null);
   if (actor instanceof NextResponse) {
-     actor = await requireApiAccess(request, "cases", "read").catch(() => null);
-     if (actor instanceof NextResponse) {
-         actor = await requireApiAccess(request, "hospitalServices", "read");
-         if (actor instanceof NextResponse) return actor;
-     }
+    actor = await requireApiAccess(request, "cases", "read").catch(() => null);
+    if (actor instanceof NextResponse) {
+      actor = await requireApiAccess(request, "hospitalServices", "read");
+      if (actor instanceof NextResponse) {
+        return actor;
+      }
+    }
   }
 
   try {
     const medicines = await prisma.medicine.findMany({
-      orderBy: { name: 'asc' }
+      orderBy: [{ active: "desc" }, { name: "asc" }],
     });
-    return NextResponse.json({ data: medicines });
-  } catch (error: any) {
-    return NextResponse.json({ error: "Failed to fetch medicines" }, { status: 500 });
+
+    return jsonUtf8({ data: medicines });
+  } catch (error) {
+    console.error("Failed to fetch medicines:", error);
+    return jsonUtf8({ error: "تعذر جلب قائمة الأدوية." }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
-  // Only pharmacy managers/creators can add medicines
   const actor = await requireApiAccess(request, "pharmacy", "create");
-  if (actor instanceof NextResponse) return actor;
+  if (actor instanceof NextResponse) {
+    return actor;
+  }
 
   try {
-    const body = await request.json();
-    const { name, category, unit, defaultPrice, stockQuantity, minStockAlert, expiryDate, supplier, notes } = body;
+    const body = (await request.json()) as Record<string, unknown>;
+    const name = String(body.name ?? "").trim();
+    if (!name) {
+      return jsonUtf8({ error: "اسم الدواء مطلوب." }, { status: 400 });
+    }
 
+    const stockQuantity = toNumber(body.stockQuantity, 0);
     const medicine = await prisma.medicine.create({
       data: {
         name,
-        category,
-        unit,
-        defaultPrice: defaultPrice ? parseFloat(defaultPrice.toString()) : 0,
-        stockQuantity: stockQuantity ? parseFloat(stockQuantity.toString()) : 0,
-        minStockAlert: minStockAlert ? parseFloat(minStockAlert.toString()) : 10,
-        expiryDate: expiryDate ? new Date(expiryDate) : null,
-        supplier,
-        notes,
-      }
+        category: toText(body.category),
+        unit: toText(body.unit),
+        defaultPrice: toNumber(body.defaultPrice, 0),
+        stockQuantity,
+        minStockAlert: toNumber(body.minStockAlert, 10),
+        expiryDate: toText(body.expiryDate) ? new Date(String(body.expiryDate)) : null,
+        supplier: toText(body.supplier),
+        notes: toText(body.notes),
+        active: true,
+      },
     });
 
-    if (medicine.stockQuantity > 0) {
+    if (stockQuantity > 0) {
       await prisma.pharmacyStockMovement.create({
         data: {
           medicineId: medicine.id,
           type: "IN",
-          quantity: medicine.stockQuantity,
-          reason: "الرصيد الافتتاحي",
-          createdById: actor.id
-        }
+          quantity: stockQuantity,
+          reason: "رصيد افتتاحي",
+          createdById: actor.id,
+        },
       });
     }
 
-    await prisma.auditLog.create({
-      data: {
-        action: "إضافة",
-        module: "الأدوية",
-        entityId: medicine.id.toString(),
-        entityName: medicine.name,
-        actorId: actor.id,
-        actorName: actor.name,
-        details: `إضافة دواء جديد: ${medicine.name}`
-      }
-    });
+    await createAuditLog({
+      action: "CREATE",
+      module: "pharmacy",
+      entityType: "medicine",
+      entityId: medicine.id,
+      entityName: medicine.name,
+      actor,
+      details: `تمت إضافة دواء جديد: ${medicine.name}.`,
+    }).catch(() => null);
 
-    return NextResponse.json({ data: medicine, message: "تم إضافة الدواء بنجاح" }, { status: 201 });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to add medicine" }, { status: 500 });
+    return jsonUtf8(
+      {
+        data: medicine,
+        message: "تمت إضافة الدواء بنجاح.",
+      },
+      { status: 201 },
+    );
+  } catch (error) {
+    console.error("Failed to create medicine:", error);
+    return jsonUtf8(
+      { error: error instanceof Error ? error.message : "تعذر إضافة الدواء." },
+      { status: 400 },
+    );
   }
 }

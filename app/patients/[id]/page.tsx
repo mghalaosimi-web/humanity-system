@@ -69,11 +69,19 @@ type PatientTreatment = {
   createdAt: string;
   diagnosis?: string | null;
   notes?: string | null;
+  createdBy?: { name?: string | null } | null;
   items?: Array<{
     id: number;
+    medicineName?: string | null;
     medicationName?: string | null;
     medicine?: string | null;
+    medicineUnit?: string | null;
     quantity?: number | null;
+    unitPrice?: number | null;
+    total?: number | null;
+    dosage?: string | null;
+    duration?: string | null;
+    instructions?: string | null;
   }>;
 };
 
@@ -285,7 +293,7 @@ export default function PatientDetailsPage({
       canUserPerform(user, "hospitalServices", "create"));
   const canDispenseMedication =
     !!user &&
-    (canUserPerform(user, "pharmacy", "create") || canUserPerform(user, "pharmacy", "update"));
+    canUserPerform(user, "pharmacy", "create");
   const canCreateServiceDefinitions = !!user && canUserPerform(user, "hospitalServices", "create");
   const canCreateMedicines = !!user && canUserPerform(user, "pharmacy", "create");
   const canUploadAttachments =
@@ -1178,14 +1186,23 @@ export default function PatientDetailsPage({
                                 <div>
                                   <p className="font-black text-white">{treatment.diagnosis || "وصفة علاجية"}</p>
                                   <p className="mt-1 text-sm text-slate-400">{treatment.notes || "بدون ملاحظات"}</p>
+                                  <p className="mt-2 text-xs text-slate-500">
+                                    {treatment.createdBy?.name || "الصيدلي"}
+                                  </p>
                                 </div>
                                 <div className="text-left text-xs text-slate-400">{formatDate(treatment.createdAt)}</div>
                               </div>
-                              <div className="mt-3 flex flex-wrap gap-2">
+                              <div className="mt-4 space-y-3">
                                 {(treatment.items ?? []).map((item) => (
-                                  <span key={item.id} className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-slate-200">
+                                  <div key={item.id} className="rounded-[1rem] border border-white/10 bg-[#09121f] p-3">
                                     {item.medicationName || item.medicine || "دواء"} x {item.quantity || 1}
-                                  </span>
+                                    <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                                      <SummaryCard label="الجرعة" value={item.dosage || "-"} />
+                                      <SummaryCard label="مدة الاستخدام" value={item.duration || "-"} />
+                                      <SummaryCard label="التعليمات" value={item.instructions || "-"} />
+                                      <SummaryCard label="السعر" value={formatCurrency(Number(item.unitPrice || 0))} />
+                                    </div>
+                                  </div>
                                 ))}
                               </div>
                             </div>

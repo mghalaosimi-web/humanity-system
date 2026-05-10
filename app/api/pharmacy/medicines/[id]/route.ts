@@ -1,48 +1,89 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createAuditLog } from "@/lib/audit-server";
+import { jsonUtf8 } from "@/lib/api-response";
 import { requireApiAccess } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
-export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const resolvedParams = await params;
+function toNumber(value: unknown) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function toText(value: unknown) {
+  const text = String(value ?? "").trim();
+  return text || null;
+}
+
+export async function PUT(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const { id } = await params;
   const actor = await requireApiAccess(request, "pharmacy", "update");
-  if (actor instanceof NextResponse) return actor;
+  if (actor instanceof NextResponse) {
+    return actor;
+  }
 
   try {
-    const id = parseInt(resolvedParams.id);
-    const body = await request.json();
-    const { name, category, unit, defaultPrice, minStockAlert, expiryDate, supplier, notes, active } = body;
+    const medicineId = Number(id);
+    if (!medicineId) {
+      return jsonUtf8({ error: "معرف الدواء غير صالح." }, { status: 400 });
+    }
 
-    const medicine = await prisma.medicine.update({
-      where: { id },
+    const body = (await request.json()) as Record<string, unknown>;
+    const current = await prisma.medicine.findUnique({ where: { id: medicineId } });
+    if (!current) {
+      return jsonUtf8({ error: "الدواء غير موجود." }, { status: 404 });
+    }
+
+    const updated = await prisma.medicine.update({
+      where: { id: medicineId },
       data: {
-        name,
-        category,
-        unit,
-        defaultPrice: defaultPrice ? parseFloat(defaultPrice.toString()) : undefined,
-        minStockAlert: minStockAlert ? parseFloat(minStockAlert.toString()) : undefined,
-        expiryDate: expiryDate ? new Date(expiryDate) : undefined,
-        supplier,
-        notes,
-        active
-      }
+        name: String(body.name ?? current.name).trim() || current.name,
+        category: body.category !== undefined ? toText(body.category) : current.category,
+        unit: body.unit !== undefined ? toText(body.unit) : current.unit,
+        defaultPrice:
+          body.defaultPrice !== undefined ? (toNumber(body.defaultPrice) ?? current.defaultPrice) : current.defaultPrice,
+        minStockAlert:
+          body.minStockAlert !== undefined ? (toNumber(body.minStockAlert) ?? current.minStockAlert) : current.minStockAlert,
+        expiryDate:
+          body.expiryDate !== undefined
+            ? toText(body.expiryDate)
+              ? new Date(String(body.expiryDate))
+              : null
+            : current.expiryDate,
+        supplier: body.supplier !== undefined ? toText(body.supplier) : current.supplier,
+        notes: body.notes !== undefined ? toText(body.notes) : current.notes,
+        active:
+          typeof body.active === "boolean"
+            ? body.active
+            : current.active,
+      },
     });
 
-    await prisma.auditLog.create({
-      data: {
-        action: "تعديل",
-        module: "الأدوية",
-        entityId: medicine.id.toString(),
-        entityName: medicine.name,
-        actorId: actor.id,
-        actorName: actor.name,
-        details: `تعديل بيانات الدواء: ${medicine.name}`
-      }
-    });
+    await createAuditLog({
+      action: "UPDATE",
+      module: "pharmacy",
+      entityType: "medicine",
+      entityId: updated.id,
+      entityName: updated.name,
+      actor,
+      details: `تم تحديث بيانات الدواء ${updated.name}.`,
+      oldValues: current,
+      newValues: updated,
+    }).catch(() => null);
 
-    return NextResponse.json({ data: medicine, message: "تم تحديث الدواء بنجاح" });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to update medicine" }, { status: 500 });
+    return jsonUtf8({
+      data: updated,
+      message: "تم تحديث بيانات الدواء بنجاح.",
+    });
+  } catch (error) {
+    console.error("Failed to update medicine:", error);
+    return jsonUtf8(
+      { error: error instanceof Error ? error.message : "تعذر تحديث بيانات الدواء." },
+      { status: 400 },
+    );
   }
 }

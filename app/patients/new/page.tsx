@@ -43,6 +43,12 @@ type ApprovalFormState = {
 };
 
 type ReferenceCollections = Record<ReferenceOptionType, SmartSelectOption[]>;
+type ApiEnvelope = {
+  error?: string;
+  message?: string;
+};
+
+const MAX_PATIENT_PHOTO_SIZE_BYTES = 2 * 1024 * 1024;
 
 const defaultPatientForm: PatientFormState = {
   fullName: "",
@@ -120,6 +126,14 @@ export default function NewPatientPage() {
     void loadReferences();
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (photoPreview.startsWith("blob:")) {
+        URL.revokeObjectURL(photoPreview);
+      }
+    };
+  }, [photoPreview]);
+
   const loadReferences = async () => {
     setReferencesLoading(true);
     setReferencesError("");
@@ -178,6 +192,11 @@ export default function NewPatientPage() {
 
     if (openInitialApproval && !openCareFile) {
       setError("لا يمكن إضافة اعتماد أولي بدون فتح ملف علاجي أولًا.");
+      return;
+    }
+
+    if (photoFile && photoFile.size > MAX_PATIENT_PHOTO_SIZE_BYTES) {
+      setError("حجم الصورة كبير جدًا، اختر صورة أصغر.");
       return;
     }
 
@@ -279,7 +298,13 @@ export default function NewPatientPage() {
                   <input
                     type="file"
                     accept="image/*"
-                    onChange={handlePhotoSelection(setPhotoFile, setPhotoPreview)}
+                    onChange={handlePhotoSelection({
+                      setFile: setPhotoFile,
+                      setPreview: setPhotoPreview,
+                      setError,
+                      maxSizeBytes: MAX_PATIENT_PHOTO_SIZE_BYTES,
+                      currentPreview: photoPreview,
+                    })}
                     className="hidden"
                   />
                 </label>
@@ -746,23 +771,43 @@ function updateState<T extends Record<string, string>>(
   }));
 }
 
-function handlePhotoSelection(
-  setFile: (file: File | null) => void,
-  setPreview: (value: string) => void,
-) {
+function handlePhotoSelection({
+  setFile,
+  setPreview,
+  setError,
+  maxSizeBytes,
+  currentPreview,
+}: {
+  setFile: (file: File | null) => void;
+  setPreview: (value: string) => void;
+  setError: (value: string) => void;
+  maxSizeBytes: number;
+  currentPreview: string;
+}) {
   return (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0] ?? null;
-    setFile(file);
+    if (currentPreview.startsWith("blob:")) {
+      URL.revokeObjectURL(currentPreview);
+    }
+
+    setError("");
+
     if (!file) {
+      setFile(null);
       setPreview("");
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      setPreview(typeof reader.result === "string" ? reader.result : "");
-    };
-    reader.readAsDataURL(file);
+    if (file.size > maxSizeBytes) {
+      setFile(null);
+      setPreview("");
+      event.target.value = "";
+      setError("حجم الصورة كبير جدًا، اختر صورة أصغر.");
+      return;
+    }
+
+    setFile(file);
+    setPreview(URL.createObjectURL(file));
   };
 }
 
@@ -780,7 +825,7 @@ async function uploadPatientPhoto(patientId: number, patientName: string, file: 
     method: "POST",
     body: formData,
   });
-  const payload = (await response.json()) as { data?: { id: number }; error?: string; message?: string };
+  const payload = await readResponseBody<{ data?: { id: number } }>(response);
   if (!response.ok) {
     throw new Error(payload.error || payload.message || "تعذر رفع صورة المريض.");
   }
@@ -808,7 +853,7 @@ async function fetchReferenceOptions(type: ReferenceOptionType) {
     },
   });
 
-  const payload = (await response.json()) as { data?: ReferenceOptionRecord[]; error?: string; message?: string };
+  const payload = await readResponseBody<{ data?: ReferenceOptionRecord[] }>(response);
   if (!response.ok) {
     throw new Error(payload.error || payload.message || "تعذر تحميل القوائم الذكية.");
   }
@@ -857,12 +902,33 @@ async function postJson<T>(url: string, body: Record<string, unknown>) {
     body: JSON.stringify(body),
   });
 
-  const payload = (await response.json()) as T & { error?: string; message?: string };
+  const payload = await readResponseBody<T>(response);
   if (!response.ok) {
     throw new Error(payload.error || payload.message || "تعذر حفظ البيانات.");
   }
 
   return payload;
+}
+
+async function readResponseBody<T>(response: Response) {
+  const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+
+  if (contentType.includes("application/json")) {
+    return (await response.json()) as T & ApiEnvelope;
+  }
+
+  const text = await response.text();
+  const trimmedText = text.trim();
+
+  if (response.status === 413 || trimmedText.toLowerCase().includes("request entity too large")) {
+    return {
+      error: "حجم الصورة كبير جدًا، اختر صورة أصغر.",
+    } as T & ApiEnvelope;
+  }
+
+  return {
+    message: trimmedText || `Request failed with status ${response.status}`,
+  } as T & ApiEnvelope;
 }
 
 const inputClassName =

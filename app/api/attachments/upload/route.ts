@@ -2,42 +2,61 @@ import { NextRequest, NextResponse } from "next/server";
 import { mkdir, writeFile } from "fs/promises";
 import { join } from "path";
 import { createAuditLog } from "@/lib/audit-server";
+import { jsonUtf8 } from "@/lib/api-response";
 import { requireApiAccess, requireAttachmentAccess, requireAuth } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 import { createRoleNotification } from "@/lib/services/notifications";
 
 export const runtime = "nodejs";
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_FILE_SIZE = 2 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = [
   "image/jpeg",
   "image/png",
   "image/webp",
+  "image/gif",
   "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ];
 
 export async function POST(request: NextRequest) {
   const user = await requireAuth(request).catch(() => null);
   if (user instanceof NextResponse || !user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return jsonUtf8({ error: "Unauthorized" }, { status: 401 });
   }
 
   try {
-    const formData = await request.formData();
+    const formData = await request.formData().catch((error) => {
+      console.error("Upload formData parse error:", error);
+      if (
+        error instanceof Error &&
+        error.message.toLowerCase().includes("request entity too large")
+      ) {
+        return "too_large";
+      }
+
+      return null;
+    });
+
+    if (formData === "too_large") {
+      return jsonUtf8({ error: "حجم الصورة كبير جدًا، اختر صورة أصغر." }, { status: 413 });
+    }
+
+    if (!formData) {
+      return jsonUtf8({ error: "تعذر قراءة الملف المرفوع." }, { status: 400 });
+    }
+
     const file = formData.get("file");
 
     if (!(file instanceof File)) {
-      return NextResponse.json({ error: "لا يوجد ملف مرفق" }, { status: 400 });
+      return jsonUtf8({ error: "لا يوجد ملف مرفق." }, { status: 400 });
     }
 
     if (file.size > MAX_FILE_SIZE) {
-      return NextResponse.json({ error: "حجم الملف يتجاوز الحد المسموح (10MB)" }, { status: 400 });
+      return jsonUtf8({ error: "حجم الصورة كبير جدًا، اختر صورة أصغر." }, { status: 413 });
     }
 
     if (!ALLOWED_MIME_TYPES.includes(file.type)) {
-      return NextResponse.json({ error: "نوع الملف غير مدعوم" }, { status: 400 });
+      return jsonUtf8({ error: "نوع الملف غير مدعوم. المسموح صور أو PDF فقط." }, { status: 400 });
     }
 
     const moduleName = (formData.get("module") as string) || "other";
@@ -53,7 +72,7 @@ export async function POST(request: NextRequest) {
     if (attachmentAccess instanceof NextResponse) {
       const fallback = await requireApiAccess(request, "cases", "create").catch(() => null);
       if (fallback instanceof NextResponse) {
-        return attachmentAccess;
+        return jsonUtf8({ error: "Unauthorized" }, { status: attachmentAccess.status || 403 });
       }
     }
 
@@ -125,9 +144,16 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    return NextResponse.json({ data: attachment }, { status: 201 });
+    return jsonUtf8({ data: attachment }, { status: 201 });
   } catch (error) {
     console.error("Upload Error:", error);
-    return NextResponse.json({ error: "فشل رفع الملف" }, { status: 500 });
+    if (
+      error instanceof Error &&
+      error.message.toLowerCase().includes("request entity too large")
+    ) {
+      return jsonUtf8({ error: "حجم الصورة كبير جدًا، اختر صورة أصغر." }, { status: 413 });
+    }
+
+    return jsonUtf8({ error: "فشل رفع الملف." }, { status: 500 });
   }
 }
