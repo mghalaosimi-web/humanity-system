@@ -4,6 +4,7 @@ import { use, useEffect, useMemo, useState } from "react";
 import type { ChangeEvent, Dispatch, ReactNode, SetStateAction } from "react";
 import Link from "next/link";
 import EmptyState from "@/components/feedback/empty-state";
+import TreatmentInvoice from "@/components/invoices/treatment-invoice";
 import LoadingBlock from "@/components/feedback/loading-block";
 import { useToast } from "@/components/feedback/toast-provider";
 import ProtectedPage from "@/components/layout/protected-page";
@@ -303,6 +304,7 @@ export default function PatientDetailsPage({
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState("");
   const [noteForm, setNoteForm] = useState(defaultNoteForm);
+  const [invoicePreviewOpen, setInvoicePreviewOpen] = useState(false);
 
   const canCreateCases =
     !!user &&
@@ -336,6 +338,12 @@ export default function PatientDetailsPage({
   const canEditPrice =
     !!user &&
     (canUserPerform(user, "finance", "create") || canUserPerform(user, "cases", "update"));
+  const canViewInvoice =
+    !!user &&
+    (canUserPerform(user, "finance", "read") || canUserPerform(user, "reports", "read"));
+  const canExportInvoice =
+    !!user &&
+    (canUserPerform(user, "finance", "export") || canUserPerform(user, "reports", "export"));
 
   const selectedCase = patient?.cases?.find((item) => item.id === activeCaseId) ?? null;
   const servicesByDay = useMemo(
@@ -391,6 +399,22 @@ export default function PatientDetailsPage({
         overrun: caseFinancialDetails.summary.overrun,
       }
     : fallbackFinancialSummary;
+  const invoiceNumber = useMemo(
+    () =>
+      selectedCase
+        ? `INV-${selectedCase.id}-${patient?.id ?? resolvedParams.id}-${new Date().toISOString().slice(0, 10).replaceAll("-", "")}`
+        : "",
+    [patient?.id, resolvedParams.id, selectedCase],
+  );
+  const invoiceDate = useMemo(
+    () =>
+      new Date().toLocaleDateString("ar-YE", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      }),
+    [],
+  );
 
   useEffect(() => {
     void Promise.all([loadPatient(), loadReferences(), loadMedicines()]);
@@ -932,6 +956,15 @@ export default function PatientDetailsPage({
     }
   };
 
+  const handlePrintInvoice = () => {
+    window.print();
+  };
+
+  const handleExportInvoicePdf = () => {
+    toast.info("تصدير PDF", "اختر حفظ كـ PDF من نافذة الطباعة لإصدار نسخة PDF.");
+    window.print();
+  };
+
   if (loading) {
     return (
       <ProtectedPage section="patients">
@@ -1152,6 +1185,21 @@ export default function PatientDetailsPage({
                       title="تقرير الحالة"
                       description="تقرير موحد من نفس بيانات ملف المريض الحالية، يشمل الاعتماد والمصروفات والخدمات والعلاجات والمرفقات والسجل الزمني."
                     >
+                      {canViewInvoice ? (
+                        <div className="mb-4 flex flex-wrap gap-3">
+                          <QuickAction onClick={() => setInvoicePreviewOpen(true)}>معاينة الفاتورة</QuickAction>
+                          {canExportInvoice ? (
+                            <>
+                              <QuickAction onClick={handlePrintInvoice}>طباعة الفاتورة</QuickAction>
+                              <QuickAction onClick={handleExportInvoicePdf}>تصدير PDF</QuickAction>
+                            </>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <div className="mb-4 rounded-[1.2rem] border border-white/10 bg-white/5 px-4 py-4 text-sm text-slate-300">
+                          ليس لديك صلاحية لعرض أو طباعة فاتورة الدعم العلاجي.
+                        </div>
+                      )}
                       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
                         <SummaryCard label="المريض" value={patient.fullName} />
                         <SummaryCard label="الحالة" value={selectedCase.disease?.name || selectedCase.caseType || "-"} />
@@ -2171,6 +2219,67 @@ export default function PatientDetailsPage({
               submitLabel={saving ? "جارٍ الحفظ..." : "حفظ الملاحظة"}
             />
           </form>
+        </OverlayPanel>
+      ) : null}
+      {invoicePreviewOpen && patient && selectedCase ? (
+        <OverlayPanel
+          title="معاينة فاتورة دعم علاجي"
+          description="فاتورة قابلة للطباعة بتنسيق A4 وتقرأ من نفس بيانات ملف المريض الحالية."
+          onClose={() => setInvoicePreviewOpen(false)}
+        >
+          <TreatmentInvoice
+            patient={{
+              id: patient.id,
+              fullName: patient.fullName,
+              phone: patient.phone,
+              age: patient.age,
+              city: patient.city,
+            }}
+            patientCase={{
+              id: selectedCase.id,
+              caseType: selectedCase.caseType,
+              hospital: selectedCase.hospital,
+              doctor: selectedCase.doctor,
+              status: selectedCase.status,
+              disease: selectedCase.disease,
+            }}
+            approvals={caseFinancialDetails?.approvals ?? selectedCase.approvals ?? []}
+            expenses={caseFinancialDetails?.expenses ?? selectedCase.expenses ?? []}
+            treatments={caseTreatments}
+            distribution={caseFinancialDetails?.distribution ?? []}
+            summary={financialSummary}
+            invoiceNumber={invoiceNumber}
+            invoiceDate={invoiceDate}
+            actionSlot={
+              <>
+                {canExportInvoice ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handlePrintInvoice}
+                      className="rounded-2xl bg-[#d4af37] px-5 py-3 text-sm font-black text-[#0c2444]"
+                    >
+                      طباعة الفاتورة
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportInvoicePdf}
+                      className="rounded-2xl border border-[#d4af37]/45 bg-white px-5 py-3 text-sm font-black text-[#0c2444]"
+                    >
+                      تصدير PDF
+                    </button>
+                  </>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setInvoicePreviewOpen(false)}
+                  className="rounded-2xl border border-white/10 bg-white/5 px-5 py-3 text-sm font-bold text-slate-200"
+                >
+                  إغلاق المعاينة
+                </button>
+              </>
+            }
+          />
         </OverlayPanel>
       ) : null}
       {activeComposer === "photo" && patient ? (
