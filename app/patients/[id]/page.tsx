@@ -213,10 +213,11 @@ type ComposerMode =
   | "note"
   | "photo"
   | null;
-type TabId = "summary" | "services" | "finance" | "treatments" | "attachments" | "timeline";
+type TabId = "summary" | "report" | "services" | "finance" | "treatments" | "attachments" | "timeline";
 type ReferenceCollections = Record<ReferenceOptionType, SmartSelectOption[]>;
 
 const patientTabs: Array<{ id: TabId; label: string }> = [
+  { id: "report", label: "التقرير" },
   { id: "summary", label: "الملخص" },
   { id: "services", label: "الخدمات اليومية" },
   { id: "finance", label: "المالية والاعتمادات" },
@@ -1142,6 +1143,118 @@ export default function PatientDetailsPage({
                         <SummaryCard label="الحالة المالية" value={financialSummary.status} />
                       </div>
                     </PanelCard>
+                  </div>
+                ) : null}
+
+                {activeTab === "report" ? (
+                  <div className="space-y-5">
+                    <PanelCard
+                      title="تقرير الحالة"
+                      description="تقرير موحد من نفس بيانات ملف المريض الحالية، يشمل الاعتماد والمصروفات والخدمات والعلاجات والمرفقات والسجل الزمني."
+                    >
+                      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
+                        <SummaryCard label="المريض" value={patient.fullName} />
+                        <SummaryCard label="الحالة" value={selectedCase.disease?.name || selectedCase.caseType || "-"} />
+                        <SummaryCard label="إجمالي الاعتماد" value={formatCurrency(financialSummary.approved)} />
+                        <SummaryCard label="إجمالي المصروف" value={formatCurrency(financialSummary.spent)} />
+                        <SummaryCard label="المتبقي" value={formatCurrency(financialSummary.remaining)} />
+                        <SummaryCard label="حالة الاعتماد" value={financialSummary.status} />
+                      </div>
+                    </PanelCard>
+
+                    <div className="grid gap-5 xl:grid-cols-2">
+                      <PanelCard title="بيانات الملف العلاجي" description="ملخص الحالة الحالية للمريض.">
+                        <div className="grid gap-4 md:grid-cols-2">
+                          <SummaryCard label="المستشفى" value={selectedCase.hospital || "-"} />
+                          <SummaryCard label="الطبيب" value={selectedCase.doctor || "-"} />
+                          <SummaryCard label="الداعم" value={selectedCase.sponsor || "-"} />
+                          <SummaryCard label="التكلفة التقديرية" value={formatCurrency(selectedCase.estimatedCost)} />
+                        </div>
+                      </PanelCard>
+
+                      <PanelCard title="توزيع المصروفات" description="توزيع المصروفات حسب التصنيف من نفس ملخص الحالة.">
+                        {(caseFinancialDetails?.distribution?.length ?? 0) === 0 ? (
+                          <EmptyState title="لا يوجد توزيع بعد" description="سيظهر توزيع المصروفات عند وجود خدمات أو أدوية أو مصروفات." />
+                        ) : (
+                          <div className="grid gap-3 md:grid-cols-2">
+                            {(caseFinancialDetails?.distribution ?? []).map((bucket) => (
+                              <div key={bucket.category} className="rounded-[1.2rem] border border-white/10 bg-slate-900/70 p-4">
+                                <p className="text-sm text-slate-400">{translateCategory(bucket.category)}</p>
+                                <p className="mt-2 text-lg font-black text-white">{formatCurrency(bucket.total)}</p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </PanelCard>
+                    </div>
+
+                    <div className="grid gap-5 xl:grid-cols-2">
+                      <PanelCard title="الاعتمادات والمصروفات" description="آخر الاعتمادات والمصروفات المسجلة على الحالة.">
+                        <div className="space-y-3">
+                          {(caseFinancialDetails?.approvals ?? []).slice(0, 5).map((approval) => (
+                            <div key={`approval-${approval.id}`} className="rounded-[1rem] border border-white/10 bg-slate-900/70 p-3">
+                              <p className="font-black text-white">{approval.type}</p>
+                              <p className="mt-1 text-sm text-slate-400">{formatCurrency(approval.amount)}</p>
+                            </div>
+                          ))}
+                          {(caseFinancialDetails?.expenses ?? []).slice(0, 5).map((expense) => (
+                            <div key={`expense-${expense.id}`} className="rounded-[1rem] border border-white/10 bg-slate-900/70 p-3">
+                              <p className="font-black text-white">{expense.service?.name || expense.description || "مصروف طبي"}</p>
+                              <p className="mt-1 text-sm text-slate-400">{formatCurrency(expense.total)}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </PanelCard>
+
+                      <PanelCard title="الخدمات والعلاجات" description="الخدمات اليومية والعلاجات المصروفة ضمن نفس التقرير.">
+                        <div className="space-y-3">
+                          {(selectedCase.services ?? []).slice(0, 5).map((service) => (
+                            <div key={`service-${service.id}`} className="rounded-[1rem] border border-white/10 bg-slate-900/70 p-3">
+                              <p className="font-black text-white">{service.customName || service.service.name}</p>
+                              <p className="mt-1 text-sm text-slate-400">{formatCurrency(service.total)}</p>
+                            </div>
+                          ))}
+                          {caseTreatments.slice(0, 5).map((treatment) => (
+                            <div key={`treatment-${treatment.id}`} className="rounded-[1rem] border border-white/10 bg-slate-900/70 p-3">
+                              <p className="font-black text-white">{treatment.diagnosis || "وصفة علاجية"}</p>
+                              <p className="mt-1 text-sm text-slate-400">{formatDate(treatment.createdAt)}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </PanelCard>
+                    </div>
+
+                    <div className="grid gap-5 xl:grid-cols-2">
+                      <PanelCard title="المرفقات" description="آخر المرفقات الخاصة بالحالة الحالية.">
+                        {attachments.length === 0 ? (
+                          <EmptyState title="لا توجد مرفقات" description="لا توجد مرفقات مرتبطة بهذه الحالة حاليًا." />
+                        ) : (
+                          <div className="space-y-3">
+                            {attachments.slice(0, 5).map((attachment) => (
+                              <div key={attachment.id} className="rounded-[1rem] border border-white/10 bg-slate-900/70 p-3">
+                                <p className="font-black text-white">{attachment.fileName || attachment.category || "مرفق"}</p>
+                                <p className="mt-1 text-sm text-slate-400">{attachment.notes || "-"}</p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </PanelCard>
+
+                      <PanelCard title="السجل الزمني" description="آخر الأحداث المسجلة على الملف والحالة.">
+                        {(selectedCase.timelines?.length ?? 0) === 0 ? (
+                          <EmptyState title="لا يوجد سجل زمني" description="ستظهر الأحداث هنا عند تنفيذ العمليات على الحالة." />
+                        ) : (
+                          <div className="space-y-3">
+                            {(selectedCase.timelines ?? []).slice(0, 6).map((timeline) => (
+                              <div key={timeline.id} className="rounded-[1rem] border border-white/10 bg-slate-900/70 p-3">
+                                <p className="font-black text-white">{timeline.action}</p>
+                                <p className="mt-1 text-sm text-slate-400">{timeline.description || "-"}</p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </PanelCard>
+                    </div>
                   </div>
                 ) : null}
 

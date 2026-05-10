@@ -1,229 +1,923 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
+import Link from "next/link";
+import EmptyState from "@/components/feedback/empty-state";
+import LoadingBlock from "@/components/feedback/loading-block";
 import ProtectedPage from "@/components/layout/protected-page";
-import {
-  useCasesData,
-  usePharmacyData,
-  usePrisonersData,
-  useSuppliesData,
-} from "@/hooks/use-system-data";
+import { canUserPerform } from "@/lib/permissions";
+import { useCurrentUser } from "@/providers/current-user-provider";
 
-type ReportTab = "overview" | "patients" | "prisoners" | "finance" | "pharmacy";
+type ReportTab = "overview" | "patients" | "services" | "pharmacy" | "finance" | "search";
+type ReportPeriod = "today" | "week" | "month" | "year" | "custom";
+
+type OverviewData = {
+  period: { label: string };
+  overview: {
+    totalPatients: number;
+    totalCases: number;
+    totalApprovals: number;
+    totalExpenses: number;
+    totalRemaining: number;
+    totalServices: number;
+    totalDispensedTreatments: number;
+    totalDirectDispense: number;
+  };
+  separation: {
+    patients: { approvals: number; expenses: number };
+    pharmacy: { dispensedTreatments: number; directDispenseTotal: number; directDispenseCount: number };
+    prisoners: { count: number } | null;
+  };
+};
+
+type PatientsData = {
+  totals: {
+    patients: number;
+    cases: number;
+    openCases: number;
+    closedCases: number;
+    underTreatment: number;
+    nearLimit: number;
+    overLimit: number;
+  };
+  topCostCases: Array<{
+    id: number;
+    patientId: number;
+    patientName: string;
+    caseType: string;
+    hospital?: string | null;
+    approvedAmount: number;
+    spentAmount: number;
+    remainingAmount: number;
+    financialStatus: string;
+  }>;
+  nearLimitCases: Array<{
+    id: number;
+    patientId: number;
+    patientName: string;
+    caseType: string;
+    approvedAmount: number;
+    spentAmount: number;
+    remainingAmount: number;
+    financialStatus: string;
+  }>;
+  overLimitCases: Array<{
+    id: number;
+    patientId: number;
+    patientName: string;
+    caseType: string;
+    approvedAmount: number;
+    spentAmount: number;
+    remainingAmount: number;
+    financialStatus: string;
+  }>;
+};
+
+type ServicesData = {
+  totals: { totalServices: number; totalCost: number; averageCost: number };
+  categories: Array<{ category: string; count: number; totalCost: number; averageCost: number }>;
+  topServices: Array<{ serviceId: number; serviceName: string; category: string; count: number; quantity: number; totalCost: number }>;
+};
+
+type PharmacyData = {
+  totals: {
+    totalMedicines: number;
+    lowStockMedicines: number;
+    nearExpiryMedicines: number;
+    directDispenseCount: number;
+    directDispenseTotal: number;
+    dispensedTreatmentCost: number;
+  };
+  topMedicines: Array<{ medicineId?: number | null; medicineName: string; quantity: number; totalCost: number; prescriptions: number }>;
+  stockMovements: Array<{
+    id: number;
+    type: string;
+    quantity: number;
+    reason?: string | null;
+    createdAt: string;
+    medicineName: string;
+    patientName?: string | null;
+    patientId?: number | null;
+  }>;
+};
+
+type FinanceData = {
+  totals: {
+    totalApproved: number;
+    totalSpent: number;
+    totalRemaining: number;
+    totalSurplus: number;
+    approvalCount: number;
+    expenseCount: number;
+  };
+  accountDistribution: Array<{ accountId: number; code: string; name: string; total: number }>;
+  costCenterDistribution: Array<{ costCenterId: number; code: string; name: string; total: number }>;
+  topCases: Array<{ id: number; patientId: number; patientName: string; caseType: string; approvedAmount: number; spentAmount: number; remainingAmount: number }>;
+  recentTransactions: Array<{ id: number; amount: number; date: string; notes: string; account: { code: string; name: string }; costCenter?: { code: string; name: string } | null; patientId?: number | null; patientName?: string | null }>;
+};
+
+type SearchResult = {
+  caseId: number;
+  patientId: number;
+  patientName: string;
+  phone?: string | null;
+  hospital?: string | null;
+  diagnosis: string;
+  totalApproved: number;
+  totalSpent: number;
+  remaining: number;
+  patientUrl: string;
+};
+
+type AsyncState<T> = {
+  data: T | null;
+  loading: boolean;
+  error: string;
+};
+
+const defaultAsyncState = <T,>(): AsyncState<T> => ({
+  data: null,
+  loading: false,
+  error: "",
+});
+
+const periodOptions: Array<{ id: ReportPeriod; label: string }> = [
+  { id: "today", label: "اليوم" },
+  { id: "week", label: "هذا الأسبوع" },
+  { id: "month", label: "هذا الشهر" },
+  { id: "year", label: "هذه السنة" },
+  { id: "custom", label: "نطاق مخصص" },
+];
 
 export default function ReportsPage() {
+  const { user } = useCurrentUser();
   const [activeTab, setActiveTab] = useState<ReportTab>("overview");
-  const { records: cases } = useCasesData();
-  const { records: prisoners } = usePrisonersData();
-  const { records: pharmacy } = usePharmacyData();
-  const { records: supplies } = useSuppliesData();
+  const [period, setPeriod] = useState<ReportPeriod>("month");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [overview, setOverview] = useState(defaultAsyncState<OverviewData>());
+  const [patients, setPatients] = useState(defaultAsyncState<PatientsData>());
+  const [services, setServices] = useState(defaultAsyncState<ServicesData>());
+  const [pharmacy, setPharmacy] = useState(defaultAsyncState<PharmacyData>());
+  const [finance, setFinance] = useState(defaultAsyncState<FinanceData>());
+  const [search, setSearch] = useState(defaultAsyncState<SearchResult[]>());
 
-  const financeSummary = useMemo(() => {
-    const patientsApproved = cases.reduce((sum, item) => sum + item.approvedAmount, 0);
-    const patientsSpent = cases.reduce((sum, item) => sum + item.usedAmount, 0);
-    const prisonersApproved = prisoners.reduce((sum, item) => sum + item.approvedAmount, 0);
-    const prisonersSpent = prisoners.reduce((sum, item) => sum + item.usedAmount, 0);
-    const pharmacySpent = pharmacy.reduce((sum, item) => sum + item.price, 0);
-    const suppliesSpent = supplies.reduce((sum, item) => sum + item.price, 0);
+  const canViewPatients = !!user && canUserPerform(user, "patients", "read");
+  const canViewPharmacy = !!user && canUserPerform(user, "pharmacy", "read");
+  const canViewFinance = !!user && canUserPerform(user, "finance", "read");
+  const canExport = !!user && canUserPerform(user, "reports", "export");
 
-    return {
-      patientsApproved,
-      patientsSpent,
-      prisonersApproved,
-      prisonersSpent,
-      pharmacySpent,
-      suppliesSpent,
+  const visibleTabs = useMemo(() => {
+    const tabs: Array<{ id: ReportTab; label: string; visible: boolean }> = [
+      { id: "overview", label: "Overview", visible: true },
+      { id: "patients", label: "Patients", visible: canViewPatients },
+      { id: "services", label: "Services", visible: canViewPatients },
+      { id: "pharmacy", label: "Pharmacy", visible: canViewPharmacy },
+      { id: "finance", label: "Finance", visible: canViewFinance },
+      { id: "search", label: "Search", visible: canViewPatients },
+    ];
+    return tabs.filter((tab) => tab.visible);
+  }, [canViewFinance, canViewPatients, canViewPharmacy]);
+
+  const periodQuery = useMemo(() => {
+    const query = new URLSearchParams();
+    query.set("period", period);
+    if (period === "custom") {
+      if (from) query.set("from", from);
+      if (to) query.set("to", to);
+    }
+    return query.toString();
+  }, [from, period, to]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const load = async () => {
+      if (activeTab === "overview") {
+        setOverview((current) => ({ ...current, loading: true, error: "" }));
+        const result = await fetchSection<OverviewData>(`/api/reports/overview?${periodQuery}`, controller.signal);
+        setOverview(result);
+      }
+
+      if (activeTab === "patients" && canViewPatients) {
+        setPatients((current) => ({ ...current, loading: true, error: "" }));
+        const result = await fetchSection<PatientsData>(`/api/reports/patients?${periodQuery}`, controller.signal);
+        setPatients(result);
+      }
+
+      if (activeTab === "services" && canViewPatients) {
+        setServices((current) => ({ ...current, loading: true, error: "" }));
+        const result = await fetchSection<ServicesData>(`/api/reports/services?${periodQuery}`, controller.signal);
+        setServices(result);
+      }
+
+      if (activeTab === "pharmacy" && canViewPharmacy) {
+        setPharmacy((current) => ({ ...current, loading: true, error: "" }));
+        const result = await fetchSection<PharmacyData>(`/api/reports/pharmacy?${periodQuery}`, controller.signal);
+        setPharmacy(result);
+      }
+
+      if (activeTab === "finance" && canViewFinance) {
+        setFinance((current) => ({ ...current, loading: true, error: "" }));
+        const result = await fetchSection<FinanceData>(`/api/reports/finance?${periodQuery}`, controller.signal);
+        setFinance(result);
+      }
     };
-  }, [cases, pharmacy, prisoners, supplies]);
 
-  const patientTopCases = useMemo(
-    () =>
-      [...cases]
-        .sort((first, second) => second.usedAmount - first.usedAmount)
-        .slice(0, 5),
-    [cases],
-  );
+    void load();
+    return () => controller.abort();
+  }, [activeTab, canViewFinance, canViewPatients, canViewPharmacy, periodQuery]);
 
-  const prisonerTopFiles = useMemo(
-    () =>
-      [...prisoners]
-        .sort((first, second) => second.usedAmount - first.usedAmount)
-        .slice(0, 5),
-    [prisoners],
-  );
+  const handleSearch = async () => {
+    if (!searchQuery.trim()) {
+      setSearch({ data: [], loading: false, error: "" });
+      return;
+    }
+
+    setSearch((current) => ({ ...current, loading: true, error: "" }));
+    const result = await fetchSection<SearchResult[]>(
+      `/api/reports/search?q=${encodeURIComponent(searchQuery.trim())}`,
+    );
+    setSearch(result);
+    setActiveTab("search");
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  const handleExportCsv = () => {
+    if (!canExport) {
+      return;
+    }
+
+    const rows = buildCsvRows(activeTab, {
+      overview: overview.data,
+      patients: patients.data,
+      services: services.data,
+      pharmacy: pharmacy.data,
+      finance: finance.data,
+      search: search.data,
+    });
+
+    if (rows.length === 0) {
+      return;
+    }
+
+    downloadCsv(`reports-${activeTab}.csv`, rows);
+  };
 
   return (
     <ProtectedPage section="reports">
-      <div className="page-shell space-y-8">
+      <div className="page-shell space-y-8" dir="rtl">
         <section className="hero-panel p-6 lg:p-8">
-          <p className="text-sm font-bold text-[var(--accent-strong)]">التقارير المؤسسية</p>
-          <h1 className="mt-3 text-3xl font-black md:text-5xl">تقارير مفصولة حسب الوحدات</h1>
-          <p className="mt-4 max-w-4xl leading-8 text-[var(--muted)]">
-            نظرة تنفيذية على المرضى والسجناء والمالية والصيدلية دون بطاقات صامتة أو
-            أماكن Placeholder.
-          </p>
+          <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
+            <div>
+              <p className="text-sm font-bold text-[var(--accent-strong)]">لوحة التقارير والتحليلات</p>
+              <h1 className="mt-3 text-3xl font-black md:text-5xl">تقارير حقيقية من المرضى والصيدلية والمالية</h1>
+              <p className="mt-4 max-w-4xl leading-8 text-[var(--muted)]">
+                التقارير هنا تقرأ من ملفات المرضى، الخدمات، الوصفات، الصرف المباشر، الحركات المالية، الحسابات، ومراكز التكلفة بدون أرقام شكلية.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-3 text-sm font-bold"
+              >
+                طباعة التقرير
+              </button>
+              {canExport ? (
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950"
+                >
+                  تصدير CSV
+                </button>
+              ) : null}
+            </div>
+          </div>
         </section>
 
-        <section className="flex flex-wrap gap-2">
-          {[
-            ["overview", "نظرة عامة"],
-            ["patients", "المرضى"],
-            ["prisoners", "السجناء"],
-            ["finance", "المالية"],
-            ["pharmacy", "الصيدلية"],
-          ].map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setActiveTab(id as ReportTab)}
-              className={`rounded-2xl px-5 py-3 text-sm font-black transition ${
-                activeTab === id
-                  ? "bg-[var(--accent)] text-slate-950"
-                  : "border border-[var(--border-color)] bg-[var(--surface-2)]"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+        <section className="glass-panel p-6">
+          <div className="grid gap-4 xl:grid-cols-[0.7fr_0.3fr]">
+            <div className="grid gap-4 md:grid-cols-3 xl:grid-cols-5">
+              <Field label="الفترة">
+                <select value={period} onChange={(event) => setPeriod(event.target.value as ReportPeriod)} className={fieldClass}>
+                  {periodOptions.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {period === "custom" ? (
+                <>
+                  <Field label="من تاريخ">
+                    <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} className={fieldClass} />
+                  </Field>
+                  <Field label="إلى تاريخ">
+                    <input type="date" value={to} onChange={(event) => setTo(event.target.value)} className={fieldClass} />
+                  </Field>
+                </>
+              ) : null}
+              <Field label="بحث التقارير">
+                <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} className={fieldClass} />
+              </Field>
+              <div className="flex items-end">
+                <button type="button" onClick={handleSearch} className="w-full rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950">
+                  تنفيذ البحث
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-end gap-3 xl:justify-end">
+              {visibleTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`rounded-full px-4 py-2 text-sm font-bold ${
+                    activeTab === tab.id
+                      ? "bg-[var(--accent)] text-slate-950"
+                      : "border border-[var(--border-color)] bg-[var(--surface-2)]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </section>
 
         {activeTab === "overview" ? (
-          <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <StatCard title="إجمالي الحالات" value={cases.length} />
-            <StatCard title="إجمالي السجناء" value={prisoners.length} />
-            <StatCard title="سجلات الصيدلية" value={pharmacy.length} />
-            <StatCard title="سجلات المستلزمات" value={supplies.length} />
-          </section>
+          <SectionState state={overview}>
+            {overview.data ? <OverviewSection data={overview.data} /> : null}
+          </SectionState>
         ) : null}
 
         {activeTab === "patients" ? (
-          <section className="glass-panel p-6">
-            <h2 className="text-2xl font-black">تقرير المرضى والحالات</h2>
-            <div className="mt-5 grid gap-4 md:grid-cols-3">
-              <StatCard title="اعتماد المرضى" value={formatCurrency(financeSummary.patientsApproved)} />
-              <StatCard title="مصروف المرضى" value={formatCurrency(financeSummary.patientsSpent)} />
-              <StatCard title="أعلى 5 حالات" value={patientTopCases.length} />
-            </div>
-            <ReportList
-              className="mt-6"
-              title="أعلى الحالات تكلفة"
-              rows={patientTopCases.map((item) => ({
-                title: item.name,
-                subtitle: `${item.caseType} - ${item.hospital}`,
-                value: formatCurrency(item.usedAmount),
-              }))}
-              emptyLabel="لا توجد حالات بعد."
-            />
-          </section>
+          canViewPatients ? (
+            <SectionState state={patients}>
+              {patients.data ? <PatientsSection data={patients.data} /> : null}
+            </SectionState>
+          ) : (
+            <PermissionState />
+          )
         ) : null}
 
-        {activeTab === "prisoners" ? (
-          <section className="glass-panel p-6">
-            <h2 className="text-2xl font-black">تقرير السجناء</h2>
-            <div className="mt-5 grid gap-4 md:grid-cols-3">
-              <StatCard title="اعتماد السجناء" value={formatCurrency(financeSummary.prisonersApproved)} />
-              <StatCard title="مصروف السجناء" value={formatCurrency(financeSummary.prisonersSpent)} />
-              <StatCard title="أعلى 5 ملفات" value={prisonerTopFiles.length} />
-            </div>
-            <ReportList
-              className="mt-6"
-              title="أعلى ملفات السجناء تكلفة"
-              rows={prisonerTopFiles.map((item) => ({
-                title: item.name,
-                subtitle: `${item.prisonName} - ${item.hospital}`,
-                value: formatCurrency(item.usedAmount),
-              }))}
-              emptyLabel="لا توجد سجلات سجناء بعد."
-            />
-          </section>
-        ) : null}
-
-        {activeTab === "finance" ? (
-          <section className="glass-panel p-6">
-            <h2 className="text-2xl font-black">التقرير المالي</h2>
-            <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              <StatCard title="اعتماد المرضى" value={formatCurrency(financeSummary.patientsApproved)} />
-              <StatCard title="مصروف المرضى" value={formatCurrency(financeSummary.patientsSpent)} />
-              <StatCard title="اعتماد السجناء" value={formatCurrency(financeSummary.prisonersApproved)} />
-              <StatCard title="مصروف السجناء" value={formatCurrency(financeSummary.prisonersSpent)} />
-              <StatCard title="مصروف الصيدلية" value={formatCurrency(financeSummary.pharmacySpent)} />
-              <StatCard title="مصروف المستلزمات" value={formatCurrency(financeSummary.suppliesSpent)} />
-            </div>
-          </section>
+        {activeTab === "services" ? (
+          canViewPatients ? (
+            <SectionState state={services}>
+              {services.data ? <ServicesSection data={services.data} /> : null}
+            </SectionState>
+          ) : (
+            <PermissionState />
+          )
         ) : null}
 
         {activeTab === "pharmacy" ? (
-          <section className="glass-panel p-6">
-            <h2 className="text-2xl font-black">تقرير الصيدلية</h2>
-            <div className="mt-5 grid gap-4 md:grid-cols-3">
-              <StatCard title="عمليات الصرف" value={pharmacy.length} />
-              <StatCard title="إجمالي المصروف" value={formatCurrency(financeSummary.pharmacySpent)} />
-              <StatCard title="عمليات المستلزمات" value={supplies.length} />
-            </div>
-            <ReportList
-              className="mt-6"
-              title="آخر عمليات الصرف"
-              rows={pharmacy.slice(0, 5).map((item) => ({
-                title: item.medicineName,
-                subtitle: item.patientName,
-                value: formatCurrency(item.price),
-              }))}
-              emptyLabel="لا توجد عمليات صرف بعد."
-            />
-          </section>
+          canViewPharmacy ? (
+            <SectionState state={pharmacy}>
+              {pharmacy.data ? <PharmacySection data={pharmacy.data} /> : null}
+            </SectionState>
+          ) : (
+            <PermissionState />
+          )
+        ) : null}
+
+        {activeTab === "finance" ? (
+          canViewFinance ? (
+            <SectionState state={finance}>
+              {finance.data ? <FinanceSection data={finance.data} /> : null}
+            </SectionState>
+          ) : (
+            <PermissionState />
+          )
+        ) : null}
+
+        {activeTab === "search" ? (
+          canViewPatients ? (
+            <SectionState state={search}>
+              <SearchSection results={search.data ?? []} />
+            </SectionState>
+          ) : (
+            <PermissionState />
+          )
         ) : null}
       </div>
     </ProtectedPage>
   );
 }
 
-function StatCard({ title, value }: { title: string; value: string | number }) {
+function SectionState<T>({ state, children }: { state: AsyncState<T>; children: ReactNode }) {
+  if (state.loading) {
+    return <LoadingBlock label="جارٍ تحميل التقرير..." />;
+  }
+
+  if (state.error) {
+    return <div className="rounded-[1.4rem] border border-red-500/25 bg-red-500/10 px-5 py-4 text-sm text-red-200">{state.error}</div>;
+  }
+
+  return <>{children}</>;
+}
+
+function PermissionState() {
   return (
-    <div className="glass-panel p-5">
-      <p className="text-sm text-[var(--muted)]">{title}</p>
-      <h2 className="mt-3 text-3xl font-black">{value}</h2>
+    <div className="rounded-[1.4rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-4 text-sm text-[var(--muted)]">
+      ليس لديك صلاحية لعرض هذا القسم.
     </div>
   );
 }
 
-function ReportList({
-  title,
-  rows,
-  emptyLabel,
-  className = "",
-}: {
-  title: string;
-  rows: Array<{ title: string; subtitle: string; value: string }>;
-  emptyLabel: string;
-  className?: string;
-}) {
+function OverviewSection({ data }: { data: OverviewData }) {
   return (
-    <div className={className}>
-      <h3 className="text-lg font-black">{title}</h3>
-      {rows.length === 0 ? (
-        <div className="mt-4 rounded-2xl border border-dashed border-[var(--border-color)] p-5 text-sm text-[var(--muted)]">
-          {emptyLabel}
-        </div>
-      ) : (
-        <div className="mt-4 space-y-3">
-          {rows.map((row, index) => (
-            <div
-              key={`${row.title}-${row.subtitle}-${index}`}
-              className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] p-4"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="font-black">{row.title}</p>
-                  <p className="mt-1 text-sm text-[var(--muted)]">{row.subtitle}</p>
+    <div className="space-y-5">
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-7">
+        <MetricCard title="إجمالي المرضى" value={data.overview.totalPatients} />
+        <MetricCard title="الملفات العلاجية" value={data.overview.totalCases} />
+        <MetricCard title="إجمالي الاعتمادات" value={formatCurrency(data.overview.totalApprovals)} />
+        <MetricCard title="إجمالي المصروفات" value={formatCurrency(data.overview.totalExpenses)} />
+        <MetricCard title="إجمالي المتبقي" value={formatCurrency(data.overview.totalRemaining)} />
+        <MetricCard title="إجمالي الخدمات" value={data.overview.totalServices} />
+        <MetricCard title="العلاجات المصروفة" value={data.overview.totalDispensedTreatments} />
+      </section>
+      <section className="grid gap-5 xl:grid-cols-3">
+        <Card title="تقارير المرضى" description="قسم منفصل يعرض الأرقام الخاصة بالمرضى فقط.">
+          <SimpleList
+            rows={[
+              { label: "إجمالي الاعتمادات", value: formatCurrency(data.separation.patients.approvals) },
+              { label: "إجمالي المصروفات", value: formatCurrency(data.separation.patients.expenses) },
+            ]}
+          />
+        </Card>
+        <Card title="تقارير الصيدلية" description="قسم مستقل للعلاجات والصرف المباشر.">
+          <SimpleList
+            rows={[
+              { label: "العلاجات المصروفة", value: String(data.separation.pharmacy.dispensedTreatments) },
+              { label: "إجمالي الصرف المباشر", value: formatCurrency(data.separation.pharmacy.directDispenseTotal) },
+              { label: "عدد الصرف المباشر", value: String(data.separation.pharmacy.directDispenseCount) },
+            ]}
+          />
+        </Card>
+        <Card title="تقارير مفصولة" description="السجناء يظهرون منفصلين فقط عند وجود بيانات.">
+          <SimpleList
+            rows={[
+              { label: "المرضى", value: "مفصول" },
+              { label: "الصيدلية", value: "مفصول" },
+              { label: "السجناء", value: data.separation.prisoners ? "موجودون" : "لا توجد بيانات" },
+            ]}
+          />
+        </Card>
+      </section>
+    </div>
+  );
+}
+
+function PatientsSection({ data }: { data: PatientsData }) {
+  return (
+    <div className="space-y-5">
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-7">
+        <MetricCard title="عدد المرضى" value={data.totals.patients} />
+        <MetricCard title="عدد الحالات" value={data.totals.cases} />
+        <MetricCard title="الحالات المفتوحة" value={data.totals.openCases} />
+        <MetricCard title="الحالات المنتهية" value={data.totals.closedCases} />
+        <MetricCard title="تحت العلاج" value={data.totals.underTreatment} />
+        <MetricCard title="قاربت على انتهاء الاعتماد" value={data.totals.nearLimit} />
+        <MetricCard title="تجاوزت السقف" value={data.totals.overLimit} />
+      </section>
+      <section className="grid gap-5 xl:grid-cols-3">
+        <CaseListCard title="أعلى الحالات تكلفة" rows={data.topCostCases} />
+        <CaseListCard title="حالات قاربت على انتهاء الاعتماد" rows={data.nearLimitCases} />
+        <CaseListCard title="حالات تجاوزت السقف" rows={data.overLimitCases} />
+      </section>
+    </div>
+  );
+}
+
+function ServicesSection({ data }: { data: ServicesData }) {
+  return (
+    <div className="space-y-5">
+      <section className="grid gap-4 md:grid-cols-3">
+        <MetricCard title="عدد الخدمات" value={data.totals.totalServices} />
+        <MetricCard title="إجمالي التكلفة" value={formatCurrency(data.totals.totalCost)} />
+        <MetricCard title="متوسط تكلفة الخدمة" value={formatCurrency(data.totals.averageCost)} />
+      </section>
+      <section className="grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
+        <Card title="الخدمات حسب التصنيف" description="عدد الخدمات وتكلفتها حسب كل تصنيف طبي.">
+          <div className="space-y-3">
+            {data.categories.map((row) => (
+              <ProgressRow key={row.category} label={row.category} value={row.count} secondary={formatCurrency(row.totalCost)} max={Math.max(...data.categories.map((item) => item.count), 1)} />
+            ))}
+          </div>
+        </Card>
+        <Card title="أكثر الخدمات استخدامًا" description="أكثر الخدمات تكرارًا وتكلفة خلال الفترة المحددة.">
+          <div className="space-y-3">
+            {data.topServices.map((row) => (
+              <div key={row.serviceId} className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="font-black">{row.serviceName}</p>
+                    <p className="mt-1 text-sm text-[var(--muted)]">{row.category}</p>
+                  </div>
+                  <div className="text-left text-sm">
+                    <p>{row.quantity}</p>
+                    <p className="text-[var(--muted)]">{formatCurrency(row.totalCost)}</p>
+                  </div>
                 </div>
-                <span className="text-sm font-black">{row.value}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      </section>
+    </div>
+  );
+}
+
+function PharmacySection({ data }: { data: PharmacyData }) {
+  return (
+    <div className="space-y-5">
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
+        <MetricCard title="إجمالي الأدوية" value={data.totals.totalMedicines} />
+        <MetricCard title="منخفضة المخزون" value={data.totals.lowStockMedicines} />
+        <MetricCard title="قرب الانتهاء" value={data.totals.nearExpiryMedicines} />
+        <MetricCard title="تكلفة العلاج" value={formatCurrency(data.totals.dispensedTreatmentCost)} />
+        <MetricCard title="الصرف المباشر" value={data.totals.directDispenseCount} />
+        <MetricCard title="إجمالي الصرف المباشر" value={formatCurrency(data.totals.directDispenseTotal)} />
+      </section>
+      <section className="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
+        <Card title="أكثر الأدوية صرفًا" description="الأدوية الأعلى صرفًا خلال الفترة المحددة.">
+          <div className="space-y-3">
+            {data.topMedicines.map((row) => (
+              <ProgressRow key={`${row.medicineId ?? row.medicineName}`} label={row.medicineName} value={row.quantity} secondary={formatCurrency(row.totalCost)} max={Math.max(...data.topMedicines.map((item) => item.quantity), 1)} />
+            ))}
+          </div>
+        </Card>
+        <Card title="حركة المخزون" description="آخر الحركات المرتبطة بالصيدلية خلال الفترة المحددة.">
+          <div className="space-y-3">
+            {data.stockMovements.map((row) => (
+              <div key={row.id} className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="font-black">{row.medicineName}</p>
+                    <p className="mt-1 text-sm text-[var(--muted)]">{row.reason || row.type}</p>
+                    {row.patientId ? (
+                      <Link href={`/patients/${row.patientId}`} className="mt-2 inline-block text-sm font-bold text-[var(--accent-strong)]">
+                        {row.patientName || "فتح ملف المريض"}
+                      </Link>
+                    ) : null}
+                  </div>
+                  <div className="text-left text-sm">
+                    <p>{row.type}</p>
+                    <p className="text-[var(--muted)]">{row.quantity}</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      </section>
+    </div>
+  );
+}
+
+function FinanceSection({ data }: { data: FinanceData }) {
+  return (
+    <div className="space-y-5">
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
+        <MetricCard title="إجمالي الاعتمادات" value={formatCurrency(data.totals.totalApproved)} />
+        <MetricCard title="إجمالي المصروفات" value={formatCurrency(data.totals.totalSpent)} />
+        <MetricCard title="المتبقي" value={formatCurrency(data.totals.totalRemaining)} />
+        <MetricCard title="الفائض" value={formatCurrency(data.totals.totalSurplus)} />
+        <MetricCard title="عدد الاعتمادات" value={data.totals.approvalCount} />
+        <MetricCard title="عدد المصروفات" value={data.totals.expenseCount} />
+      </section>
+      <section className="grid gap-5 xl:grid-cols-3">
+        <Card title="توزيع المصروفات حسب الحساب" description="التكلفة موزعة على الحسابات المحاسبية الحقيقية.">
+          <div className="space-y-3">
+            {data.accountDistribution.map((row) => (
+              <ProgressRow key={row.accountId} label={`${row.name} - ${row.code}`} value={row.total} secondary={formatCurrency(row.total)} max={Math.max(...data.accountDistribution.map((item) => item.total), 1)} currencyScale />
+            ))}
+          </div>
+        </Card>
+        <Card title="توزيع المصروفات حسب مركز التكلفة" description="ربط فعلي مع مراكز التكلفة دون خلط مالي.">
+          <div className="space-y-3">
+            {data.costCenterDistribution.map((row) => (
+              <ProgressRow key={row.costCenterId} label={`${row.name} - ${row.code}`} value={row.total} secondary={formatCurrency(row.total)} max={Math.max(...data.costCenterDistribution.map((item) => item.total), 1)} currencyScale />
+            ))}
+          </div>
+        </Card>
+        <CaseListCard title="أعلى 10 ملفات علاجية تكلفة" rows={data.topCases.map((row) => ({ ...row, financialStatus: row.caseType }))} />
+      </section>
+      <Card title="آخر الحركات المالية" description="أحدث الحركات المالية المرتبطة بملفات المرضى فقط.">
+        <div className="space-y-3">
+          {data.recentTransactions.map((row) => (
+            <div key={row.id} className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="font-black">{row.patientName || "حركة مالية"}</p>
+                  <p className="mt-1 text-sm text-[var(--muted)]">{row.account.name} - {row.account.code}</p>
+                  <p className="mt-1 text-sm text-[var(--muted)]">{row.costCenter?.name || "بدون مركز تكلفة"}</p>
+                  {row.patientId ? (
+                    <Link href={`/patients/${row.patientId}`} className="mt-2 inline-block text-sm font-bold text-[var(--accent-strong)]">
+                      فتح ملف المريض
+                    </Link>
+                  ) : null}
+                </div>
+                <div className="text-left text-sm">
+                  <p>{formatCurrency(row.amount)}</p>
+                  <p className="text-[var(--muted)]">{formatDate(row.date)}</p>
+                </div>
               </div>
             </div>
           ))}
         </div>
-      )}
+      </Card>
     </div>
   );
+}
+
+function SearchSection({ results }: { results: SearchResult[] }) {
+  if (!results.length) {
+    return <EmptyState title="لا توجد نتائج" description="جرّب البحث باسم المريض أو الهاتف أو المستشفى أو التشخيص أو الخدمة أو الدواء." />;
+  }
+
+  return (
+    <Card title="نتائج البحث" description="نتائج مباشرة من ملفات المرضى العلاجية.">
+      <div className="space-y-3">
+        {results.map((row) => (
+          <Link key={`${row.patientId}-${row.caseId}`} href={row.patientUrl} className="block rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+            <div className="grid gap-3 xl:grid-cols-[1.1fr_0.9fr]">
+              <div>
+                <p className="font-black">{row.patientName}</p>
+                <p className="mt-1 text-sm text-[var(--muted)]">{row.diagnosis}</p>
+                <p className="mt-1 text-sm text-[var(--muted)]">{row.hospital || row.phone || "-"}</p>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-3">
+                <MiniStat title="الاعتماد" value={formatCurrency(row.totalApproved)} />
+                <MiniStat title="المصروف" value={formatCurrency(row.totalSpent)} />
+                <MiniStat title="المتبقي" value={formatCurrency(row.remaining)} />
+              </div>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function Card({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+  return (
+    <section className="glass-panel p-6">
+      <div className="mb-5">
+        <h2 className="text-2xl font-black">{title}</h2>
+        <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{description}</p>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-2 block text-sm font-bold text-[var(--muted)]">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function MetricCard({ title, value }: { title: string; value: string | number }) {
+  return (
+    <div className="glass-panel p-5">
+      <p className="text-sm text-[var(--muted)]">{title}</p>
+      <h3 className="mt-3 text-2xl font-black">{value}</h3>
+    </div>
+  );
+}
+
+function MiniStat({ title, value }: { title: string; value: string }) {
+  return (
+    <div className="rounded-[1rem] border border-[var(--border-color)] bg-[var(--surface)] p-3">
+      <p className="text-xs text-[var(--muted)]">{title}</p>
+      <p className="mt-2 text-sm font-black">{value}</p>
+    </div>
+  );
+}
+
+function SimpleList({ rows }: { rows: Array<{ label: string; value: string }> }) {
+  return (
+    <div className="space-y-3">
+      {rows.map((row) => (
+        <div key={row.label} className="flex items-center justify-between rounded-[1.1rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm">
+          <span>{row.label}</span>
+          <span className="font-black">{row.value}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ProgressRow({
+  label,
+  value,
+  secondary,
+  max,
+  currencyScale = false,
+}: {
+  label: string;
+  value: number;
+  secondary: string;
+  max: number;
+  currencyScale?: boolean;
+}) {
+  const width = Math.max(8, Math.min(100, Math.round((value / max) * 100)));
+  return (
+    <div className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-black">{label}</p>
+        <p className="text-sm">{secondary}</p>
+      </div>
+      <div className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--surface)]">
+        <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${width}%` }} />
+      </div>
+      <p className="mt-2 text-xs text-[var(--muted)]">{currencyScale ? formatCurrency(value) : value}</p>
+    </div>
+  );
+}
+
+function CaseListCard({
+  title,
+  rows,
+}: {
+  title: string;
+  rows: Array<{ id: number; patientId: number; patientName: string; caseType: string; approvedAmount: number; spentAmount: number; remainingAmount: number; financialStatus: string; hospital?: string | null }>;
+}) {
+  return (
+    <Card title={title} description="مرتبطة بملف المريض مباشرة وقابلة للفتح.">
+      {rows.length === 0 ? (
+        <EmptyState title="لا توجد نتائج" description="لا توجد حالات مطابقة لهذا القسم خلال الفترة الحالية." />
+      ) : (
+        <div className="space-y-3">
+          {rows.map((row) => (
+            <Link key={row.id} href={`/patients/${row.patientId}`} className="block rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="font-black">{row.patientName}</p>
+                  <p className="mt-1 text-sm text-[var(--muted)]">{row.caseType}</p>
+                  <p className="mt-1 text-sm text-[var(--muted)]">{row.hospital || row.financialStatus}</p>
+                </div>
+                <div className="text-left text-sm">
+                  <p>{formatCurrency(row.spentAmount)}</p>
+                  <p className="text-[var(--muted)]">{formatCurrency(row.remainingAmount)}</p>
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+async function fetchSection<T>(url: string, signal?: AbortSignal): Promise<AsyncState<T>> {
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+      signal,
+      headers: {
+        Accept: "application/json; charset=utf-8",
+      },
+    });
+
+    const payload = (await response.json()) as { data?: T; error?: string };
+    if (!response.ok || payload.data === undefined) {
+      return {
+        data: null,
+        loading: false,
+        error: payload.error || "تعذر تحميل البيانات.",
+      };
+    }
+
+    return {
+      data: payload.data,
+      loading: false,
+      error: "",
+    };
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      return { data: null, loading: false, error: "" };
+    }
+
+    return {
+      data: null,
+      loading: false,
+      error: error instanceof Error ? error.message : "تعذر تحميل البيانات.",
+    };
+  }
+}
+
+function buildCsvRows(
+  activeTab: ReportTab,
+  data: {
+    overview: OverviewData | null;
+    patients: PatientsData | null;
+    services: ServicesData | null;
+    pharmacy: PharmacyData | null;
+    finance: FinanceData | null;
+    search: SearchResult[] | null;
+  },
+) {
+  if (activeTab === "patients" && data.patients) {
+    return data.patients.topCostCases.map((row) => ({
+      patient_name: row.patientName,
+      case_type: row.caseType,
+      approved_amount: row.approvedAmount,
+      spent_amount: row.spentAmount,
+      remaining_amount: row.remainingAmount,
+      financial_status: row.financialStatus,
+    }));
+  }
+
+  if (activeTab === "services" && data.services) {
+    return data.services.topServices.map((row) => ({
+      service_name: row.serviceName,
+      category: row.category,
+      quantity: row.quantity,
+      total_cost: row.totalCost,
+    }));
+  }
+
+  if (activeTab === "pharmacy" && data.pharmacy) {
+    return data.pharmacy.topMedicines.map((row) => ({
+      medicine_name: row.medicineName,
+      quantity: row.quantity,
+      total_cost: row.totalCost,
+      prescriptions: row.prescriptions,
+    }));
+  }
+
+  if (activeTab === "finance" && data.finance) {
+    return data.finance.recentTransactions.map((row) => ({
+      patient_name: row.patientName || "",
+      amount: row.amount,
+      account: `${row.account.name} - ${row.account.code}`,
+      cost_center: row.costCenter?.name || "",
+      date: row.date,
+    }));
+  }
+
+  if (activeTab === "search" && data.search) {
+    return data.search.map((row) => ({
+      patient_name: row.patientName,
+      diagnosis: row.diagnosis,
+      total_approved: row.totalApproved,
+      total_spent: row.totalSpent,
+      remaining: row.remaining,
+    }));
+  }
+
+  if (activeTab === "overview" && data.overview) {
+    return [
+      {
+        total_patients: data.overview.overview.totalPatients,
+        total_cases: data.overview.overview.totalCases,
+        total_approvals: data.overview.overview.totalApprovals,
+        total_expenses: data.overview.overview.totalExpenses,
+        total_remaining: data.overview.overview.totalRemaining,
+      },
+    ];
+  }
+
+  return [];
+}
+
+function downloadCsv(filename: string, rows: Array<Record<string, string | number>>) {
+  const headers = Object.keys(rows[0]);
+  const content = [
+    headers.join(","),
+    ...rows.map((row) =>
+      headers
+        .map((header) => {
+          const value = String(row[header] ?? "");
+          return `"${value.replaceAll('"', '""')}"`;
+        })
+        .join(","),
+    ),
+  ].join("\n");
+
+  const blob = new Blob(["\uFEFF" + content], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 function formatCurrency(value: number) {
@@ -233,3 +927,16 @@ function formatCurrency(value: number) {
     maximumFractionDigits: 0,
   }).format(value || 0);
 }
+
+function formatDate(value: string) {
+  return new Date(value).toLocaleString("ar-YE", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+const fieldClass =
+  "w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)]/60";
