@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { jsonUtf8 } from "@/lib/api-response";
 import { getAuthenticatedUser, requireApiAccess } from "@/lib/guards";
 import { canUserPerform } from "@/lib/permissions";
 import { hashPassword } from "@/lib/password";
@@ -11,7 +12,7 @@ interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-function mapPermission(permission: {
+type RawPermission = {
   id: number;
   userId: number;
   module: string;
@@ -23,15 +24,9 @@ function mapPermission(permission: {
   canExport: boolean;
   createdAt: Date;
   updatedAt: Date;
-}) {
-  return {
-    ...permission,
-    createdAt: permission.createdAt.toISOString(),
-    updatedAt: permission.updatedAt.toISOString(),
-  };
-}
+};
 
-function mapUser(user: {
+type RawUser = {
   id: number;
   employeeNumber: string;
   name: string;
@@ -52,20 +47,29 @@ function mapUser(user: {
   profileImageUrl: string | null;
   createdAt: Date;
   lastLoginAt: Date | null;
-  permissions: Array<{
-    id: number;
-    userId: number;
-    module: string;
-    canRead: boolean;
-    canCreate: boolean;
-    canUpdate: boolean;
-    canDelete: boolean;
-    canApprove: boolean;
-    canExport: boolean;
-    createdAt: Date;
-    updatedAt: Date;
-  }>;
-}) {
+  permissions: RawPermission[];
+};
+
+function mapPermission(permission: RawPermission) {
+  return {
+    id: permission.id,
+    userId: permission.userId,
+    module: permission.module,
+    canRead: permission.canRead,
+    canCreate: permission.canCreate,
+    canUpdate: permission.canUpdate,
+    canDelete: permission.canDelete,
+    canApprove: permission.canApprove,
+    canExport: permission.canExport,
+    createdAt: permission.createdAt.toISOString(),
+    updatedAt: permission.updatedAt.toISOString(),
+  };
+}
+
+function mapUser(user: RawUser) {
+  const permissions = user.permissions.map(mapPermission);
+  const readableModules = permissions.filter((permission) => permission.canRead).map((permission) => permission.module);
+
   return {
     id: user.id,
     employeeNumber: user.employeeNumber,
@@ -87,8 +91,114 @@ function mapUser(user: {
     profileImageUrl: user.profileImageUrl,
     createdAt: user.createdAt.toISOString(),
     lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
-    permissions: user.permissions.map(mapPermission),
+    permissions,
+    permissionsSummary: {
+      modulesCount: permissions.length,
+      readableModules,
+      readableCount: readableModules.length,
+    },
   };
+}
+
+function normalizeUserError() {
+  return "تعذر تحميل بيانات المستخدم حاليًا.";
+}
+
+function findUserById(numericId: number) {
+  return prisma.user.findUnique({
+    where: { id: numericId },
+    select: {
+      id: true,
+      employeeNumber: true,
+      name: true,
+      username: true,
+      phone: true,
+      email: true,
+      role: true,
+      jobTitle: true,
+      branch: true,
+      department: true,
+      employmentStatus: true,
+      accountStatus: true,
+      phoneVerified: true,
+      firstLoginCompleted: true,
+      mustChangePassword: true,
+      approvalNotes: true,
+      notes: true,
+      profileImageUrl: true,
+      createdAt: true,
+      lastLoginAt: true,
+      permissions: {
+        orderBy: { module: "asc" },
+        select: {
+          id: true,
+          userId: true,
+          module: true,
+          canRead: true,
+          canCreate: true,
+          canUpdate: true,
+          canDelete: true,
+          canApprove: true,
+          canExport: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      },
+    },
+  });
+}
+
+export async function GET(request: NextRequest, context: RouteContext) {
+  const actor = await requireApiAccess(request, "users", "read");
+  if (actor instanceof NextResponse) {
+    return actor;
+  }
+
+  const { id } = await context.params;
+  const numericId = Number(id);
+  if (!Number.isFinite(numericId)) {
+    return jsonUtf8({ error: "معرف المستخدم غير صالح." }, { status: 400 });
+  }
+
+  try {
+    const [user, recentActivity] = await prisma.$transaction([
+      findUserById(numericId),
+      prisma.auditLog.findMany({
+        where: { actorId: numericId },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+        select: {
+          id: true,
+          action: true,
+          module: true,
+          entityId: true,
+          entityName: true,
+          details: true,
+          actorId: true,
+          actorName: true,
+          actorRole: true,
+          createdAt: true,
+        },
+      }),
+    ]);
+
+    if (!user) {
+      return jsonUtf8({ error: "المستخدم غير موجود." }, { status: 404 });
+    }
+
+    return jsonUtf8({
+      data: {
+        ...mapUser(user),
+        recentActivity: recentActivity.map((entry) => ({
+          ...entry,
+          createdAt: entry.createdAt.toISOString(),
+        })),
+      },
+    });
+  } catch (error) {
+    console.error("Error fetching user details:", error);
+    return jsonUtf8({ error: normalizeUserError() }, { status: 500 });
+  }
 }
 
 export async function PUT(request: NextRequest, context: RouteContext) {
@@ -97,13 +207,13 @@ export async function PUT(request: NextRequest, context: RouteContext) {
   const body = await request.json();
 
   if (!Number.isFinite(numericId)) {
-    return NextResponse.json({ message: "معرف غير صحيح." }, { status: 400 });
+    return jsonUtf8({ message: "معرف غير صحيح." }, { status: 400 });
   }
 
   const parsed = userUpdateSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json(
-      { message: parsed.error.issues[0]?.message ?? "بيانات الموظف غير صالحة." },
+    return jsonUtf8(
+      { message: parsed.error.issues[0]?.message ?? "بيانات المستخدم غير صالحة." },
       { status: 400 },
     );
   }
@@ -114,7 +224,7 @@ export async function PUT(request: NextRequest, context: RouteContext) {
   });
 
   if (!existingUser) {
-    return NextResponse.json({ message: "الموظف غير موجود." }, { status: 404 });
+    return jsonUtf8({ message: "المستخدم غير موجود." }, { status: 404 });
   }
 
   const actor = await getAuthenticatedUser(request, { allowPending: true });
@@ -135,7 +245,7 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       actor.accountStatus === "بانتظار موافقة مدير النظام");
 
   if (!canManageUsers && !isOnboardingSafeUpdate) {
-    return NextResponse.json(
+    return jsonUtf8(
       { message: "ليس لديك صلاحية لتعديل هذا الحساب." },
       { status: 403 },
     );
@@ -209,17 +319,52 @@ export async function PUT(request: NextRequest, context: RouteContext) {
             }
           : undefined,
       },
-      include: {
-        permissions: true,
+      select: {
+        id: true,
+        employeeNumber: true,
+        name: true,
+        username: true,
+        phone: true,
+        email: true,
+        role: true,
+        jobTitle: true,
+        branch: true,
+        department: true,
+        employmentStatus: true,
+        accountStatus: true,
+        phoneVerified: true,
+        firstLoginCompleted: true,
+        mustChangePassword: true,
+        approvalNotes: true,
+        notes: true,
+        profileImageUrl: true,
+        createdAt: true,
+        lastLoginAt: true,
+        permissions: {
+          orderBy: { module: "asc" },
+          select: {
+            id: true,
+            userId: true,
+            module: true,
+            canRead: true,
+            canCreate: true,
+            canUpdate: true,
+            canDelete: true,
+            canApprove: true,
+            canExport: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+        },
       },
     });
 
-    return NextResponse.json(mapUser(updatedUser));
+    return jsonUtf8({ data: mapUser(updatedUser) });
   } catch (error) {
     console.error("Database error during update:", error);
-    return NextResponse.json(
-      { message: "حدث خطأ أثناء التحديث في قاعدة البيانات." },
-      { status: 500 }
+    return jsonUtf8(
+      { message: "حدث خطأ أثناء تحديث بيانات المستخدم." },
+      { status: 500 },
     );
   }
 }
@@ -234,7 +379,7 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
   const numericId = Number(id);
 
   if (!Number.isFinite(numericId)) {
-    return NextResponse.json({ message: "معرف غير صحيح." }, { status: 400 });
+    return jsonUtf8({ message: "معرف غير صحيح." }, { status: 400 });
   }
 
   try {
@@ -242,12 +387,12 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
       where: { id: numericId },
     });
 
-    return NextResponse.json({ ok: true });
+    return jsonUtf8({ ok: true });
   } catch (error) {
     console.error("Database error during delete:", error);
-    return NextResponse.json(
-      { message: "حدث خطأ أثناء الحذف من قاعدة البيانات. يرجى التأكد من الاتصال." },
-      { status: 500 }
+    return jsonUtf8(
+      { message: "حدث خطأ أثناء حذف المستخدم من قاعدة البيانات." },
+      { status: 500 },
     );
   }
 }

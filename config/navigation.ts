@@ -71,7 +71,7 @@ export const navigationGroups: NavigationGroup[] = [
       {
         section: "employees",
         label: "المستخدمون",
-        href: SECTION_PATHS.employees,
+        href: "/users",
         icon: sectionIcons.employees,
         shortLabel: "المستخدمون",
       },
@@ -206,6 +206,8 @@ export function getPageTitle(pathname: string) {
   if (pathname.startsWith("/pharmacy")) return "الصيدلية";
   if (pathname.startsWith("/finance")) return "المالية";
   if (pathname.startsWith("/reports")) return "التقارير";
+  if (pathname.startsWith("/users/")) return "تفاصيل المستخدم";
+  if (pathname.startsWith("/users")) return "إدارة المستخدمين والصلاحيات";
   if (pathname.startsWith("/employees")) return "المستخدمون";
   if (pathname.startsWith("/settings")) return "الإعدادات";
   if (pathname.startsWith("/hospital-services")) return "تعريف الخدمات الطبية";

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { jsonUtf8 } from "@/lib/api-response";
 import { requireApiAccess } from "@/lib/guards";
 import { hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
@@ -6,7 +7,10 @@ import { userCreateSchema } from "@/lib/validators/user";
 
 export const runtime = "nodejs";
 
-function mapPermission(permission: {
+const DEFAULT_USERS_LIMIT = 60;
+const MAX_USERS_LIMIT = 120;
+
+type RawPermission = {
   id: number;
   userId: number;
   module: string;
@@ -18,15 +22,9 @@ function mapPermission(permission: {
   canExport: boolean;
   createdAt: Date;
   updatedAt: Date;
-}) {
-  return {
-    ...permission,
-    createdAt: permission.createdAt.toISOString(),
-    updatedAt: permission.updatedAt.toISOString(),
-  };
-}
+};
 
-function mapUser(user: {
+type RawUser = {
   id: number;
   employeeNumber: string;
   name: string;
@@ -47,20 +45,36 @@ function mapUser(user: {
   lastLoginAt: Date | null;
   profileImageUrl: string | null;
   createdAt: Date;
-  permissions: Array<{
-    id: number;
-    userId: number;
-    module: string;
-    canRead: boolean;
-    canCreate: boolean;
-    canUpdate: boolean;
-    canDelete: boolean;
-    canApprove: boolean;
-    canExport: boolean;
-    createdAt: Date;
-    updatedAt: Date;
-  }>;
-}) {
+  permissions: RawPermission[];
+};
+
+function mapPermission(permission: RawPermission) {
+  return {
+    id: permission.id,
+    userId: permission.userId,
+    module: permission.module,
+    canRead: permission.canRead,
+    canCreate: permission.canCreate,
+    canUpdate: permission.canUpdate,
+    canDelete: permission.canDelete,
+    canApprove: permission.canApprove,
+    canExport: permission.canExport,
+    createdAt: permission.createdAt.toISOString(),
+    updatedAt: permission.updatedAt.toISOString(),
+  };
+}
+
+function summarizePermissions(permissions: RawPermission[]) {
+  const readableModules = permissions.filter((permission) => permission.canRead).map((permission) => permission.module);
+
+  return {
+    modulesCount: permissions.length,
+    readableModules,
+    readableCount: readableModules.length,
+  };
+}
+
+function mapUser(user: RawUser) {
   return {
     id: user.id,
     employeeNumber: user.employeeNumber,
@@ -83,7 +97,61 @@ function mapUser(user: {
     profileImageUrl: user.profileImageUrl,
     createdAt: user.createdAt.toISOString(),
     permissions: user.permissions.map(mapPermission),
+    permissionsSummary: summarizePermissions(user.permissions),
   };
+}
+
+function buildStatusCounters(
+  records: Array<{
+    accountStatus: string;
+    employmentStatus: string;
+  }>,
+) {
+  let active = 0;
+  let suspended = 0;
+  let pending = 0;
+  let temporarilyLocked = 0;
+
+  for (const record of records) {
+    const accountStatus = record.accountStatus || "";
+    const employmentStatus = record.employmentStatus || "";
+
+    if (accountStatus.includes("نش")) {
+      active += 1;
+    }
+
+    if (accountStatus.includes("موقوف")) {
+      suspended += 1;
+    }
+
+    if (
+      accountStatus.includes("جديد") ||
+      accountStatus.includes("بانتظار") ||
+      accountStatus.includes("موافقة")
+    ) {
+      pending += 1;
+    }
+
+    if (employmentStatus.includes("مؤقت")) {
+      temporarilyLocked += 1;
+    }
+  }
+
+  return {
+    active,
+    suspended,
+    pending,
+    temporarilyLocked,
+  };
+}
+
+function normalizeUsersError(error: unknown) {
+  const message = error instanceof Error ? error.message : "";
+  if (message.includes("prisma")) {
+    return "تعذر تحميل المستخدمين حاليًا. يرجى المحاولة بعد لحظات.";
+  }
+
+  return "تعذر تحميل المستخدمين حاليًا. يرجى المحاولة بعد لحظات.";
 }
 
 export async function GET(request: NextRequest) {
@@ -92,14 +160,115 @@ export async function GET(request: NextRequest) {
     return actor;
   }
 
-  const users = await prisma.user.findMany({
-    orderBy: { createdAt: "asc" },
-    include: {
-      permissions: true,
-    },
-  });
+  const { searchParams } = new URL(request.url);
+  const q = searchParams.get("q")?.trim() || "";
+  const role = searchParams.get("role")?.trim() || "";
+  const status = searchParams.get("status")?.trim() || "";
+  const takeParam = Number.parseInt(searchParams.get("take") || "", 10);
+  const take =
+    Number.isFinite(takeParam) && takeParam > 0
+      ? Math.min(takeParam, MAX_USERS_LIMIT)
+      : DEFAULT_USERS_LIMIT;
 
-  return NextResponse.json(users.map(mapUser));
+  const where = {
+    ...(role ? { role } : {}),
+    ...(status ? { accountStatus: status } : {}),
+    ...(q
+      ? {
+          OR: [
+            { name: { contains: q } },
+            { username: { contains: q } },
+            { email: { contains: q } },
+            { phone: { contains: q } },
+            { employeeNumber: { contains: q } },
+            { department: { contains: q } },
+            { jobTitle: { contains: q } },
+            { branch: { contains: q } },
+          ],
+        }
+      : {}),
+  };
+
+  try {
+    const [users, statsSource, roles] = await prisma.$transaction([
+      prisma.user.findMany({
+        where,
+        orderBy: [{ accountStatus: "asc" }, { name: "asc" }],
+        take,
+        select: {
+          id: true,
+          employeeNumber: true,
+          name: true,
+          username: true,
+          phone: true,
+          email: true,
+          role: true,
+          jobTitle: true,
+          branch: true,
+          department: true,
+          employmentStatus: true,
+          accountStatus: true,
+          phoneVerified: true,
+          firstLoginCompleted: true,
+          mustChangePassword: true,
+          approvalNotes: true,
+          notes: true,
+          lastLoginAt: true,
+          profileImageUrl: true,
+          createdAt: true,
+          permissions: {
+            orderBy: { module: "asc" },
+            select: {
+              id: true,
+              userId: true,
+              module: true,
+              canRead: true,
+              canCreate: true,
+              canUpdate: true,
+              canDelete: true,
+              canApprove: true,
+              canExport: true,
+              createdAt: true,
+              updatedAt: true,
+            },
+          },
+        },
+      }),
+      prisma.user.findMany({
+        select: {
+          accountStatus: true,
+          employmentStatus: true,
+        },
+      }),
+      prisma.user.groupBy({
+        by: ["role"],
+        orderBy: {
+          role: "asc",
+        },
+      }),
+    ]);
+
+    const counters = buildStatusCounters(statsSource);
+
+    return jsonUtf8({
+      data: users.map(mapUser),
+      meta: {
+        limit: take,
+        count: users.length,
+        stats: {
+          totalUsers: statsSource.length,
+          activeUsers: counters.active,
+          suspendedUsers: counters.suspended,
+          pendingUsers: counters.pending,
+          temporarilyLockedUsers: counters.temporarilyLocked,
+          rolesCount: roles.length,
+        },
+      },
+    });
+  } catch (error) {
+    console.error("Error fetching users:", error);
+    return jsonUtf8({ error: normalizeUsersError(error) }, { status: 500 });
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -108,21 +277,21 @@ export async function POST(request: NextRequest) {
     return actor;
   }
 
-  const body = await request.json();
-  const parsed = userCreateSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { message: parsed.error.issues[0]?.message ?? "بيانات الموظف غير صالحة." },
-      { status: 400 },
-    );
-  }
-
-  const payload = parsed.data;
-  const username = payload.username.trim().toLowerCase();
-  const passwordHash = await hashPassword(payload.password?.trim() || "123456");
-  const count = await prisma.user.count();
-
   try {
+    const body = await request.json();
+    const parsed = userCreateSchema.safeParse(body);
+    if (!parsed.success) {
+      return jsonUtf8(
+        { message: parsed.error.issues[0]?.message ?? "بيانات المستخدم غير صالحة." },
+        { status: 400 },
+      );
+    }
+
+    const payload = parsed.data;
+    const username = payload.username.trim().toLowerCase();
+    const passwordHash = await hashPassword(payload.password?.trim() || "123456");
+    const count = await prisma.user.count();
+
     const createdUser = await prisma.user.create({
       data: {
         employeeNumber: `EMP-${String(count + 1).padStart(4, "0")}`,
@@ -157,17 +326,49 @@ export async function POST(request: NextRequest) {
             }
           : undefined,
       },
-      include: {
-        permissions: true,
+      select: {
+        id: true,
+        employeeNumber: true,
+        name: true,
+        username: true,
+        phone: true,
+        email: true,
+        role: true,
+        jobTitle: true,
+        branch: true,
+        department: true,
+        employmentStatus: true,
+        accountStatus: true,
+        phoneVerified: true,
+        firstLoginCompleted: true,
+        mustChangePassword: true,
+        approvalNotes: true,
+        notes: true,
+        lastLoginAt: true,
+        profileImageUrl: true,
+        createdAt: true,
+        permissions: {
+          orderBy: { module: "asc" },
+          select: {
+            id: true,
+            userId: true,
+            module: true,
+            canRead: true,
+            canCreate: true,
+            canUpdate: true,
+            canDelete: true,
+            canApprove: true,
+            canExport: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+        },
       },
     });
 
-    return NextResponse.json(mapUser(createdUser), { status: 201 });
+    return jsonUtf8({ data: mapUser(createdUser) }, { status: 201 });
   } catch (error) {
-    console.error("Database error:", error);
-    return NextResponse.json(
-      { message: "حدث خطأ أثناء الاتصال بقاعدة البيانات. تأكد من إعدادات الاتصال." },
-      { status: 500 }
-    );
+    console.error("Error creating user:", error);
+    return jsonUtf8({ error: "تعذر إنشاء المستخدم حاليًا." }, { status: 500 });
   }
 }

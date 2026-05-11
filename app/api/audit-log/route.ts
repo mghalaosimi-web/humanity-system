@@ -1,45 +1,50 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth } from "@/lib/guards";
+import { jsonUtf8 } from "@/lib/api-response";
+import { requireApiAccess } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 50;
+
+function normalizeAuditError() {
+  return "تعذر تحميل سجل النشاط حاليًا.";
+}
+
 export async function GET(request: NextRequest) {
-  const user = await requireAuth(request).catch(() => null);
-  if (user instanceof NextResponse || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  // Permissions
-  const isManager = user.role === "مدير النظام";
-  const isOwner = user.role === "مالك النظام";
-  const isAdmin = user.role === "نائب المدير";
-
-  if (!isManager && !isOwner && !isAdmin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  let actor = await requireApiAccess(request, "activity", "read");
+  if (actor instanceof NextResponse) {
+    actor = await requireApiAccess(request, "users", "read");
+    if (actor instanceof NextResponse) {
+      return actor;
+    }
   }
 
   const { searchParams } = new URL(request.url);
-  const page = parseInt(searchParams.get("page") || "1");
-  const limit = parseInt(searchParams.get("limit") || "20");
-  const action = searchParams.get("action");
-  const moduleName = searchParams.get("module");
-  const userIdStr = searchParams.get("userId");
+  const page = Math.max(Number.parseInt(searchParams.get("page") || "1", 10), 1);
+  const requestedLimit = Number.parseInt(searchParams.get("limit") || String(DEFAULT_LIMIT), 10);
+  const limit = Number.isFinite(requestedLimit)
+    ? Math.min(Math.max(requestedLimit, 1), MAX_LIMIT)
+    : DEFAULT_LIMIT;
+  const action = searchParams.get("action")?.trim() || "";
+  const moduleName = searchParams.get("module")?.trim() || "";
+  const userIdStr = searchParams.get("userId")?.trim() || "";
+  const userId = Number.parseInt(userIdStr, 10);
 
   const skip = (page - 1) * limit;
-  const where: any = {};
-
-  if (action) where.action = action;
-  if (userIdStr) where.actorId = parseInt(userIdStr);
-  
-  // Admin only sees their own module. In this basic setup, if Admin, we might restrict module. 
-  // But wait, what module does Admin own? Usually everything except settings maybe. We will just filter if passed.
-  if (moduleName) where.module = moduleName;
+  const where = {
+    ...(action ? { action } : {}),
+    ...(moduleName ? { module: moduleName } : {}),
+    ...(Number.isFinite(userId) ? { actorId: userId } : {}),
+  };
 
   try {
     const [total, data] = await Promise.all([
       prisma.auditLog.count({ where }),
       prisma.auditLog.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: { createdAt: "desc" },
         skip,
         take: limit,
         select: {
@@ -51,22 +56,26 @@ export async function GET(request: NextRequest) {
           details: true,
           actorId: true,
           actorName: true,
-          ipAddress: true,
-          createdAt: true
-        }
-      })
+          actorRole: true,
+          createdAt: true,
+        },
+      }),
     ]);
 
-    return NextResponse.json({
-      data,
+    return jsonUtf8({
+      data: data.map((entry) => ({
+        ...entry,
+        createdAt: entry.createdAt.toISOString(),
+      })),
       meta: {
         total,
         page,
         limit,
-        totalPages: Math.ceil(total / limit)
-      }
+        totalPages: Math.ceil(total / limit),
+      },
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: "Failed to fetch audit logs" }, { status: 500 });
+  } catch (error) {
+    console.error("Error fetching audit logs:", error);
+    return jsonUtf8({ error: normalizeAuditError() }, { status: 500 });
   }
 }

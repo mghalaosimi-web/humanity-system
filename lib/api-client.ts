@@ -116,20 +116,55 @@ export async function verifyVerificationCode(userId: number, code: string) {
 }
 
 export async function fetchUsers() {
-  return requestJson<AppUser[]>("/api/users", { method: "GET" });
+  const payload = await requestJson<{ data?: AppUser[] } | AppUser[]>("/api/users", { method: "GET" });
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+  return Array.isArray(payload.data) ? payload.data : [];
 }
 
 export async function createUser(user: Record<string, unknown>) {
-  return requestJson<AppUser>("/api/users", {
+  const payload = await requestJson<{ data?: AppUser } | AppUser>("/api/users", {
     method: "POST",
     body: JSON.stringify(user),
   });
+  if ("data" in payload && payload.data) {
+    return payload.data;
+  }
+  return payload as AppUser;
 }
 
 export async function updateUser(id: number, user: Record<string, unknown>) {
-  return requestJson<AppUser>(`/api/users/${id}`, {
+  const payload = await requestJson<{ data?: AppUser } | AppUser>(`/api/users/${id}`, {
     method: "PUT",
     body: JSON.stringify(user),
+  });
+  if ("data" in payload && payload.data) {
+    return payload.data;
+  }
+  return payload as AppUser;
+}
+
+export async function fetchUserDetails<T>(id: number) {
+  const payload = await requestJson<{ data?: T } | T>(`/api/users/${id}`, { method: "GET" });
+  if (payload && typeof payload === "object" && "data" in payload && payload.data) {
+    return payload.data;
+  }
+  return payload as T;
+}
+
+export async function fetchAuditLogEntries<T>(query?: Record<string, string | number | undefined>) {
+  const params = new URLSearchParams();
+  if (query) {
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined && value !== null && String(value).trim()) {
+        params.set(key, String(value));
+      }
+    }
+  }
+
+  return requestJson<T>(`/api/audit-log${params.toString() ? `?${params.toString()}` : ""}`, {
+    method: "GET",
   });
 }
 
