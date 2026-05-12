@@ -157,15 +157,26 @@ function findUserById(numericId: number) {
 }
 
 export async function GET(request: NextRequest, context: RouteContext) {
-  const actor = await requireApiAccess(request, "users", "read");
-  if (actor instanceof NextResponse) {
-    return actor;
-  }
-
   const { id } = await context.params;
   const numericId = Number(id);
   if (!Number.isFinite(numericId)) {
     return jsonUtf8({ error: "معرف المستخدم غير صالح." }, { status: 400 });
+  }
+
+  const actor = await getAuthenticatedUser(request, { allowPending: true });
+  if (actor instanceof NextResponse) {
+    return actor;
+  }
+
+  const canViewUsers = canUserPerform(
+    actor as unknown as Parameters<typeof canUserPerform>[0],
+    "employees",
+    "read",
+  );
+  const canViewOwnAllowances = await actorHasAnyPermissionKey(actor, ["employeeAllowances.viewOwn"]);
+
+  if (!canViewUsers && !(actor.id === numericId && canViewOwnAllowances)) {
+    return jsonUtf8({ error: "ليس لديك صلاحية لعرض هذا المستخدم." }, { status: 403 });
   }
 
   try {

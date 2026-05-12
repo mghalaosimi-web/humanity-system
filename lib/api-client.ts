@@ -539,15 +539,39 @@ export async function deleteHospitalService(id: number) {
   });
 }
 
-export async function fetchEmployeeAllowances() {
-  return requestJson<EmployeeAllowanceRecord[]>("/api/employee-allowances", { method: "GET" });
+export async function fetchEmployeeAllowances(query?: Record<string, string | number | undefined>) {
+  const params = new URLSearchParams();
+  if (query) {
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined && value !== null && String(value).trim()) {
+        params.set(key, String(value));
+      }
+    }
+  }
+
+  const payload = await requestJson<{ data?: EmployeeAllowanceRecord[] } | EmployeeAllowanceRecord[]>(
+    `/api/employee-allowances${params.toString() ? `?${params.toString()}` : ""}`,
+    { method: "GET" },
+  );
+
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+
+  return Array.isArray(payload.data) ? payload.data : [];
 }
 
 export async function createEmployeeAllowance(payload: Record<string, unknown>) {
-  return requestJson<EmployeeAllowanceRecord>("/api/employee-allowances", {
+  const response = await requestJson<{ data?: EmployeeAllowanceRecord } | EmployeeAllowanceRecord>("/api/employee-allowances", {
     method: "POST",
     body: JSON.stringify(payload),
   });
+
+  if (response && typeof response === "object" && "data" in response && response.data) {
+    return response.data;
+  }
+
+  return response as EmployeeAllowanceRecord;
 }
 
 export async function updateEmployeeAllowance(id: number, payload: Record<string, unknown>) {
@@ -561,6 +585,50 @@ export async function deleteEmployeeAllowance(id: number) {
   return requestJson<{ ok: boolean }>(`/api/employee-allowances/${id}`, {
     method: "DELETE",
   });
+}
+
+export async function fetchEmployeeAllowanceSummary<T>(query?: Record<string, string | number | undefined>) {
+  const params = new URLSearchParams();
+  if (query) {
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined && value !== null && String(value).trim()) {
+        params.set(key, String(value));
+      }
+    }
+  }
+
+  const payload = await requestJson<{ data?: T } | T>(
+    `/api/employee-allowances/summary${params.toString() ? `?${params.toString()}` : ""}`,
+    { method: "GET" },
+  );
+
+  if (payload && typeof payload === "object" && "data" in payload && payload.data) {
+    return payload.data;
+  }
+
+  return payload as T;
+}
+
+export async function fetchUserAllowances<T>(id: number, query?: Record<string, string | number | undefined>) {
+  const params = new URLSearchParams();
+  if (query) {
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined && value !== null && String(value).trim()) {
+        params.set(key, String(value));
+      }
+    }
+  }
+
+  const payload = await requestJson<{ data?: T } | T>(
+    `/api/users/${id}/allowances${params.toString() ? `?${params.toString()}` : ""}`,
+    { method: "GET" },
+  );
+
+  if (payload && typeof payload === "object" && "data" in payload && payload.data) {
+    return payload.data;
+  }
+
+  return payload as T;
 }
 
 export async function fetchAccountingCategories() {

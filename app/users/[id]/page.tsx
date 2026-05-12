@@ -6,21 +6,25 @@ import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
 import { useToast } from "@/components/feedback/toast-provider";
 import ProtectedPage from "@/components/layout/protected-page";
+import EmployeeAllowanceModal from "@/components/users/employee-allowance-modal";
 import PermissionCard from "@/components/users/permission-card";
 import {
   createUserInviteLink,
   fetchPermissionCatalog,
   fetchPermissionTemplates,
   fetchUserDetails,
+  fetchUserAllowances,
   patchUserPermissions,
   patchUserStatus,
   resetUserPassword,
   updateUser,
 } from "@/lib/api-client";
+import { getEmployeeAllowanceSourceLabel } from "@/lib/employee-allowances";
 import { OWNER_ROLE, MANAGER_ROLE } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
 import type { AuditLogEntry } from "@/types/audit";
 import type { AppUser } from "@/types/auth";
+import type { EmployeeAllowanceRecord } from "@/types/employee-allowance";
 
 type TabId = "overview" | "permissions" | "activity" | "allowances";
 
@@ -66,6 +70,18 @@ type UserDetailPayload = AppUser & {
   } | null;
 };
 
+type UserAllowancesPayload = {
+  records: EmployeeAllowanceRecord[];
+  summary: {
+    month: number;
+    year: number;
+    monthTotal: number;
+    monthCount: number;
+    yearTotal: number;
+    yearCount: number;
+  };
+};
+
 const tabs: Array<{ id: TabId; label: string }> = [
   { id: "overview", label: "نظرة عامة" },
   { id: "permissions", label: "الصلاحيات" },
@@ -106,8 +122,23 @@ export default function UserDetailsPage({
   const [statusValue, setStatusValue] = useState("active");
   const [passwordMode, setPasswordMode] = useState<"temporary" | "invite">("temporary");
   const [temporaryPassword, setTemporaryPassword] = useState("");
+  const [allowancesData, setAllowancesData] = useState<UserAllowancesPayload | null>(null);
+  const [allowancesLoading, setAllowancesLoading] = useState(false);
+  const [allowancesError, setAllowancesError] = useState("");
+  const [isAllowanceModalOpen, setIsAllowanceModalOpen] = useState(false);
 
   const currentPermissionKeys = user?.permissionKeys ?? user?.mobilePermissions ?? [];
+  const isSelfRecord = user?.id === userId;
+  const canViewOwnAllowances = currentPermissionKeys.includes("employeeAllowances.viewOwn");
+  const canCreateOwnAllowances = currentPermissionKeys.includes("employeeAllowances.createOwn");
+  const canViewAllAllowances =
+    currentPermissionKeys.includes("employeeAllowances.viewAll") ||
+    user?.role === OWNER_ROLE ||
+    user?.role === MANAGER_ROLE;
+  const canCreateAllowanceForEmployee =
+    currentPermissionKeys.includes("employeeAllowances.createForEmployee") ||
+    user?.role === OWNER_ROLE ||
+    user?.role === MANAGER_ROLE;
   const canViewUsers =
     !!user &&
     (currentPermissionKeys.includes("users.view") ||
@@ -115,6 +146,9 @@ export default function UserDetailsPage({
       currentPermissionKeys.includes("roles.view") ||
       user.role === OWNER_ROLE ||
       user.role === MANAGER_ROLE);
+  const canOpenPage = canViewUsers || (isSelfRecord && (canViewOwnAllowances || canCreateOwnAllowances));
+  const canViewAllowanceTab = canViewAllAllowances || (isSelfRecord && canViewOwnAllowances);
+  const canCreateAllowanceHere = canCreateAllowanceForEmployee || (isSelfRecord && canCreateOwnAllowances);
 
   const canManagePermissions =
     !!user &&
@@ -132,7 +166,7 @@ export default function UserDetailsPage({
     (record.roleDefinition?.name !== MANAGER_ROLE || user?.role === OWNER_ROLE || user?.role === MANAGER_ROLE);
 
   useEffect(() => {
-    if (!canViewUsers || !Number.isFinite(userId)) {
+    if (!canOpenPage || !Number.isFinite(userId)) {
       return;
     }
 
@@ -140,11 +174,16 @@ export default function UserDetailsPage({
     setLoading(true);
     setError("");
 
-    Promise.all([
-      fetchUserDetails<UserDetailPayload>(userId),
-      fetchPermissionCatalog<PermissionCatalogModule[]>(),
-      fetchPermissionTemplates<PermissionTemplate[]>(),
-    ])
+    const detailPromise = fetchUserDetails<UserDetailPayload>(userId);
+    const loaders = canViewUsers
+      ? Promise.all([
+          detailPromise,
+          fetchPermissionCatalog<PermissionCatalogModule[]>(),
+          fetchPermissionTemplates<PermissionTemplate[]>(),
+        ])
+      : Promise.all([detailPromise, Promise.resolve([] as PermissionCatalogModule[]), Promise.resolve([] as PermissionTemplate[])]);
+
+    loaders
       .then(([detail, modules, roleTemplates]) => {
         if (!active) {
           return;
@@ -179,13 +218,44 @@ export default function UserDetailsPage({
     return () => {
       active = false;
     };
-  }, [canViewUsers, userId]);
+  }, [canOpenPage, canViewUsers, userId]);
+
+  useEffect(() => {
+    if (!canViewAllowanceTab || activeTab !== "allowances" || !Number.isFinite(userId)) {
+      return;
+    }
+
+    let active = true;
+    setAllowancesLoading(true);
+    setAllowancesError("");
+
+    void fetchUserAllowances<UserAllowancesPayload>(userId)
+      .then((payload) => {
+        if (!active) return;
+        setAllowancesData(payload);
+      })
+      .catch((fetchError) => {
+        if (!active) return;
+        setAllowancesData(null);
+        setAllowancesError(
+          fetchError instanceof Error ? fetchError.message : "تعذر تحميل مبالغ الموظف.",
+        );
+      })
+      .finally(() => {
+        if (active) setAllowancesLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [activeTab, canViewAllowanceTab, userId]);
 
   const roleKeys = record?.rolePermissionKeys ?? [];
   const selectedTemplate = useMemo(
     () => templates.find((template) => template.id === selectedTemplateId) ?? null,
     [selectedTemplateId, templates],
   );
+  const visibleTabs = canViewUsers ? tabs : tabs.filter((tab) => tab.id === "overview" || tab.id === "allowances");
 
   const canEditDetails =
     !!user &&
@@ -359,7 +429,7 @@ export default function UserDetailsPage({
   return (
     <ProtectedPage section="dashboard">
       <div className="page-shell space-y-8">
-        {!canViewUsers ? (
+        {!canOpenPage ? (
           <PermissionDeniedCard />
         ) : (
           <>
@@ -454,7 +524,7 @@ export default function UserDetailsPage({
 
             <section className="glass-panel p-4">
               <div className="flex flex-wrap gap-3">
-                {tabs.map((tab) => (
+                {visibleTabs.map((tab) => (
                   <button
                     key={tab.id}
                     type="button"
@@ -689,12 +759,74 @@ export default function UserDetailsPage({
                 ) : null}
 
                 {activeTab === "allowances" ? (
-                  <section className="glass-panel p-8">
-                    <h2 className="text-2xl font-black text-white">مبالغ الموظف</h2>
-                    <p className="mt-4 max-w-3xl leading-8 text-[var(--muted)]">
-                      سيتم في المرحلة الرابعة تسجيل المبالغ التي يستلمها الموظفون من الإدارة مع
-                      الخصوصية والملخص الشهري.
-                    </p>
+                  <section className="space-y-5">
+                    {!canViewAllowanceTab ? (
+                      <section className="glass-panel p-8">
+                        <h2 className="text-2xl font-black text-white">المبالغ المستلمة</h2>
+                        <p className="mt-4 max-w-3xl leading-8 text-[var(--muted)]">
+                          ليس لديك صلاحية لعرض مبالغ هذا الموظف.
+                        </p>
+                      </section>
+                    ) : (
+                      <>
+                        <section className="glass-panel p-6">
+                          <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+                            <div>
+                              <h2 className="text-2xl font-black text-white">المبالغ المستلمة</h2>
+                              <p className="mt-3 max-w-4xl leading-8 text-[var(--muted)]">
+                                سجل خاص بالمبالغ التي استلمها هذا الموظف مع ملخص شهري وسنوي منفصل عن مالية المرضى والصيدلية.
+                              </p>
+                            </div>
+                            {canCreateAllowanceHere && record ? (
+                              <button
+                                type="button"
+                                onClick={() => setIsAllowanceModalOpen(true)}
+                                className={primaryButtonClassName}
+                              >
+                                تسجيل مبلغ
+                              </button>
+                            ) : null}
+                          </div>
+                        </section>
+
+                        <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                          <InfoCard label="إجمالي هذا الشهر" value={formatCurrency(allowancesData?.summary.monthTotal ?? 0)} />
+                          <InfoCard label="إجمالي السنة" value={formatCurrency(allowancesData?.summary.yearTotal ?? 0)} />
+                          <InfoCard label="عدد سجلات الشهر" value={String(allowancesData?.summary.monthCount ?? 0)} />
+                          <InfoCard label="عدد سجلات السنة" value={String(allowancesData?.summary.yearCount ?? 0)} />
+                        </section>
+
+                        <section className="glass-panel p-6">
+                          {allowancesLoading ? <LoadingBlock label="جارٍ تحميل مبالغ الموظف..." /> : null}
+                          {allowancesError ? <ErrorBanner message={allowancesError} /> : null}
+                          {!allowancesLoading && !allowancesError && !(allowancesData?.records.length) ? (
+                            <EmptyState title="لا توجد مبالغ مسجلة" description="لم يتم العثور على أي مبلغ مسجل لهذا الموظف حتى الآن." />
+                          ) : null}
+                          {!allowancesLoading && !allowancesError && (allowancesData?.records.length ?? 0) > 0 ? (
+                            <div className="space-y-4">
+                              {(allowancesData?.records ?? []).slice(0, 20).map((allowance) => (
+                                <article key={allowance.id} className="rounded-[1.3rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+                                  <div className="flex flex-wrap items-start justify-between gap-3">
+                                    <div>
+                                      <p className="font-black text-white">{formatCurrency(allowance.amount)}</p>
+                                      <p className="mt-2 text-sm text-[var(--muted)]">{formatDate(allowance.receivedAt)}</p>
+                                    </div>
+                                    <span className="rounded-full border border-cyan-400/20 bg-cyan-400/10 px-3 py-1 text-xs font-black text-cyan-100">
+                                      {getEmployeeAllowanceSourceLabel(allowance.sourceType)}
+                                    </span>
+                                  </div>
+                                  <div className="mt-4 grid gap-3 md:grid-cols-2">
+                                    <InfoCard label="من سجّل العملية" value={allowance.createdByName || "غير محدد"} />
+                                    <InfoCard label="البيان" value={allowance.sourceName || "غير محدد"} />
+                                  </div>
+                                  <p className="mt-4 text-sm leading-7 text-[var(--muted)]">{allowance.notes || "لا توجد ملاحظات"}</p>
+                                </article>
+                              ))}
+                            </div>
+                          ) : null}
+                        </section>
+                      </>
+                    )}
                   </section>
                 ) : null}
               </>
@@ -702,6 +834,35 @@ export default function UserDetailsPage({
           </>
         )}
       </div>
+      <EmployeeAllowanceModal
+        key={`user-allowance-${record?.id ?? "none"}-${isAllowanceModalOpen ? "open" : "closed"}`}
+        open={isAllowanceModalOpen}
+        onClose={() => setIsAllowanceModalOpen(false)}
+        employees={
+          record
+            ? [{ id: record.id, name: record.name, role: record.role }]
+            : []
+        }
+        fixedEmployeeId={record?.id}
+        fixedEmployeeName={record?.name}
+        onSaved={(saved) => {
+          setAllowancesData((current) =>
+            current
+              ? {
+                  ...current,
+                  records: [saved, ...current.records],
+                  summary: {
+                    ...current.summary,
+                    monthTotal: current.summary.monthTotal + saved.amount,
+                    monthCount: current.summary.monthCount + 1,
+                    yearTotal: current.summary.yearTotal + saved.amount,
+                    yearCount: current.summary.yearCount + 1,
+                  },
+                }
+              : current,
+          );
+        }}
+      />
     </ProtectedPage>
   );
 }
@@ -748,6 +909,10 @@ function formatDate(value?: string | null) {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);
+}
+
+function formatCurrency(value: number) {
+  return `${new Intl.NumberFormat("ar-YE").format(value || 0)} YER`;
 }
 
 const fieldClassName =

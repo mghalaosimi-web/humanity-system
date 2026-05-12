@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { mapDbEmployeeAllowance, mapEmployeeAllowancePayload } from "@/lib/db-mappers";
-import { requireApiAccess } from "@/lib/guards";
+import { jsonUtf8 } from "@/lib/api-response";
+import { createAuditLog } from "@/lib/audit-server";
+import { normalizeEmployeeAllowanceRecord } from "@/lib/employee-allowances";
+import { getAuthenticatedUser } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
+import { actorHasAnyPermissionKey } from "@/lib/user-access";
 
 export const runtime = "nodejs";
 
@@ -9,55 +12,119 @@ interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
+async function resolveManagerAccess(request: NextRequest) {
+  const actor = await getAuthenticatedUser(request, { allowPending: true });
+  if (actor instanceof NextResponse) {
+    return actor;
+  }
+
+  const canManage =
+    (await actorHasAnyPermissionKey(actor, ["employeeAllowances.createForEmployee", "employeeAllowances.viewAll"])) ||
+    actor.role === "مالك النظام" ||
+    actor.role === "مدير النظام";
+
+  if (!canManage) {
+    return jsonUtf8({ error: "ليس لديك صلاحية لإدارة مبالغ الموظفين." }, { status: 403 });
+  }
+
+  return actor;
+}
+
 export async function PUT(request: NextRequest, context: RouteContext) {
-  const actor = await requireApiAccess(request, "finance", "update");
+  const actor = await resolveManagerAccess(request);
   if (actor instanceof NextResponse) {
     return actor;
   }
 
   const { id } = await context.params;
   const numericId = Number(id);
-  const body = await request.json();
-
   if (!Number.isFinite(numericId)) {
-    return NextResponse.json({ message: "معرف الاعتماد غير صحيح." }, { status: 400 });
+    return jsonUtf8({ error: "معرف السجل غير صالح." }, { status: 400 });
   }
 
-  const allowance = await prisma.employeeAllowance.update({
-    where: { id: numericId },
-    data: mapEmployeeAllowancePayload({
-      ...body,
-      approvedById: actor.id,
-    }),
-    include: {
-      employee: {
-        select: { name: true },
-      },
-      approvedBy: {
-        select: { name: true },
-      },
-    },
-  });
+  try {
+    const body = (await request.json()) as {
+      employeeId?: number;
+      amount?: number;
+      receivedAt?: string;
+      sourceType?: string;
+      sourceName?: string;
+      notes?: string;
+    };
 
-  return NextResponse.json(mapDbEmployeeAllowance(allowance));
+    const amount = Number(body.amount || 0);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return jsonUtf8({ error: "المبلغ يجب أن يكون رقمًا موجبًا." }, { status: 400 });
+    }
+
+    const updated = await prisma.employeeAllowance.update({
+      where: { id: numericId },
+      data: {
+        ...(body.employeeId ? { employeeId: Number(body.employeeId) } : {}),
+        amount,
+        allowanceDate: body.receivedAt ? new Date(body.receivedAt) : undefined,
+        allowanceType: String(body.sourceType || "other").trim() || "other",
+        reason: String(body.sourceName || "").trim(),
+        notes: String(body.notes || "").trim(),
+        approvedById: actor.id,
+      },
+      select: {
+        id: true,
+        employeeId: true,
+        amount: true,
+        allowanceDate: true,
+        reason: true,
+        allowanceType: true,
+        approvedById: true,
+        notes: true,
+        createdAt: true,
+        employee: { select: { name: true } },
+        approvedBy: { select: { name: true } },
+      },
+    });
+
+    await createAuditLog({
+      action: "EMPLOYEE_ALLOWANCE_UPDATED",
+      module: "employeeAllowances",
+      entityType: "employee-allowance",
+      entityId: updated.id,
+      entityName: updated.employee?.name ?? null,
+      actor,
+      details: "تم تحديث سجل مبلغ موظف.",
+    });
+
+    return jsonUtf8({ data: normalizeEmployeeAllowanceRecord(updated) });
+  } catch (error) {
+    console.error("Employee allowance PUT error:", error);
+    return jsonUtf8({ error: "تعذر تحديث سجل مبلغ الموظف." }, { status: 500 });
+  }
 }
 
 export async function DELETE(request: NextRequest, context: RouteContext) {
-  const actor = await requireApiAccess(request, "finance", "delete");
+  const actor = await resolveManagerAccess(request);
   if (actor instanceof NextResponse) {
     return actor;
   }
 
   const { id } = await context.params;
   const numericId = Number(id);
-
   if (!Number.isFinite(numericId)) {
-    return NextResponse.json({ message: "معرف الاعتماد غير صحيح." }, { status: 400 });
+    return jsonUtf8({ error: "معرف السجل غير صالح." }, { status: 400 });
   }
 
-  await prisma.employeeAllowance.delete({
-    where: { id: numericId },
-  });
-
-  return NextResponse.json({ ok: true });
+  try {
+    await prisma.employeeAllowance.delete({ where: { id: numericId } });
+    await createAuditLog({
+      action: "EMPLOYEE_ALLOWANCE_DELETED",
+      module: "employeeAllowances",
+      entityType: "employee-allowance",
+      entityId: numericId,
+      actor,
+      details: "تم حذف سجل مبلغ موظف.",
+    });
+    return jsonUtf8({ ok: true });
+  } catch (error) {
+    console.error("Employee allowance DELETE error:", error);
+    return jsonUtf8({ error: "تعذر حذف سجل مبلغ الموظف." }, { status: 500 });
+  }
 }

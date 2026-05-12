@@ -12,6 +12,7 @@ export type PermissionModuleKey =
   | "services"
   | "reports"
   | "foodBaskets"
+  | "employeeAllowances"
   | "users"
   | "roles"
   | "attachments"
@@ -169,6 +170,18 @@ const permissionModules: PermissionModuleDefinition[] = [
       { key: "foodBaskets.updateDistribution", label: "تعديل حالة التوزيع", description: "تعديل حالة أو مسار التوزيع", module: "foodBaskets", kind: "special" },
       { key: "foodBaskets.uploadProof", label: "رفع إثبات", description: "رفع إثبات التوزيع", module: "foodBaskets", kind: "special" },
       { key: "foodBaskets.printVoucher", label: "طباعة سند", description: "طباعة سند التوزيع", module: "foodBaskets", kind: "special" },
+    ],
+  },
+  {
+    key: "employeeAllowances",
+    label: "مبالغ الموظفين",
+    description: "تسجيل الاستلامات الشهرية الخاصة بالموظفين مع خصوصية كاملة.",
+    permissions: [
+      { key: "employeeAllowances.viewOwn", label: "عرض سجلاتي", description: "عرض السجلات الخاصة بالمستخدم نفسه", module: "employeeAllowances", kind: "core" },
+      { key: "employeeAllowances.createOwn", label: "تسجيل لنفسي", description: "تسجيل مبلغ مستلم للحساب الحالي", module: "employeeAllowances", kind: "special" },
+      { key: "employeeAllowances.viewAll", label: "عرض الكل", description: "عرض جميع سجلات الموظفين", module: "employeeAllowances", kind: "core" },
+      { key: "employeeAllowances.createForEmployee", label: "تسجيل لموظف", description: "تسجيل مبلغ لموظف آخر", module: "employeeAllowances", kind: "special" },
+      { key: "employeeAllowances.export", label: "تصدير", description: "تصدير سجل مبالغ الموظفين", module: "employeeAllowances", kind: "core" },
     ],
   },
   {
@@ -357,6 +370,8 @@ export const DEFAULT_ROLE_TEMPLATES: StoredRoleDefinition[] = [
       "finance.view",
       "finance.addApproval",
       "finance.addExpense",
+      "employeeAllowances.viewOwn",
+      "employeeAllowances.createOwn",
       "reports.view",
       "reports.print",
       "attachments.view",
@@ -385,6 +400,8 @@ export const DEFAULT_ROLE_TEMPLATES: StoredRoleDefinition[] = [
       "finance.addExpense",
       "finance.reviewOverride",
       "finance.extraApproval",
+      "employeeAllowances.viewOwn",
+      "employeeAllowances.createOwn",
       "reports.view",
       "reports.export",
       "patients.view",
@@ -405,6 +422,8 @@ export const DEFAULT_ROLE_TEMPLATES: StoredRoleDefinition[] = [
       "pharmacy.edit",
       "pharmacy.dispense",
       "pharmacy.directDispense",
+      "employeeAllowances.viewOwn",
+      "employeeAllowances.createOwn",
       "patients.view",
       "patients.addService",
       "reports.view",
@@ -427,6 +446,8 @@ export const DEFAULT_ROLE_TEMPLATES: StoredRoleDefinition[] = [
       "patients.addService",
       "patients.uploadAttachment",
       "patients.printInvoice",
+      "employeeAllowances.viewOwn",
+      "employeeAllowances.createOwn",
       "services.view",
       "attachments.view",
       "attachments.upload",
@@ -447,6 +468,8 @@ export const DEFAULT_ROLE_TEMPLATES: StoredRoleDefinition[] = [
       "finance.view",
       "reports.view",
       "foodBaskets.view",
+      "employeeAllowances.viewOwn",
+      "employeeAllowances.createOwn",
       "attachments.view",
       "auditLog.view",
       "notifications.view",
@@ -469,6 +492,8 @@ export const DEFAULT_ROLE_TEMPLATES: StoredRoleDefinition[] = [
       "foodBaskets.updateDistribution",
       "foodBaskets.uploadProof",
       "foodBaskets.printVoucher",
+      "employeeAllowances.viewOwn",
+      "employeeAllowances.createOwn",
       "reports.view",
     ]),
     createdAt: nowIso(),
@@ -486,6 +511,8 @@ export const DEFAULT_ROLE_TEMPLATES: StoredRoleDefinition[] = [
       "attachments.upload",
       "attachments.delete",
       "attachments.setPrimary",
+      "employeeAllowances.viewOwn",
+      "employeeAllowances.createOwn",
       "patients.uploadAttachment",
     ]),
     createdAt: nowIso(),
@@ -502,6 +529,8 @@ export const DEFAULT_ROLE_TEMPLATES: StoredRoleDefinition[] = [
       "reports.view",
       "reports.print",
       "reports.export",
+      "employeeAllowances.viewOwn",
+      "employeeAllowances.createOwn",
       "auditLog.view",
       "auditLog.export",
     ]),
@@ -659,6 +688,8 @@ function permissionPrefixToLegacyModule(module: PermissionModuleKey): AppSection
       return "reports";
     case "foodBaskets":
       return "foodBaskets";
+    case "employeeAllowances":
+      return null;
     case "users":
     case "roles":
       return "employees";

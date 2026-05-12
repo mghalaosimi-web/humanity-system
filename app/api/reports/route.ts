@@ -16,7 +16,6 @@ export async function GET(request: NextRequest) {
       prisoners,
       pharmacy,
       supplies,
-      allowances,
       foodDistributions,
       services,
       users,
@@ -27,7 +26,6 @@ export async function GET(request: NextRequest) {
       prisma.prisoner.findMany(),
       prisma.pharmacyRecord.findMany(),
       prisma.supply.findMany(),
-      prisma.employeeAllowance.findMany(),
       prisma.foodBasketDistribution.findMany(),
       prisma.hospitalService.findMany(),
       prisma.user.findMany(),
@@ -49,7 +47,6 @@ export async function GET(request: NextRequest) {
     const prisonerUsed = prisoners.reduce((sum, item) => sum + item.usedAmount, 0);
     const pharmacyTotal = pharmacy.reduce((sum, item) => sum + item.price, 0);
     const suppliesTotal = supplies.reduce((sum, item) => sum + item.price, 0);
-    const allowancesTotal = allowances.reduce((sum, item) => sum + item.amount, 0);
     const foodTotal = foodDistributions.reduce((sum, item) => sum + item.totalCost, 0);
 
     const activeUsers = users.filter((item) => item.accountStatus === "نشط").length;
@@ -64,11 +61,10 @@ export async function GET(request: NextRequest) {
       pendingUsers,
       deceasedCases,
       totalApproved: caseApprovals + prisonerApproved,
-      totalUsed: caseExpenses + deathExpenses + prisonerUsed + pharmacyTotal + suppliesTotal + allowancesTotal + foodTotal,
+      totalUsed: caseExpenses + deathExpenses + prisonerUsed + pharmacyTotal + suppliesTotal + foodTotal,
       deathExpenses,
       pharmacyTotal,
       suppliesTotal,
-      allowancesTotal,
       foodTotal,
       dailyReportsCount,
       activeHospitalServices: services.filter((item) => item.isActive).length,

@@ -271,6 +271,7 @@ type DbEmployeeAllowance = {
   approvedById: number | null;
   notes: string;
   createdAt: Date;
+  updatedAt?: Date;
   employee?: { name: string } | null;
   approvedBy?: { name: string } | null;
 };
@@ -798,11 +799,24 @@ export function mapHospitalServicePayload(body: Record<string, unknown>) {
 }
 
 export function mapDbEmployeeAllowance(record: DbEmployeeAllowance) {
+  const receivedAt = record.allowanceDate.toISOString();
+  const month = record.allowanceDate.getMonth() + 1;
+  const year = record.allowanceDate.getFullYear();
+
   return {
     id: record.id,
     employeeId: record.employeeId,
     employeeName: record.employee?.name ?? null,
     amount: record.amount,
+    currency: "YER",
+    sourceType: record.allowanceType,
+    sourceName: record.reason || null,
+    month,
+    year,
+    receivedAt,
+    createdById: record.approvedById,
+    createdByName: record.approvedBy?.name ?? null,
+    updatedAt: record.updatedAt?.toISOString() ?? null,
     allowanceDate: record.allowanceDate.toISOString(),
     reason: record.reason,
     allowanceType: record.allowanceType,
@@ -814,13 +828,23 @@ export function mapDbEmployeeAllowance(record: DbEmployeeAllowance) {
 }
 
 export function mapEmployeeAllowancePayload(body: Record<string, unknown>) {
+  const receivedAt =
+    body.receivedAt ??
+    body.allowanceDate ??
+    body.date ??
+    null;
+
   return {
     employeeId: Number(body.employeeId ?? 0),
     amount: Number(body.amount ?? 0),
-    allowanceDate: body.allowanceDate ? new Date(String(body.allowanceDate)) : new Date(),
-    reason: String(body.reason ?? "").trim(),
-    allowanceType: String(body.allowanceType ?? "").trim(),
-    approvedById: body.approvedById ? Number(body.approvedById) : null,
+    allowanceDate: receivedAt ? new Date(String(receivedAt)) : new Date(),
+    reason: String(body.reason ?? body.sourceName ?? "").trim(),
+    allowanceType: String(body.allowanceType ?? body.sourceType ?? "other").trim(),
+    approvedById: body.approvedById
+      ? Number(body.approvedById)
+      : body.createdById
+        ? Number(body.createdById)
+        : null,
     notes: String(body.notes ?? "").trim(),
   };
 }

@@ -3,6 +3,15 @@ export interface EmployeeAllowanceRecord {
   employeeId: number;
   employeeName?: string | null;
   amount: number;
+  currency: string;
+  sourceType: string;
+  sourceName?: string | null;
+  month: number;
+  year: number;
+  receivedAt: string;
+  createdById?: number | null;
+  createdByName?: string | null;
+  updatedAt?: string | null;
   allowanceDate: string;
   reason: string;
   allowanceType: string;
