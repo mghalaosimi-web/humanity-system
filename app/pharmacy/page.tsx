@@ -11,6 +11,9 @@ import PaginationControls from "@/components/shared/pagination-controls";
 import SmartSelectWithCreate, {
   type SmartSelectOption,
 } from "@/components/ui/smart-select-with-create";
+import SmartFilterBar from "@/components/shared/smart-filter-bar";
+import DataTable from "@/components/shared/data-table";
+import MobileListCard from "@/components/shared/mobile-list-card";
 import { fetchPatients } from "@/lib/api-client";
 import { canUserPerform } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
@@ -838,29 +841,21 @@ export default function PharmacyPage() {
                   </div>
                 </div>
 
-                <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_220px]">
-                  <Field label="بحث باسم الدواء">
-                    <input
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                      placeholder="ابحث بالاسم أو التصنيف أو المورد"
-                      className={inputClassName}
-                    />
-                  </Field>
-                  <Field label="التصنيف">
-                    <select
-                      value={categoryFilter}
-                      onChange={(event) => setCategoryFilter(event.target.value)}
-                      className={inputClassName}
-                    >
-                      <option value="all">كل التصنيفات</option>
-                      {categories.map((category) => (
-                        <option key={category} value={category}>
-                          {category}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
+                <div className="mt-5">
+                  <SmartFilterBar
+                    searchQuery={search}
+                    onSearchChange={setSearch}
+                    searchPlaceholder="ابحث بالاسم أو التصنيف أو المورد"
+                    filters={[
+                      {
+                        key: "category",
+                        label: "كل التصنيفات",
+                        value: categoryFilter,
+                        onChange: setCategoryFilter,
+                        options: categories.map((cat) => ({ value: cat, label: cat })),
+                      },
+                    ]}
+                  />
                 </div>
 
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm text-[var(--muted)]">
@@ -1248,7 +1243,7 @@ export default function PharmacyPage() {
                 emptyDescription="ستظهر هنا وصفات المرضى المسجلين بعد الصرف."
               >
                 {todayPrescriptions.map((prescription) => (
-                  <article key={prescription.id} className="rounded-[1.4rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+                  <MobileListCard key={prescription.id}>
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <h3 className="font-black">
@@ -1269,7 +1264,7 @@ export default function PharmacyPage() {
                         </span>
                       ))}
                     </div>
-                  </article>
+                  </MobileListCard>
                 ))}
               </RecordsPanel>
 
@@ -1280,7 +1275,7 @@ export default function PharmacyPage() {
                 emptyDescription="سيظهر هنا سجل الصرف المباشر بعد تنفيذ أول عملية."
               >
                 {todayDirectDispenses.map((item) => (
-                  <article key={item.id} className="rounded-[1.4rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+                  <MobileListCard key={item.id}>
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <h3 className="font-black">{item.patientName}</h3>
@@ -1295,7 +1290,7 @@ export default function PharmacyPage() {
                     <p className="mt-2 text-sm text-[var(--muted)]">
                       {item.medicineName} × {item.quantity}
                     </p>
-                  </article>
+                  </MobileListCard>
                 ))}
               </RecordsPanel>
 
@@ -1318,7 +1313,7 @@ export default function PharmacyPage() {
                   </span>
                 </div>
                 {movements.map((movement) => (
-                  <article key={movement.id} className="rounded-[1.4rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+                  <MobileListCard key={movement.id}>
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="font-black">
                         {movement.medicine?.name || `دواء #${movement.medicineId}`}
@@ -1338,7 +1333,7 @@ export default function PharmacyPage() {
                     <p className="mt-2 text-sm text-[var(--muted)]">الكمية: {movement.quantity}</p>
                     <p className="mt-1 text-sm text-[var(--muted)]">{movement.reason || "بدون سبب"}</p>
                     <p className="mt-1 text-xs text-[var(--muted)]">{formatDate(movement.createdAt)}</p>
-                  </article>
+                  </MobileListCard>
                 ))}
                 <PaginationControls
                   page={movementsMeta.page}
@@ -1377,7 +1372,7 @@ function MedicineCard({
   onToggle: () => void;
 }) {
   return (
-    <article className="rounded-[1.5rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+    <MobileListCard>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-lg font-black">{medicine.name}</h3>
@@ -1423,7 +1418,7 @@ function MedicineCard({
           </button>
         </div>
       ) : null}
-    </article>
+    </MobileListCard>
   );
 }
 

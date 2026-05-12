@@ -10,8 +10,8 @@ import ProtectedPage from "@/components/layout/protected-page";
 import PrisonerForm from "@/components/prisoners/prisoner-form";
 import PrisonersStats from "@/components/prisoners/prisoners-stats";
 import PrisonersTable from "@/components/prisoners/prisoners-table";
-import ExportActions from "@/components/shared/export-actions";
 import PaginationControls from "@/components/shared/pagination-controls";
+import SmartFilterBar from "@/components/shared/smart-filter-bar";
 import { useAttachmentsData } from "@/hooks/use-attachments-data";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { addAuditEntry } from "@/lib/audit";
@@ -430,25 +430,26 @@ export default function PrisonersPage() {
                 <p className="text-sm font-bold text-[var(--accent)]">سجل السجناء</p>
                 <h2 className="text-2xl font-black">بحث وفلترة ومتابعة</h2>
               </div>
-              <div className="flex w-full flex-col gap-3 lg:max-w-4xl lg:flex-row lg:items-end lg:justify-end">
-                <ExportActions onExportPdf={handleExportPdf} onExportExcel={handleExportExcel} />
-                <input
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="بحث بالاسم أو رقم السجين أو رقم الملف أو التشخيص أو المستشفى"
-                  className={fieldClass}
-                />
-                <select
-                  value={filter}
-                  onChange={(event) => setFilter(event.target.value)}
-                  className={fieldClass}
-                >
-                  <option value="all">كل السجناء</option>
-                  <option value="sanaa">المحولون إلى صنعاء</option>
-                  <option value="soon">قارب على الانتهاء</option>
-                  <option value="ended">منتهي الاعتماد</option>
-                </select>
-              </div>
+              <SmartFilterBar
+                searchQuery={search}
+                onSearchChange={setSearch}
+                searchPlaceholder="بحث بالاسم أو رقم السجين أو التشخيص أو المستشفى"
+                onExportPdf={handleExportPdf}
+                onExportExcel={handleExportExcel}
+                filters={[
+                  {
+                    key: "status",
+                    label: "كل السجناء",
+                    value: filter,
+                    onChange: setFilter,
+                    options: [
+                      { value: "sanaa", label: "المحولون إلى صنعاء" },
+                      { value: "soon", label: "قارب على الانتهاء" },
+                      { value: "ended", label: "منتهي الاعتماد" },
+                    ],
+                  },
+                ]}
+              />
             </div>
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm">

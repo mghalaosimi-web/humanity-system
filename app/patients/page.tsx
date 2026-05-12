@@ -6,6 +6,9 @@ import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
 import ProtectedPage from "@/components/layout/protected-page";
 import PaginationControls from "@/components/shared/pagination-controls";
+import SmartFilterBar from "@/components/shared/smart-filter-bar";
+import DataTable from "@/components/shared/data-table";
+import MobileListCard from "@/components/shared/mobile-list-card";
 import { fetchPatientsList } from "@/lib/api-client";
 import { canUserPerform } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
@@ -231,55 +234,54 @@ export default function PatientsPage() {
             </div>
           </div>
 
-          <div className={`mt-5 space-y-4 ${showFilters ? "block" : "hidden md:block"}`}>
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-              <input
-                value={searchName}
-                onChange={(event) => setSearchName(event.target.value)}
-                placeholder="بحث بالاسم أو التشخيص أو رقم الملف"
-                className={inputClassName}
-              />
-              <input
-                value={searchPhone}
-                onChange={(event) => setSearchPhone(event.target.value)}
-                placeholder="بحث بالهاتف"
-                className={inputClassName}
-              />
-              <select value={cityFilter} onChange={(event) => setCityFilter(event.target.value)} className={inputClassName}>
-                <option value="">كل المدن</option>
-                {filterOptions.cities.map((city) => (
-                  <option key={city} value={city!}>
-                    {city}
-                  </option>
-                ))}
-              </select>
-              <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className={inputClassName}>
-                <option value="">كل الحالات</option>
-                {filterOptions.statuses.map((status) => (
-                  <option key={status} value={status!}>
-                    {status}
-                  </option>
-                ))}
-              </select>
-              <select value={hospitalFilter} onChange={(event) => setHospitalFilter(event.target.value)} className={inputClassName}>
-                <option value="">كل المستشفيات</option>
-                {filterOptions.hospitals.map((hospital) => (
-                  <option key={hospital} value={hospital!}>
-                    {hospital}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <label className="inline-flex items-center gap-3 rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm font-bold">
-              <input
-                type="checkbox"
-                checked={withoutCaseOnly}
-                onChange={(event) => setWithoutCaseOnly(event.target.checked)}
-                className="h-4 w-4 rounded border-[var(--border-color)]"
-              />
-              ملفات بدون حالة علاجية
-            </label>
+          <div className={`mt-5 ${showFilters ? "block" : "hidden md:block"}`}>
+            <SmartFilterBar
+              searchQuery={searchName}
+              onSearchChange={setSearchName}
+              searchPlaceholder="بحث بالاسم أو التشخيص أو رقم الملف"
+              filters={[
+                {
+                  key: "city",
+                  label: "كل المدن",
+                  value: cityFilter,
+                  onChange: setCityFilter,
+                  options: filterOptions.cities.map((city) => ({ value: city!, label: city! })),
+                },
+                {
+                  key: "status",
+                  label: "كل الحالات",
+                  value: statusFilter,
+                  onChange: setStatusFilter,
+                  options: filterOptions.statuses.map((status) => ({ value: status!, label: status! })),
+                },
+                {
+                  key: "hospital",
+                  label: "كل المستشفيات",
+                  value: hospitalFilter,
+                  onChange: setHospitalFilter,
+                  options: filterOptions.hospitals.map((hospital) => ({ value: hospital!, label: hospital! })),
+                },
+              ]}
+              actions={
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+                  <input
+                    value={searchPhone}
+                    onChange={(event) => setSearchPhone(event.target.value)}
+                    placeholder="بحث بالهاتف"
+                    className="w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]/60 lg:w-auto"
+                  />
+                  <label className="flex items-center gap-2 whitespace-nowrap rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm font-bold text-[var(--text-primary)]">
+                    <input
+                      type="checkbox"
+                      checked={withoutCaseOnly}
+                      onChange={(event) => setWithoutCaseOnly(event.target.checked)}
+                      className="h-4 w-4 rounded border-[var(--border-color)]"
+                    />
+                    بدون حالة علاجية
+                  </label>
+                </div>
+              }
+            />
           </div>
 
           {loading ? <LoadingBlock label="جاري تحميل ملفات المرضى..." /> : null}
@@ -295,16 +297,96 @@ export default function PatientsPage() {
               {patients.length === 0 ? (
                 <EmptyState title="لا توجد نتائج" description="لم يتم العثور على مرضى مطابقين للفلاتر الحالية." />
               ) : (
-                <div className="grid gap-4 xl:grid-cols-2">
-                  {patients.map((patient) => (
-                    <PatientCard
-                      key={patient.id}
-                      patient={patient}
-                      canViewInvoice={canViewInvoice}
-                      canAddServices={canAddServices}
-                    />
-                  ))}
-                </div>
+                <>
+                  <div className="hidden lg:block">
+                    <DataTable
+                      columns={[
+                        { key: "patient", label: "المريض", align: "right" },
+                        { key: "diagnosis", label: "التشخيص / الحالة", align: "right" },
+                        { key: "financials", label: "المالية", align: "right" },
+                        { key: "service", label: "آخر خدمة", align: "right" },
+                        { key: "actions", label: "الإجراءات", align: "right" },
+                      ]}
+                    >
+                      {patients.map((patient) => {
+                        const currentCase = getCurrentCase(patient);
+                        const financial = getFinancialSummary(currentCase);
+                        const currentDiagnosis =
+                          currentCase?.disease?.name ||
+                          currentCase?.diagnosis ||
+                          currentCase?.caseType ||
+                          "بدون ملف علاجي";
+                        const latestService = currentCase?.services?.[0];
+
+                        return (
+                          <tr key={patient.id} className="border-b border-[var(--border-color)]/70 align-top last:border-b-0 hover:bg-white/5 transition-colors">
+                            <td className="px-4 py-4">
+                              <div className="flex items-start gap-3">
+                                <PatientAvatar name={patient.fullName} photoUrl={patient.photoUrl || null} size="sm" />
+                                <div>
+                                  <h3 className="font-black text-white">{patient.fullName}</h3>
+                                  <p className="mt-1 text-xs text-[var(--muted)]">{patient.phone || "بدون هاتف"}</p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-4 py-4">
+                              <p className="font-bold text-[var(--text-primary)]">{currentDiagnosis}</p>
+                              {currentCase?.hospital && (
+                                <p className="mt-1 text-xs text-[var(--muted)]">مستشفى: {currentCase.hospital}</p>
+                              )}
+                            </td>
+                            <td className="px-4 py-4">
+                              <p className="font-bold text-[var(--accent-strong)]">{formatCurrency(financial.remaining)}</p>
+                              <p className="mt-1 text-xs text-[var(--muted)]">مصروف: {formatCurrency(financial.spent)}</p>
+                            </td>
+                            <td className="px-4 py-4">
+                              <p className="font-bold text-[var(--text-primary)]">{latestService?.service?.name || "لا توجد خدمات"}</p>
+                              <p className="mt-1 text-xs text-[var(--muted)]">
+                                {latestService?.service?.category || currentCase?.caseType || "ملف علاجي عام"}
+                              </p>
+                            </td>
+                            <td className="px-4 py-4">
+                              <div className="flex flex-wrap gap-2">
+                                <Link
+                                  href={`/patients/${patient.id}`}
+                                  className="rounded-xl bg-[var(--accent)] px-3 py-2 text-xs font-black text-slate-950 transition hover:opacity-95"
+                                >
+                                  فتح الملف
+                                </Link>
+                                {currentCase && canViewInvoice ? (
+                                  <Link
+                                    href={`/patients/${patient.id}?tab=report&invoice=1`}
+                                    className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-2 text-xs font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-4)]"
+                                  >
+                                    فاتورة
+                                  </Link>
+                                ) : null}
+                                {currentCase && canAddServices ? (
+                                  <Link
+                                    href={`/patients/${patient.id}?tab=services`}
+                                    className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-2 text-xs font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-4)]"
+                                  >
+                                    إضافة خدمة
+                                  </Link>
+                                ) : null}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </DataTable>
+                  </div>
+                  <div className="grid gap-4 lg:hidden">
+                    {patients.map((patient) => (
+                      <PatientCard
+                        key={patient.id}
+                        patient={patient}
+                        canViewInvoice={canViewInvoice}
+                        canAddServices={canAddServices}
+                      />
+                    ))}
+                  </div>
+                </>
               )}
 
               <PaginationControls
@@ -344,7 +426,7 @@ function PatientCard({
   const latestService = currentCase?.services?.[0];
 
   return (
-    <article className="rounded-[2rem] border border-[var(--border-color)] bg-[var(--surface-1)] p-5 shadow-[var(--panel-shadow)]">
+    <MobileListCard>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex items-start gap-4">
           <PatientAvatar name={patient.fullName} photoUrl={patient.photoUrl || null} size="lg" />
@@ -365,7 +447,7 @@ function PatientCard({
           {currentCase && canViewInvoice ? (
             <Link
               href={`/patients/${patient.id}?tab=report&invoice=1`}
-              className="inline-flex items-center justify-center rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2 text-sm font-bold text-[var(--text-primary)]"
+              className="inline-flex items-center justify-center rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2 text-sm font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-3)]"
             >
               فاتورة
             </Link>
@@ -373,7 +455,7 @@ function PatientCard({
           {currentCase && canAddServices ? (
             <Link
               href={`/patients/${patient.id}?tab=services`}
-              className="inline-flex items-center justify-center rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2 text-sm font-bold text-[var(--text-primary)]"
+              className="inline-flex items-center justify-center rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2 text-sm font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-3)]"
             >
               إضافة خدمة
             </Link>
@@ -395,7 +477,7 @@ function PatientCard({
           {latestService?.service?.category || currentCase?.caseType || "ملف علاجي عام"}
         </p>
       </div>
-    </article>
+    </MobileListCard>
   );
 }
 

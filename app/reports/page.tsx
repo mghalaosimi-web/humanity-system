@@ -130,6 +130,16 @@ type SearchResult = {
   patientUrl: string;
 };
 
+type SearchResponse = {
+  data: SearchResult[];
+  meta: {
+    total: number;
+    page: number;
+    take: number;
+    totalPages: number;
+  };
+};
+
 type AsyncState<T> = {
   data: T | null;
   loading: boolean;
@@ -156,13 +166,21 @@ export default function ReportsPage() {
   const [period, setPeriod] = useState<ReportPeriod>("month");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  
+  // Search Filters
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchType, setSearchType] = useState("");
+  const [searchSection, setSearchSection] = useState("");
+  const [searchFrom, setSearchFrom] = useState("");
+  const [searchTo, setSearchTo] = useState("");
+  const [searchPage, setSearchPage] = useState(1);
+  
   const [overview, setOverview] = useState(defaultAsyncState<OverviewData>());
   const [patients, setPatients] = useState(defaultAsyncState<PatientsData>());
   const [services, setServices] = useState(defaultAsyncState<ServicesData>());
   const [pharmacy, setPharmacy] = useState(defaultAsyncState<PharmacyData>());
   const [finance, setFinance] = useState(defaultAsyncState<FinanceData>());
-  const [search, setSearch] = useState(defaultAsyncState<SearchResult[]>());
+  const [search, setSearch] = useState(defaultAsyncState<SearchResponse>());
 
   const canViewPatients = !!user && canUserPerform(user, "patients", "read");
   const canViewPharmacy = !!user && canUserPerform(user, "pharmacy", "read");
@@ -230,18 +248,33 @@ export default function ReportsPage() {
     return () => controller.abort();
   }, [activeTab, canViewFinance, canViewPatients, canViewPharmacy, periodQuery]);
 
-  const handleSearch = async () => {
-    if (!searchQuery.trim()) {
-      setSearch({ data: [], loading: false, error: "" });
-      return;
-    }
-
+  const fetchSearch = async (pageToFetch: number = 1) => {
     setSearch((current) => ({ ...current, loading: true, error: "" }));
-    const result = await fetchSection<SearchResult[]>(
-      `/api/reports/search?q=${encodeURIComponent(searchQuery.trim())}&take=25`,
-    );
+    const params = new URLSearchParams();
+    if (searchQuery.trim()) params.set("q", searchQuery.trim());
+    if (searchType) params.set("type", searchType);
+    if (searchSection) params.set("section", searchSection);
+    if (searchFrom) params.set("dateFrom", searchFrom);
+    if (searchTo) params.set("dateTo", searchTo);
+    params.set("page", String(pageToFetch));
+    params.set("take", "20");
+
+    const result = await fetchSection<SearchResponse>(`/api/reports/search?${params.toString()}`);
     setSearch(result);
+    setSearchPage(pageToFetch);
     setActiveTab("search");
+  };
+
+  const handleSearch = () => fetchSearch(1);
+
+  const handleReset = () => {
+    setSearchQuery("");
+    setSearchType("");
+    setSearchSection("");
+    setSearchFrom("");
+    setSearchTo("");
+    setSearchPage(1);
+    setSearch(defaultAsyncState<SearchResponse>());
   };
 
   const handlePrint = () => {
@@ -259,7 +292,7 @@ export default function ReportsPage() {
       services: services.data,
       pharmacy: pharmacy.data,
       finance: finance.data,
-      search: search.data,
+      search: search.data?.data ?? null,
     });
 
     if (rows.length === 0) {
@@ -272,7 +305,8 @@ export default function ReportsPage() {
   return (
     <ProtectedPage section="reports">
       <div className="page-shell space-y-8" dir="rtl">
-        <section className="hero-panel p-6 lg:p-8">
+        <PrintHeader />
+        <section className="hero-panel p-6 lg:p-8 no-print">
           <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
             <div>
               <p className="text-sm font-bold text-[var(--accent-strong)]">لوحة التقارير والتحليلات</p>
@@ -285,7 +319,7 @@ export default function ReportsPage() {
               <button
                 type="button"
                 onClick={handlePrint}
-                className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-3 text-sm font-bold"
+                className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-3 text-sm font-bold transition-colors hover:bg-[var(--surface)]"
               >
                 طباعة التقرير
               </button>
@@ -293,7 +327,7 @@ export default function ReportsPage() {
                 <button
                   type="button"
                   onClick={handleExportCsv}
-                  className="rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950"
+                  className="rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950 transition-colors hover:bg-[var(--accent)]/90 shadow-lg shadow-[var(--accent)]/20"
                 >
                   تصدير CSV
                 </button>
@@ -302,11 +336,59 @@ export default function ReportsPage() {
           </div>
         </section>
 
-        <section className="glass-panel p-6">
-          <div className="grid gap-4 xl:grid-cols-[0.7fr_0.3fr]">
-            <div className="grid gap-4 md:grid-cols-3 xl:grid-cols-5">
-              <Field label="الفترة">
-                <select value={period} onChange={(event) => setPeriod(event.target.value as ReportPeriod)} className={fieldClass}>
+        <section className="glass-panel p-6 space-y-6 no-print">
+          <div className="flex flex-wrap gap-3 xl:justify-start">
+            {visibleTabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`rounded-full px-4 py-2 text-sm font-bold transition ${
+                  activeTab === tab.id
+                    ? "bg-[var(--accent)] text-slate-950 shadow-lg shadow-[var(--accent)]/20"
+                    : "border border-[var(--border-color)] bg-[var(--surface-2)] hover:bg-[var(--surface)] text-[var(--muted)] hover:text-white"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 rounded-2xl border border-[var(--border-color)] bg-black/20 p-5">
+            <Field label="بحث عام (بالاسم أو التشخيص)">
+              <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="ابحث..." className={fieldClass} />
+            </Field>
+            <Field label="القسم">
+              <select value={searchSection} onChange={(event) => setSearchSection(event.target.value)} className={fieldClass}>
+                <option value="">الكل</option>
+                <option value="patients">مرضى</option>
+                <option value="pharmacy">صيدلية</option>
+                <option value="finance">مالية</option>
+                <option value="services">خدمات</option>
+              </select>
+            </Field>
+            <Field label="النوع">
+              <input value={searchType} onChange={(event) => setSearchType(event.target.value)} placeholder="مثال: عملية، كشف..." className={fieldClass} />
+            </Field>
+            <Field label="من تاريخ">
+              <input type="date" value={searchFrom} onChange={(event) => setSearchFrom(event.target.value)} className={fieldClass} />
+            </Field>
+            <Field label="إلى تاريخ">
+              <input type="date" value={searchTo} onChange={(event) => setSearchTo(event.target.value)} className={fieldClass} />
+            </Field>
+            <div className="flex items-end gap-2">
+              <button type="button" onClick={handleSearch} className="flex-1 rounded-2xl bg-[var(--accent)] px-3 py-3 text-sm font-black text-slate-950 hover:bg-[var(--accent)]/90 transition">
+                بحث
+              </button>
+              <button type="button" onClick={handleReset} className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm font-bold hover:bg-[var(--surface)] transition text-[var(--muted)]">
+                تهيئة
+              </button>
+            </div>
+          </div>
+          {activeTab !== "search" && (
+            <div className="flex flex-wrap gap-4 items-end rounded-2xl border border-[var(--border-color)] bg-black/20 p-5">
+              <Field label="فترة التقرير الحالي">
+                <select value={period} onChange={(event) => setPeriod(event.target.value as ReportPeriod)} className={`${fieldClass} w-48`}>
                   {periodOptions.map((option) => (
                     <option key={option.id} value={option.id}>
                       {option.label}
@@ -314,43 +396,18 @@ export default function ReportsPage() {
                   ))}
                 </select>
               </Field>
-              {period === "custom" ? (
+              {period === "custom" && (
                 <>
-                  <Field label="من تاريخ">
+                  <Field label="من">
                     <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} className={fieldClass} />
                   </Field>
-                  <Field label="إلى تاريخ">
+                  <Field label="إلى">
                     <input type="date" value={to} onChange={(event) => setTo(event.target.value)} className={fieldClass} />
                   </Field>
                 </>
-              ) : null}
-              <Field label="بحث التقارير">
-                <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="ابحث باسم المريض أو الطبيب أو المستشفى أو التشخيص" className={fieldClass} />
-              </Field>
-              <div className="flex items-end">
-                <button type="button" onClick={handleSearch} className="w-full rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950">
-                  تنفيذ البحث
-                </button>
-              </div>
+              )}
             </div>
-
-            <div className="flex flex-wrap items-end gap-3 xl:justify-end">
-              {visibleTabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`rounded-full px-4 py-2 text-sm font-bold ${
-                    activeTab === tab.id
-                      ? "bg-[var(--accent)] text-slate-950"
-                      : "border border-[var(--border-color)] bg-[var(--surface-2)]"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          )}
         </section>
 
         {activeTab === "overview" ? (
@@ -402,15 +459,40 @@ export default function ReportsPage() {
         {activeTab === "search" ? (
           canViewPatients ? (
             <SectionState state={search}>
-              <div className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm text-[var(--muted)]">
-                نتائج البحث: <span className="font-black text-[var(--text-primary)]">{search.data?.length ?? 0}</span>
+              <div className="flex items-center justify-between rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-4">
+                <p className="text-sm text-[var(--muted)]">
+                  إجمالي النتائج: <span className="font-black text-[var(--text-primary)]">{search.data?.meta?.total ?? 0}</span>
+                </p>
+                {search.data?.meta && search.data.meta.totalPages > 1 && (
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      disabled={searchPage <= 1}
+                      onClick={() => fetchSearch(searchPage - 1)}
+                      className="rounded-lg border border-[var(--border-color)] px-3 py-1 text-sm disabled:opacity-50 hover:bg-[var(--surface)] transition"
+                    >
+                      السابق
+                    </button>
+                    <span className="text-sm font-bold">{searchPage} / {search.data.meta.totalPages}</span>
+                    <button
+                      type="button"
+                      disabled={searchPage >= search.data.meta.totalPages}
+                      onClick={() => fetchSearch(searchPage + 1)}
+                      className="rounded-lg border border-[var(--border-color)] px-3 py-1 text-sm disabled:opacity-50 hover:bg-[var(--surface)] transition"
+                    >
+                      التالي
+                    </button>
+                  </div>
+                )}
               </div>
-              <SearchSection results={search.data ?? []} />
+              <SearchSection results={search.data?.data ?? []} />
             </SectionState>
           ) : (
             <PermissionState />
           )
         ) : null}
+        
+        <PrintFooter />
       </div>
     </ProtectedPage>
   );
@@ -652,7 +734,7 @@ function SearchSection({ results }: { results: SearchResult[] }) {
     <Card title="نتائج البحث" description="نتائج مباشرة من ملفات المرضى العلاجية.">
       <div className="space-y-3">
         {results.map((row) => (
-          <Link key={`${row.patientId}-${row.caseId}`} href={row.patientUrl} className="block rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+          <Link key={`${row.patientId}-${row.caseId}`} href={row.patientUrl} className="block rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4 transition-all hover:bg-[var(--surface)] hover:border-[var(--accent)]/50 hover:shadow-lg hover:shadow-[var(--accent)]/5">
             <div className="grid gap-3 xl:grid-cols-[1.1fr_0.9fr]">
               <div>
                 <p className="font-black">{row.patientName}</p>
@@ -766,15 +848,15 @@ function CaseListCard({
       ) : (
         <div className="space-y-3">
           {rows.map((row) => (
-            <Link key={row.id} href={`/patients/${row.patientId}`} className="block rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+            <Link key={row.id} href={`/patients/${row.patientId}`} className="block rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4 transition-all hover:bg-[var(--surface)] hover:border-[var(--accent)]/50 hover:shadow-lg hover:shadow-[var(--accent)]/5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="font-black">{row.patientName}</p>
+                  <p className="font-black transition-colors">{row.patientName}</p>
                   <p className="mt-1 text-sm text-[var(--muted)]">{row.caseType}</p>
                   <p className="mt-1 text-sm text-[var(--muted)]">{row.hospital || row.financialStatus}</p>
                 </div>
                 <div className="text-left text-sm">
-                  <p>{formatCurrency(row.spentAmount)}</p>
+                  <p className="font-bold">{formatCurrency(row.spentAmount)}</p>
                   <p className="text-[var(--muted)]">{formatCurrency(row.remainingAmount)}</p>
                 </div>
               </div>
@@ -939,6 +1021,57 @@ function formatDate(value: string) {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function PrintHeader() {
+  const printId = useMemo(() => {
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, "0");
+    const dd = String(now.getDate()).padStart(2, "0");
+    const hh = String(now.getHours()).padStart(2, "0");
+    const min = String(now.getMinutes()).padStart(2, "0");
+    const ss = String(now.getSeconds()).padStart(2, "0");
+    return `REP-${yyyy}${mm}${dd}-${hh}${min}${ss}`;
+  }, []);
+
+  const printDate = useMemo(() => formatDate(new Date().toISOString()), []);
+
+  return (
+    <div className="hidden print-only print-header flex-col gap-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-black">M.GH.AL ERP</h1>
+          <p className="mt-1 text-sm text-[var(--accent)] font-bold">الإنسانية تجمعنا</p>
+        </div>
+        <div className="text-left text-sm">
+          <p><span className="text-[var(--muted)]">رقم المرجع:</span> {printId}</p>
+          <p className="mt-1"><span className="text-[var(--muted)]">تاريخ الطباعة:</span> {printDate}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PrintFooter() {
+  return (
+    <div className="hidden print-only print-footer flex-col gap-4">
+      <div className="flex items-center justify-between text-sm">
+        <div className="text-center">
+          <p className="font-bold text-[var(--muted)] mb-8">توقيع المستلم</p>
+          <p>___________________</p>
+        </div>
+        <div className="text-center">
+          <p className="font-bold text-[var(--muted)] mb-8">الختم الرسمي</p>
+          <p>___________________</p>
+        </div>
+        <div className="text-center">
+          <p className="font-bold text-[var(--muted)] mb-8">توقيع المحاسب</p>
+          <p>___________________</p>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 const fieldClass =

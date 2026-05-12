@@ -6,7 +6,12 @@ import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
 import { useToast } from "@/components/feedback/toast-provider";
 import ProtectedPage from "@/components/layout/protected-page";
+
+import ExportActions from "@/components/shared/export-actions";
 import PaginationControls from "@/components/shared/pagination-controls";
+import SmartFilterBar from "@/components/shared/smart-filter-bar";
+import DataTable, { ColumnDef } from "@/components/shared/data-table";
+import MobileListCard from "@/components/shared/mobile-list-card";
 import EmployeeAllowanceModal from "@/components/users/employee-allowance-modal";
 import PermissionCard from "@/components/users/permission-card";
 import UserCreateWizard from "@/components/users/user-create-wizard";
@@ -723,49 +728,35 @@ export default function UsersManagementPage() {
                     </button>
                   </div>
 
-                  <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                    <Field label="البحث">
-                      <input
-                        value={search}
-                        onChange={(event) => setSearch(event.target.value)}
-                        placeholder="ابحث بالاسم أو اسم المستخدم أو البريد أو الهاتف أو الدور أو القسم"
-                        className={fieldClassName}
-                      />
-                    </Field>
-                    <Field label="الدور">
-                      <select value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)} className={fieldClassName}>
-                        <option value="">كل الأدوار</option>
-                        {roleOptions.map((role) => (
-                          <option key={role} value={role}>
-                            {role}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
-                    <Field label="الحالة">
-                      <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className={fieldClassName}>
-                        <option value="">كل الحالات</option>
-                        {statusOptions.map((status) => (
-                          <option key={status} value={status}>
-                            {status}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
-                    <Field label="القسم">
-                      <select
-                        value={departmentFilter}
-                        onChange={(event) => setDepartmentFilter(event.target.value)}
-                        className={fieldClassName}
-                      >
-                        <option value="">كل الأقسام</option>
-                        {departmentOptions.map((department) => (
-                          <option key={department} value={department}>
-                            {department}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
+                  <div className="mt-5">
+                    <SmartFilterBar
+                      searchQuery={search}
+                      onSearchChange={setSearch}
+                      searchPlaceholder="ابحث بالاسم أو اسم المستخدم أو البريد أو الهاتف أو الدور أو القسم"
+                      filters={[
+                        {
+                          key: "role",
+                          label: "كل الأدوار",
+                          value: roleFilter,
+                          onChange: setRoleFilter,
+                          options: usersFilterOptions.roles.map((role) => ({ value: role, label: role })),
+                        },
+                        {
+                          key: "status",
+                          label: "كل الحالات",
+                          value: statusFilter,
+                          onChange: setStatusFilter,
+                          options: usersFilterOptions.statuses.map((status) => ({ value: status, label: status })),
+                        },
+                        {
+                          key: "department",
+                          label: "كل الأقسام",
+                          value: departmentFilter,
+                          onChange: setDepartmentFilter,
+                          options: usersFilterOptions.departments.map((department) => ({ value: department, label: department })),
+                        },
+                      ]}
+                    />
                   </div>
 
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm">
@@ -792,71 +783,9 @@ export default function UsersManagementPage() {
 
                   {!loadingUsers && !usersError && users.length > 0 ? (
                     <>
-                      <div className="table-shell hidden xl:block">
-                        <table className="min-w-full text-right">
-                          <thead className="border-b border-[var(--border-color)] bg-white/5">
-                            <tr className="text-xs font-black uppercase tracking-wide text-[var(--muted)]">
-                              <th className="px-4 py-4">المستخدم</th>
-                              <th className="px-4 py-4">الدور</th>
-                              <th className="px-4 py-4">القسم / الوظيفة</th>
-                              <th className="px-4 py-4">الحالة</th>
-                              <th className="px-4 py-4">آخر دخول</th>
-                              <th className="px-4 py-4">الإجراءات</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {users.map((item) => (
-                              <tr key={item.id} className="border-b border-[var(--border-color)]/70 align-top last:border-b-0">
-                                <td className="px-4 py-4">
-                                  <button type="button" onClick={() => setSelectedUserId(item.id)} className="text-right">
-                                    <p className="font-black text-white">{item.name}</p>
-                                    <p className="mt-1 text-sm text-[var(--muted)]">@{item.username}</p>
-                                    <p className="mt-2 text-xs text-[var(--muted)]">{item.email || item.phone || "غير محدد"}</p>
-                                  </button>
-                                </td>
-                                <td className="px-4 py-4 text-sm font-bold text-[var(--text-primary)]">{item.role}</td>
-                                <td className="px-4 py-4">
-                                  <p className="text-sm font-bold text-[var(--text-primary)]">{item.department || "غير محدد"}</p>
-                                  <p className="mt-1 text-xs text-[var(--muted)]">{item.jobTitle || "بدون وظيفة محددة"}</p>
-                                </td>
-                                <td className="px-4 py-4">
-                                  <StatusBadge status={item.accountStatus || "غير محدد"} />
-                                </td>
-                                <td className="px-4 py-4 text-sm text-[var(--muted)]">{formatDate(item.lastLoginAt)}</td>
-                                <td className="px-4 py-4">
-                                  <div className="flex flex-wrap gap-2">
-                                    <button type="button" onClick={() => setSelectedUserId(item.id)} className={actionButtonClassName}>
-                                      فتح الملخص
-                                    </button>
-                                    <Link href={`/users/${item.id}`} className={actionButtonClassName}>
-                                      فتح الملف
-                                    </Link>
-                                    <Link href={`/users/${item.id}?action=edit`} className={actionButtonClassName}>
-                                      تعديل
-                                    </Link>
-                                    <Link href={`/users/${item.id}?tab=permissions`} className={actionButtonClassName}>
-                                      الصلاحيات
-                                    </Link>
-                                    <Link href={`/users/${item.id}?tab=security&action=password`} className={actionButtonClassName}>
-                                      كلمة المرور
-                                    </Link>
-                                    <Link href={`/users/${item.id}?tab=security&action=status`} className={actionButtonClassName}>
-                                      الحالة
-                                    </Link>
-                                    <Link href={`/users/${item.id}?tab=allowances`} className={actionButtonClassName}>
-                                      المبالغ
-                                    </Link>
-                                  </div>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-
-                      <div className="grid gap-4 p-4 xl:hidden">
+                      <div className="grid gap-4 p-4 lg:hidden">
                         {users.map((item) => (
-                          <article key={item.id} className="rounded-[1.6rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-5">
+                          <MobileListCard key={item.id}>
                             <div className="flex items-start justify-between gap-3">
                               <div>
                                 <p className="text-lg font-black text-white">{item.name}</p>
@@ -893,9 +822,67 @@ export default function UsersManagementPage() {
                                 المبالغ
                               </Link>
                             </div>
-                          </article>
+                          </MobileListCard>
                         ))}
                       </div>
+
+                      <DataTable
+                        columns={[
+                          { key: "user", label: "المستخدم", align: "right" },
+                          { key: "role", label: "الدور", align: "right" },
+                          { key: "department", label: "القسم / الوظيفة", align: "right" },
+                          { key: "status", label: "الحالة", align: "right" },
+                          { key: "lastLogin", label: "آخر دخول", align: "right" },
+                          { key: "actions", label: "الإجراءات", align: "right" },
+                        ]}
+                        minWidth="1000px"
+                      >
+                        {users.map((item) => (
+                          <tr key={item.id} className="border-b border-[var(--border-color)]/70 align-top last:border-b-0 hover:bg-white/5 transition-colors">
+                            <td className="px-4 py-4">
+                              <button type="button" onClick={() => setSelectedUserId(item.id)} className="text-right">
+                                <p className="font-black text-white">{item.name}</p>
+                                <p className="mt-1 text-sm text-[var(--muted)]">@{item.username}</p>
+                                <p className="mt-2 text-xs text-[var(--muted)]">{item.email || item.phone || "غير محدد"}</p>
+                              </button>
+                            </td>
+                            <td className="px-4 py-4 text-sm font-bold text-[var(--text-primary)]">{item.role}</td>
+                            <td className="px-4 py-4">
+                              <p className="text-sm font-bold text-[var(--text-primary)]">{item.department || "غير محدد"}</p>
+                              <p className="mt-1 text-xs text-[var(--muted)]">{item.jobTitle || "بدون وظيفة محددة"}</p>
+                            </td>
+                            <td className="px-4 py-4">
+                              <StatusBadge status={item.accountStatus || "غير محدد"} />
+                            </td>
+                            <td className="px-4 py-4 text-sm text-[var(--muted)]">{formatDate(item.lastLoginAt)}</td>
+                            <td className="px-4 py-4">
+                              <div className="flex flex-wrap gap-2">
+                                <button type="button" onClick={() => setSelectedUserId(item.id)} className={actionButtonClassName}>
+                                  فتح الملخص
+                                </button>
+                                <Link href={`/users/${item.id}`} className={actionButtonClassName}>
+                                  فتح الملف
+                                </Link>
+                                <Link href={`/users/${item.id}?action=edit`} className={actionButtonClassName}>
+                                  تعديل
+                                </Link>
+                                <Link href={`/users/${item.id}?tab=permissions`} className={actionButtonClassName}>
+                                  الصلاحيات
+                                </Link>
+                                <Link href={`/users/${item.id}?tab=security&action=password`} className={actionButtonClassName}>
+                                  كلمة المرور
+                                </Link>
+                                <Link href={`/users/${item.id}?tab=security&action=status`} className={actionButtonClassName}>
+                                  الحالة
+                                </Link>
+                                <Link href={`/users/${item.id}?tab=allowances`} className={actionButtonClassName}>
+                                  المبالغ
+                                </Link>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </DataTable>
                       <div className="px-4 pb-4">
                         <PaginationControls
                           page={usersPagination.page}

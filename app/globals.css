@@ -425,3 +425,62 @@ input[type="search"]::-webkit-search-cancel-button {
     padding-block: 1rem;
   }
 }
+
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+
+  html, body {
+    background: #04111f !important;
+    color: #edf4ff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Hide everything by default, we'll only print specific containers if needed, 
+     but here we want to hide navbars and sidebars. Let's rely on standard .no-print classes */
+  .no-print, nav, header:not(.print-header), aside {
+    display: none !important;
+  }
+
+  .page-shell {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .glass-panel, .hero-panel {
+    background: rgba(10, 22, 39, 0.94) !important;
+    border: 1px solid rgba(148, 163, 184, 0.3) !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-only {
+    display: flex !important;
+  }
+
+  /* Reset buttons and inputs */
+  button {
+    display: none !important;
+  }
+
+  /* Print specific header and footer styling */
+  .print-header {
+    border-bottom: 2px solid rgba(16, 185, 129, 0.5);
+    padding-bottom: 1rem;
+    margin-bottom: 2rem;
+  }
+  
+  .print-footer {
+    margin-top: 3rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(148, 163, 184, 0.3);
+    page-break-inside: avoid;
+  }
+}
+
