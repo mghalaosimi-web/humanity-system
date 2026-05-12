@@ -6,6 +6,11 @@ import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
+function toPositiveInt(value: string | null, fallback: number) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+}
+
 export async function GET(request: NextRequest) {
   const actor = await requireApiAccess(request, "pharmacy", "read");
   if (actor instanceof NextResponse) {
@@ -13,33 +18,81 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const prescriptions = await prisma.prescription.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 100,
-      include: {
-        patientCase: {
-          select: {
-            id: true,
-            caseType: true,
-            status: true,
+    const { searchParams } = new URL(request.url);
+    const page = toPositiveInt(searchParams.get("page"), 1);
+    const take = Math.min(toPositiveInt(searchParams.get("take"), 12), 100);
+    const q = String(searchParams.get("q") ?? "").trim();
+    const where = q
+      ? {
+          OR: [
+            { doctorName: { contains: q, mode: "insensitive" as const } },
+            { diagnosis: { contains: q, mode: "insensitive" as const } },
+            { notes: { contains: q, mode: "insensitive" as const } },
+            { patient: { fullName: { contains: q, mode: "insensitive" as const } } },
+            { items: { some: { medicineName: { contains: q, mode: "insensitive" as const } } } },
+          ],
+        }
+      : undefined;
+
+    const [total, prescriptions] = await Promise.all([
+      prisma.prescription.count({ where }),
+      prisma.prescription.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * take,
+        take,
+        select: {
+          id: true,
+          caseId: true,
+          patientId: true,
+          doctorName: true,
+          diagnosis: true,
+          notes: true,
+          createdAt: true,
+          patientCase: {
+            select: {
+              id: true,
+              caseType: true,
+              status: true,
+            },
+          },
+          patient: {
+            select: {
+              id: true,
+              fullName: true,
+            },
+          },
+          items: {
+            select: {
+              id: true,
+              medicineId: true,
+              medicineName: true,
+              quantity: true,
+              unitPrice: true,
+              total: true,
+              dosage: true,
+              duration: true,
+              instructions: true,
+            },
+          },
+          createdBy: {
+            select: {
+              name: true,
+            },
           },
         },
-        patient: {
-          select: {
-            id: true,
-            fullName: true,
-          },
-        },
-        items: true,
-        createdBy: {
-          select: {
-            name: true,
-          },
-        },
+      }),
+    ]);
+
+    return jsonUtf8({
+      data: prescriptions,
+      meta: {
+        page,
+        take,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / take)),
       },
     });
-
-    return jsonUtf8({ data: prescriptions });
   } catch (error) {
     console.error("Failed to fetch prescriptions:", error);
     return pharmacyError("تعذر جلب وصفات الصيدلية.", 500);

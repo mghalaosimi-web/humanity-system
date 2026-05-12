@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
 import ProtectedPage from "@/components/layout/protected-page";
+import PaginationControls from "@/components/shared/pagination-controls";
 import { canUserPerform } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
 
@@ -90,6 +91,20 @@ type FinanceSummaryPayload = {
   }>;
 };
 
+type FinanceSummaryResponse = {
+  data?: FinanceSummaryPayload;
+  meta?: {
+    recentTransactions?: {
+      page: number;
+      take: number;
+      total: number;
+      totalPages: number;
+      section: string;
+    };
+  };
+  error?: string;
+};
+
 const sectionFilters = [
   { id: "all", label: "كل الحركات" },
   { id: "patients", label: "المرضى" },
@@ -105,15 +120,28 @@ export default function FinancePage() {
   const [error, setError] = useState("");
   const [transactionFilter, setTransactionFilter] =
     useState<(typeof sectionFilters)[number]["id"]>("all");
+  const [transactionPage, setTransactionPage] = useState(1);
+  const [transactionMeta, setTransactionMeta] = useState({
+    page: 1,
+    take: 8,
+    total: 0,
+    totalPages: 1,
+  });
 
   const canExport = !!user && canUserPerform(user, "finance", "export");
 
-  async function loadSummary() {
+  async function loadSummary(section = transactionFilter, page = transactionPage) {
     setLoading(true);
     setError("");
 
     try {
-      const response = await fetch("/api/finance/summary", {
+      const query = new URLSearchParams({
+        transactionSection: section,
+        transactionPage: String(page),
+        transactionTake: String(transactionMeta.take),
+      });
+
+      const response = await fetch(`/api/finance/summary?${query.toString()}`, {
         method: "GET",
         cache: "no-store",
         credentials: "same-origin",
@@ -122,12 +150,18 @@ export default function FinancePage() {
         },
       });
 
-      const payload = (await response.json()) as { data?: FinanceSummaryPayload; error?: string };
+      const payload = (await response.json()) as FinanceSummaryResponse;
       if (!response.ok || !payload.data) {
         throw new Error(payload.error || "تعذر تحميل لوحة المالية.");
       }
 
       setSummary(payload.data);
+      setTransactionMeta({
+        page: payload.meta?.recentTransactions?.page ?? 1,
+        take: payload.meta?.recentTransactions?.take ?? 8,
+        total: payload.meta?.recentTransactions?.total ?? 0,
+        totalPages: payload.meta?.recentTransactions?.totalPages ?? 1,
+      });
     } catch (loadFailure) {
       setError(loadFailure instanceof Error ? loadFailure.message : "تعذر تحميل لوحة المالية.");
     } finally {
@@ -136,14 +170,8 @@ export default function FinancePage() {
   }
 
   useEffect(() => {
-    void loadSummary();
-  }, []);
-
-  const filteredTransactions = useMemo(() => {
-    if (!summary) return [];
-    if (transactionFilter === "all") return summary.recentTransactions;
-    return summary.recentTransactions.filter((item) => item.section === transactionFilter);
-  }, [summary, transactionFilter]);
+    void loadSummary(transactionFilter, transactionPage);
+  }, [transactionFilter, transactionPage]);
 
   return (
     <ProtectedPage section="finance">
@@ -154,7 +182,8 @@ export default function FinancePage() {
             <div>
               <h1 className="text-3xl font-black md:text-5xl">لوحة مالية مترابطة مع المرضى والخدمات والصيدلية</h1>
               <p className="mt-4 max-w-4xl leading-8 text-[var(--muted)]">
-                كل رقم هنا مبني على اعتماد الحالة، مصروفاتها، حركاتها المالية، وحسابها المحاسبي ومركز تكلفتها من نفس البيانات الفعلية.
+                كل رقم هنا مبني على اعتماد الحالة ومصروفاتها وحركاتها المالية وحسابها المحاسبي
+                ومركز تكلفتها من نفس البيانات الفعلية.
               </p>
             </div>
             <div className="flex gap-3">
@@ -339,6 +368,11 @@ export default function FinancePage() {
                               <p className="text-[var(--accent-strong)]">{formatCurrency(prisoner.remaining)}</p>
                             </div>
                           </div>
+                          <div className="mt-4">
+                            <Link href={`/prisoners/${prisoner.id}`} className="text-sm font-bold text-[var(--accent-strong)]">
+                              فتح السجل
+                            </Link>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -359,69 +393,92 @@ export default function FinancePage() {
               </Card>
             </section>
 
-            <Card title="آخر الحركات المالية" description="فلترة سريعة بين المرضى والصيدلية والخدمات والعام.">
-              <div className="mb-5 flex flex-wrap gap-3">
-                {sectionFilters.map((filter) => (
-                  <button
-                    key={filter.id}
-                    type="button"
-                    onClick={() => setTransactionFilter(filter.id)}
-                    className={`rounded-full px-4 py-2 text-sm font-bold ${
-                      transactionFilter === filter.id
-                        ? "bg-[var(--accent)] text-slate-950"
-                        : "border border-[var(--border-color)] bg-[var(--surface-2)] text-[var(--text-primary)]"
-                    }`}
-                  >
-                    {filter.label}
-                  </button>
-                ))}
+            <Card title="آخر الحركات المالية" description="فلترة سريعة بين المرضى والصيدلية والخدمات والعام مع pagination واضح.">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-3">
+                  {sectionFilters.map((filter) => (
+                    <button
+                      key={filter.id}
+                      type="button"
+                      onClick={() => {
+                        setTransactionFilter(filter.id);
+                        setTransactionPage(1);
+                      }}
+                      className={`rounded-full px-4 py-2 text-sm font-bold ${
+                        transactionFilter === filter.id
+                          ? "bg-[var(--accent)] text-slate-950"
+                          : "border border-[var(--border-color)] bg-[var(--surface-2)] text-[var(--text-primary)]"
+                      }`}
+                    >
+                      {filter.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="text-sm text-[var(--muted)]">
+                  الإجمالي: <span className="font-black text-[var(--text-primary)]">{transactionMeta.total}</span>
+                  {" · "}
+                  الصفحة: <span className="font-black text-[var(--text-primary)]">{transactionMeta.page}/{transactionMeta.totalPages}</span>
+                </div>
               </div>
 
-              {filteredTransactions.length === 0 ? (
+              {summary.recentTransactions.length === 0 ? (
                 <EmptyState title="لا توجد حركات" description="لم يتم العثور على حركات مالية ضمن هذا الفلتر." />
               ) : (
-                <div className="space-y-3">
-                  {filteredTransactions.map((transaction) => {
-                    const href = transaction.patientId ? `/patients/${transaction.patientId}` : null;
+                <>
+                  <div className="space-y-3">
+                    {summary.recentTransactions.map((transaction) => {
+                      const patientHref = transaction.patientId ? `/patients/${transaction.patientId}` : null;
+                      const prisonerHref =
+                        transaction.section === "general" && transaction.entityType?.toLowerCase() === "prisoner"
+                          ? `/prisoners/${transaction.entityId}`
+                          : null;
+                      const href = patientHref || prisonerHref;
 
-                    const content = (
-                      <div className="rounded-[1.3rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
-                        <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
-                          <div>
-                            <p className="font-black">{transaction.label || transaction.notes || "حركة مالية"}</p>
-                            <p className="mt-1 text-sm text-[var(--muted)]">
-                              {transaction.patientName || "حركة عامة"} · {sectionLabel(transaction.section)}
-                            </p>
-                            <p className="mt-2 text-sm text-[var(--muted)]">
-                              {transaction.account.name} - {transaction.account.code}
-                              {transaction.costCenter ? ` · ${transaction.costCenter.name}` : ""}
-                            </p>
+                      return (
+                        <div key={transaction.id} className="rounded-[1.3rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+                          <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
+                            <div>
+                              <p className="font-black">{transaction.label || transaction.notes || "حركة مالية"}</p>
+                              <p className="mt-1 text-sm text-[var(--muted)]">
+                                {transaction.patientName || "حركة عامة"} · {sectionLabel(transaction.section)}
+                              </p>
+                              <p className="mt-2 text-sm text-[var(--muted)]">
+                                {transaction.account.name} - {transaction.account.code}
+                                {transaction.costCenter ? ` · ${transaction.costCenter.name}` : ""}
+                              </p>
+                            </div>
+                            <div className="text-left">
+                              <p className="font-black">{formatCurrency(transaction.amount)}</p>
+                              <p className="mt-1 text-xs text-[var(--muted)]">{formatDate(transaction.date)}</p>
+                            </div>
                           </div>
-                          <div className="text-left">
-                            <p className="font-black">{formatCurrency(transaction.amount)}</p>
-                            <p className="mt-1 text-xs text-[var(--muted)]">{formatDate(transaction.date)}</p>
-                          </div>
+                          {href ? (
+                            <div className="mt-3 flex flex-wrap gap-3">
+                              <Link href={href} className="text-sm font-bold text-[var(--accent-strong)]">
+                                {patientHref ? "فتح الملف" : "فتح السجل"}
+                              </Link>
+                              {patientHref ? (
+                                <Link href={`${patientHref}?tab=report&invoice=1`} className="text-sm font-bold text-[var(--accent)]">
+                                  فتح الفاتورة
+                                </Link>
+                              ) : null}
+                            </div>
+                          ) : null}
                         </div>
-                      </div>
-                    );
-
-                    return (
-                      <div key={transaction.id}>
-                        {content}
-                        {href ? (
-                          <div className="mt-3 flex flex-wrap gap-3 px-1">
-                            <Link href={href} className="text-sm font-bold text-[var(--accent-strong)]">
-                              فتح الملف
-                            </Link>
-                            <Link href={`${href}?tab=report&invoice=1`} className="text-sm font-bold text-[var(--accent)]">
-                              فتح الفاتورة
-                            </Link>
-                          </div>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </div>
+                      );
+                    })}
+                  </div>
+                  <PaginationControls
+                    page={transactionMeta.page}
+                    totalPages={transactionMeta.totalPages}
+                    totalItems={transactionMeta.total}
+                    rangeStart={transactionMeta.total === 0 ? 0 : (transactionMeta.page - 1) * transactionMeta.take + 1}
+                    rangeEnd={Math.min(transactionMeta.page * transactionMeta.take, transactionMeta.total)}
+                    onPageChange={setTransactionPage}
+                    onNext={() => setTransactionPage((current) => Math.min(current + 1, transactionMeta.totalPages))}
+                    onPrevious={() => setTransactionPage((current) => Math.max(current - 1, 1))}
+                  />
+                </>
               )}
             </Card>
           </>

@@ -16,6 +16,11 @@ function toText(value: unknown) {
   return text || null;
 }
 
+function toPositiveInt(value: string | null, fallback: number) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+}
+
 export async function GET(request: NextRequest) {
   let actor = await requireApiAccess(request, "pharmacy", "read").catch(() => null);
   if (actor instanceof NextResponse) {
@@ -29,11 +34,116 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const medicines = await prisma.medicine.findMany({
-      orderBy: [{ active: "desc" }, { name: "asc" }],
-    });
+    const { searchParams } = new URL(request.url);
+    const page = toPositiveInt(searchParams.get("page"), 1);
+    const take = Math.min(toPositiveInt(searchParams.get("take"), 12), 100);
+    const q = String(searchParams.get("q") ?? "").trim();
+    const category = String(searchParams.get("category") ?? "").trim();
+    const lowStockOnly = searchParams.get("lowStock") === "1";
+    const expiringOnly = searchParams.get("expiring") === "1";
+    const activeOnly = searchParams.get("activeOnly") === "1";
+    const forOptions = searchParams.get("forOptions") === "1";
+    const now = new Date();
+    const nearExpiryDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
-    return jsonUtf8({ data: medicines });
+    const where = {
+      ...(q
+        ? {
+            OR: [
+              { name: { contains: q, mode: "insensitive" as const } },
+              { category: { contains: q, mode: "insensitive" as const } },
+              { supplier: { contains: q, mode: "insensitive" as const } },
+              { notes: { contains: q, mode: "insensitive" as const } },
+            ],
+          }
+        : {}),
+      ...(category && category !== "all" ? { category } : {}),
+      ...(activeOnly ? { active: true } : {}),
+      ...(expiringOnly
+        ? {
+            expiryDate: {
+              gte: now,
+              lte: nearExpiryDate,
+            },
+          }
+        : {}),
+    };
+
+    const [categoriesSource, pagedMedicines, matchingMedicines] = await Promise.all([
+      prisma.medicine.findMany({
+        where: activeOnly ? { active: true } : undefined,
+        select: { category: true },
+      }),
+      lowStockOnly || forOptions
+        ? Promise.resolve([])
+        : prisma.medicine.findMany({
+            where,
+            orderBy: [{ active: "desc" }, { name: "asc" }],
+            skip: (page - 1) * take,
+            take,
+            select: {
+              id: true,
+              name: true,
+              category: true,
+              unit: true,
+              defaultPrice: true,
+              stockQuantity: true,
+              minStockAlert: true,
+              expiryDate: true,
+              supplier: true,
+              notes: true,
+              active: true,
+            },
+          }),
+      lowStockOnly || forOptions
+        ? prisma.medicine.findMany({
+            where,
+            orderBy: [{ active: "desc" }, { name: "asc" }],
+            select: {
+              id: true,
+              name: true,
+              category: true,
+              unit: true,
+              defaultPrice: true,
+              stockQuantity: true,
+              minStockAlert: true,
+              expiryDate: true,
+              supplier: true,
+              notes: true,
+              active: true,
+            },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const baseMedicines = lowStockOnly || forOptions ? matchingMedicines : pagedMedicines;
+    const lowStockFiltered = lowStockOnly
+      ? baseMedicines.filter((item) => item.stockQuantity <= item.minStockAlert)
+      : baseMedicines;
+    const filteredMedicines =
+      lowStockOnly && !forOptions
+        ? lowStockFiltered.slice((page - 1) * take, (page - 1) * take + take)
+        : lowStockFiltered;
+    const total = lowStockOnly ? lowStockFiltered.length : forOptions ? filteredMedicines.length : await prisma.medicine.count({ where });
+
+    const categories = Array.from(
+      new Set(
+        categoriesSource
+          .map((item) => String(item.category ?? "").trim())
+          .filter(Boolean),
+      ),
+    ).sort((a, b) => a.localeCompare(b, "ar"));
+
+    return jsonUtf8({
+      data: filteredMedicines,
+      meta: {
+        page,
+        take: forOptions ? filteredMedicines.length : take,
+        total,
+        totalPages: forOptions ? 1 : Math.max(1, Math.ceil(total / take)),
+        categories,
+      },
+    });
   } catch (error) {
     console.error("Failed to fetch medicines:", error);
     return jsonUtf8({ error: "تعذر جلب قائمة الأدوية." }, { status: 500 });

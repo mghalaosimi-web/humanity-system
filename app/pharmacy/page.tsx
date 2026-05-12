@@ -7,6 +7,7 @@ import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
 import { useToast } from "@/components/feedback/toast-provider";
 import ProtectedPage from "@/components/layout/protected-page";
+import PaginationControls from "@/components/shared/pagination-controls";
 import SmartSelectWithCreate, {
   type SmartSelectOption,
 } from "@/components/ui/smart-select-with-create";
@@ -125,6 +126,11 @@ type SelectedMedicineDraft = {
 
 type ActionPanel = "medicine" | "registered" | "direct" | "stock";
 type ResponseEnvelope = { error?: string; message?: string };
+type PaginationMeta = { page: number; take: number; total: number; totalPages: number };
+type MedicinesPayload = { data?: MedicineRecord[]; meta?: PaginationMeta & { categories?: string[] } };
+type PrescriptionsPayload = { data?: PrescriptionRecord[]; meta?: PaginationMeta };
+type MovementsPayload = { data?: StockMovementRecord[]; meta?: PaginationMeta };
+type DirectDispensesPayload = { data?: DirectDispenseRecord[]; meta?: PaginationMeta };
 
 const defaultMedicineForm: MedicineFormState = {
   name: "",
@@ -167,6 +173,7 @@ export default function PharmacyPage() {
   const { user } = useCurrentUser();
   const [patients, setPatients] = useState<PatientRecord[]>([]);
   const [medicines, setMedicines] = useState<MedicineRecord[]>([]);
+  const [medicineCatalog, setMedicineCatalog] = useState<MedicineRecord[]>([]);
   const [prescriptions, setPrescriptions] = useState<PrescriptionRecord[]>([]);
   const [movements, setMovements] = useState<StockMovementRecord[]>([]);
   const [directDispenses, setDirectDispenses] = useState<DirectDispenseRecord[]>([]);
@@ -175,9 +182,25 @@ export default function PharmacyPage() {
   const [error, setError] = useState("");
   const [activePanel, setActivePanel] = useState<ActionPanel>("registered");
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [showLowStockOnly, setShowLowStockOnly] = useState(false);
   const [showExpiringOnly, setShowExpiringOnly] = useState(false);
+  const [medicinePage, setMedicinePage] = useState(1);
+  const [movementPage, setMovementPage] = useState(1);
+  const [medicinesMeta, setMedicinesMeta] = useState<PaginationMeta>({
+    page: 1,
+    take: 12,
+    total: 0,
+    totalPages: 1,
+  });
+  const [movementsMeta, setMovementsMeta] = useState<PaginationMeta>({
+    page: 1,
+    take: 12,
+    total: 0,
+    totalPages: 1,
+  });
+  const [categoriesMeta, setCategoriesMeta] = useState<string[]>([]);
   const [medicineForm, setMedicineForm] = useState(defaultMedicineForm);
   const [editingMedicineId, setEditingMedicineId] = useState<number | null>(null);
   const [stockForm, setStockForm] = useState(defaultStockForm);
@@ -192,8 +215,20 @@ export default function PharmacyPage() {
   const canDispense = canCreate;
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 250);
+
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
     void loadWorkspace();
-  }, []);
+  }, [categoryFilter, debouncedSearch, medicinePage, movementPage, showExpiringOnly, showLowStockOnly]);
+
+  useEffect(() => {
+    setMedicinePage(1);
+  }, [categoryFilter, debouncedSearch, showExpiringOnly, showLowStockOnly]);
 
   const patientOptions = useMemo<SmartSelectOption[]>(
     () =>
@@ -223,7 +258,7 @@ export default function PharmacyPage() {
 
   const medicineOptions = useMemo<SmartSelectOption[]>(
     () =>
-      medicines
+      medicineCatalog
         .filter((item) => item.active)
         .map((item) => ({
           value: String(item.id),
@@ -237,51 +272,27 @@ export default function PharmacyPage() {
             supplier: item.supplier,
           },
         })),
-    [medicines],
+    [medicineCatalog],
   );
 
-  const categories = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          medicines
-            .map((item) => String(item.category ?? "").trim())
-            .filter(Boolean),
-        ),
-      ).sort((a, b) => a.localeCompare(b, "ar")),
-    [medicines],
-  );
+  const categories = useMemo(() => categoriesMeta, [categoriesMeta]);
 
   const lowStockMedicines = useMemo(
-    () => medicines.filter((item) => item.stockQuantity <= item.minStockAlert),
-    [medicines],
+    () => medicineCatalog.filter((item) => item.stockQuantity <= item.minStockAlert),
+    [medicineCatalog],
   );
 
   const expiringMedicines = useMemo(
-    () => medicines.filter((item) => isExpiringSoon(item.expiryDate)),
-    [medicines],
+    () => medicineCatalog.filter((item) => isExpiringSoon(item.expiryDate)),
+    [medicineCatalog],
   );
 
   const expiredMedicines = useMemo(
-    () => medicines.filter((item) => isExpired(item.expiryDate)),
-    [medicines],
+    () => medicineCatalog.filter((item) => isExpired(item.expiryDate)),
+    [medicineCatalog],
   );
 
-  const filteredMedicines = useMemo(() => {
-    return medicines.filter((item) => {
-      const searchMatch =
-        !search.trim() ||
-        [item.name, item.category || "", item.supplier || ""]
-          .join(" ")
-          .toLowerCase()
-          .includes(search.trim().toLowerCase());
-      const categoryMatch =
-        categoryFilter === "all" || String(item.category ?? "").trim() === categoryFilter;
-      const lowStockMatch = !showLowStockOnly || item.stockQuantity <= item.minStockAlert;
-      const expiringMatch = !showExpiringOnly || isExpiringSoon(item.expiryDate);
-      return searchMatch && categoryMatch && lowStockMatch && expiringMatch;
-    });
-  }, [categoryFilter, medicines, search, showExpiringOnly, showLowStockOnly]);
+  const filteredMedicines = medicines;
 
   const todayKey = new Date().toISOString().slice(0, 10);
   const todayPrescriptions = useMemo(
@@ -312,20 +323,44 @@ export default function PharmacyPage() {
     setError("");
 
     try {
-      const [nextPatients, medicinesPayload, prescriptionsPayload, movementsPayload, directPayload] =
+      const medicinesQuery = new URLSearchParams({
+        page: String(medicinePage),
+        take: String(medicinesMeta.take),
+      });
+      if (debouncedSearch) medicinesQuery.set("q", debouncedSearch);
+      if (categoryFilter !== "all") medicinesQuery.set("category", categoryFilter);
+      if (showLowStockOnly) medicinesQuery.set("lowStock", "1");
+      if (showExpiringOnly) medicinesQuery.set("expiring", "1");
+
+      const [nextPatients, medicinesPayload, catalogPayload, prescriptionsPayload, movementsPayload, directPayload] =
         await Promise.all([
           fetchPatients(),
-          fetchJson<{ data?: MedicineRecord[] }>("/api/pharmacy/medicines"),
-          fetchJson<{ data?: PrescriptionRecord[] }>("/api/pharmacy/prescriptions"),
-          fetchJson<{ data?: StockMovementRecord[] }>("/api/pharmacy/stock-movements"),
-          fetchJson<{ data?: DirectDispenseRecord[] }>("/api/pharmacy/direct-dispense"),
+          fetchJson<MedicinesPayload>(`/api/pharmacy/medicines?${medicinesQuery.toString()}`),
+          fetchJson<MedicinesPayload>("/api/pharmacy/medicines?forOptions=1&activeOnly=1&take=200"),
+          fetchJson<PrescriptionsPayload>("/api/pharmacy/prescriptions?page=1&take=12"),
+          fetchJson<MovementsPayload>(`/api/pharmacy/stock-movements?page=${movementPage}&take=${movementsMeta.take}`),
+          fetchJson<DirectDispensesPayload>("/api/pharmacy/direct-dispense?page=1&take=12"),
         ]);
 
       setPatients(nextPatients);
       setMedicines(medicinesPayload.data ?? []);
+      setMedicineCatalog(catalogPayload.data ?? []);
       setPrescriptions(prescriptionsPayload.data ?? []);
       setMovements(movementsPayload.data ?? []);
       setDirectDispenses(directPayload.data ?? []);
+      setMedicinesMeta((current) => ({
+        page: medicinesPayload.meta?.page ?? current.page,
+        take: medicinesPayload.meta?.take ?? current.take,
+        total: medicinesPayload.meta?.total ?? current.total,
+        totalPages: medicinesPayload.meta?.totalPages ?? current.totalPages,
+      }));
+      setMovementsMeta((current) => ({
+        page: movementsPayload.meta?.page ?? current.page,
+        take: movementsPayload.meta?.take ?? current.take,
+        total: movementsPayload.meta?.total ?? current.total,
+        totalPages: movementsPayload.meta?.totalPages ?? current.totalPages,
+      }));
+      setCategoriesMeta(medicinesPayload.meta?.categories ?? []);
     } catch (loadFailure) {
       setError(loadFailure instanceof Error ? loadFailure.message : "تعذر تحميل وحدة الصيدلية.");
     } finally {
@@ -808,6 +843,7 @@ export default function PharmacyPage() {
                     <input
                       value={search}
                       onChange={(event) => setSearch(event.target.value)}
+                      placeholder="ابحث بالاسم أو التصنيف أو المورد"
                       className={inputClassName}
                     />
                   </Field>
@@ -825,6 +861,17 @@ export default function PharmacyPage() {
                       ))}
                     </select>
                   </Field>
+                </div>
+
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm text-[var(--muted)]">
+                  <span>
+                    عرض <span className="font-black text-[var(--text)]">{filteredMedicines.length}</span> من أصل{" "}
+                    <span className="font-black text-[var(--text)]">{medicinesMeta.total}</span>
+                  </span>
+                  <span>
+                    الصفحة <span className="font-black text-[var(--text)]">{medicinesMeta.page}</span> /{" "}
+                    <span className="font-black text-[var(--text)]">{medicinesMeta.totalPages}</span>
+                  </span>
                 </div>
 
                 {filteredMedicines.length === 0 ? (
@@ -849,6 +896,16 @@ export default function PharmacyPage() {
                     ))}
                   </div>
                 )}
+                <PaginationControls
+                  page={medicinesMeta.page}
+                  totalPages={medicinesMeta.totalPages}
+                  totalItems={medicinesMeta.total}
+                  rangeStart={medicinesMeta.total === 0 ? 0 : (medicinesMeta.page - 1) * medicinesMeta.take + 1}
+                  rangeEnd={Math.min(medicinesMeta.page * medicinesMeta.take, medicinesMeta.total)}
+                  onPageChange={setMedicinePage}
+                  onNext={() => setMedicinePage((current) => Math.min(current + 1, medicinesMeta.totalPages))}
+                  onPrevious={() => setMedicinePage((current) => Math.max(current - 1, 1))}
+                />
               </div>
 
               <div className="glass-panel p-6">
@@ -1248,7 +1305,19 @@ export default function PharmacyPage() {
                 emptyTitle="لا توجد حركات مخزون"
                 emptyDescription="سيظهر هنا سجل المخزون بعد أول حركة."
               >
-                {movements.slice(0, 12).map((movement) => (
+                {movements.length > 0 ? (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-color)] bg-[var(--surface-3)] px-4 py-3 text-sm text-[var(--muted)]">
+                  <span>
+                    عرض <span className="font-black text-[var(--text)]">{movements.length}</span> من أصل{" "}
+                    <span className="font-black text-[var(--text)]">{movementsMeta.total}</span>
+                  </span>
+                  <span>
+                    الصفحة <span className="font-black text-[var(--text)]">{movementsMeta.page}</span> /{" "}
+                    <span className="font-black text-[var(--text)]">{movementsMeta.totalPages}</span>
+                  </span>
+                </div>
+                {movements.map((movement) => (
                   <article key={movement.id} className="rounded-[1.4rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="font-black">
@@ -1271,6 +1340,18 @@ export default function PharmacyPage() {
                     <p className="mt-1 text-xs text-[var(--muted)]">{formatDate(movement.createdAt)}</p>
                   </article>
                 ))}
+                <PaginationControls
+                  page={movementsMeta.page}
+                  totalPages={movementsMeta.totalPages}
+                  totalItems={movementsMeta.total}
+                  rangeStart={movementsMeta.total === 0 ? 0 : (movementsMeta.page - 1) * movementsMeta.take + 1}
+                  rangeEnd={Math.min(movementsMeta.page * movementsMeta.take, movementsMeta.total)}
+                  onPageChange={setMovementPage}
+                  onNext={() => setMovementPage((current) => Math.min(current + 1, movementsMeta.totalPages))}
+                  onPrevious={() => setMovementPage((current) => Math.max(current - 1, 1))}
+                />
+                  </>
+                ) : null}
               </RecordsPanel>
             </section>
           </>
@@ -1357,9 +1438,11 @@ function RecordsPanel({
   description: string;
   emptyTitle: string;
   emptyDescription: string;
-  children: ReactNode[];
+  children: ReactNode;
 }) {
-  const items = Array.isArray(children) ? children : [children];
+  const items = (Array.isArray(children) ? children : [children]).filter(
+    (item) => item !== null && item !== false && item !== undefined,
+  );
   return (
     <div className="glass-panel p-6">
       <h2 className="text-2xl font-black">{title}</h2>

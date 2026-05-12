@@ -5,6 +5,11 @@ import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
+function toPositiveInt(value: string | null, fallback: number) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -25,28 +30,37 @@ export async function GET(
       return jsonUtf8({ error: "معرف الحالة غير صالح." }, { status: 400 });
     }
 
-    const prescriptions = await prisma.prescription.findMany({
-      where: { caseId },
-      orderBy: { createdAt: "desc" },
-      include: {
-        items: {
-          include: {
-            medicine: {
-              select: {
-                id: true,
-                name: true,
-                unit: true,
+    const { searchParams } = new URL(request.url);
+    const page = toPositiveInt(searchParams.get("page"), 1);
+    const take = Math.min(toPositiveInt(searchParams.get("take"), 12), 100);
+
+    const [total, prescriptions] = await Promise.all([
+      prisma.prescription.count({ where: { caseId } }),
+      prisma.prescription.findMany({
+        where: { caseId },
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * take,
+        take,
+        include: {
+          items: {
+            include: {
+              medicine: {
+                select: {
+                  id: true,
+                  name: true,
+                  unit: true,
+                },
               },
             },
           },
-        },
-        createdBy: {
-          select: {
-            name: true,
+          createdBy: {
+            select: {
+              name: true,
+            },
           },
         },
-      },
-    });
+      }),
+    ]);
 
     return jsonUtf8({
       data: prescriptions.map((prescription) => ({
@@ -57,6 +71,12 @@ export async function GET(
           medicineUnit: item.medicine?.unit ?? null,
         })),
       })),
+      meta: {
+        page,
+        take,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / take)),
+      },
     });
   } catch (error) {
     console.error("Failed to fetch treatments:", error);

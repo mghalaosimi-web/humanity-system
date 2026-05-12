@@ -5,17 +5,22 @@ import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
+function toPositiveInt(value: string | null, fallback: number) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+}
+
 function getPatientAlertStatus(approved: number, spent: number, hasOpenApproval = false) {
   if (hasOpenApproval) {
     return null;
   }
 
   if (approved > 0 && spent > approved) {
-    return { type: "danger", message: "تجاوزت هذه الحالة سقف الاعتماد." };
+    return { type: "danger" as const, message: "تجاوزت هذه الحالة سقف الاعتماد." };
   }
 
   if (approved > 0 && spent >= approved * 0.85) {
-    return { type: "warning", message: "هذه الحالة قريبة من انتهاء الاعتماد." };
+    return { type: "warning" as const, message: "هذه الحالة قريبة من انتهاء الاعتماد." };
   }
 
   return null;
@@ -59,6 +64,11 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    const { searchParams } = new URL(request.url);
+    const transactionPage = toPositiveInt(searchParams.get("transactionPage"), 1);
+    const transactionTake = Math.min(toPositiveInt(searchParams.get("transactionTake"), 8), 24);
+    const transactionSection = String(searchParams.get("transactionSection") ?? "all").trim();
+
     const [
       patientAggregate,
       patientCases,
@@ -70,7 +80,7 @@ export async function GET(request: NextRequest) {
       directDispenseAggregate,
       externalDispenseAggregate,
       suppliesAggregate,
-      recentTransactions,
+      allRecentTransactions,
     ] = await Promise.all([
       prisma.patientCase.aggregate({
         _sum: {
@@ -171,7 +181,7 @@ export async function GET(request: NextRequest) {
       }),
       prisma.financialTransaction.findMany({
         orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-        take: 20,
+        take: 120,
         select: {
           id: true,
           transactionType: true,
@@ -196,10 +206,10 @@ export async function GET(request: NextRequest) {
       }),
     ]);
 
-    const expenseEntityIds = recentTransactions
+    const expenseEntityIds = allRecentTransactions
       .filter((item) => item.entityType === "patient_case_expense" && item.entityId)
       .map((item) => item.entityId as number);
-    const directDispenseIds = recentTransactions
+    const directDispenseIds = allRecentTransactions
       .filter((item) => item.entityType === "direct_pharmacy_dispense" && item.entityId)
       .map((item) => item.entityId as number);
 
@@ -243,7 +253,9 @@ export async function GET(request: NextRequest) {
 
     const patientAlerts = patientCases
       .map((item) => {
-        const hasOpenApproval = item.approvals.some((approval) => !approval.hasLimit || approval.type.includes("مفتوح"));
+        const hasOpenApproval = item.approvals.some(
+          (approval) => !approval.hasLimit || approval.type.includes("مفتوح"),
+        );
         const alert = getPatientAlertStatus(item.approvedAmount, item.spentAmount, hasOpenApproval);
         if (!alert) return null;
 
@@ -259,7 +271,7 @@ export async function GET(request: NextRequest) {
       .filter(Boolean)
       .slice(0, 8);
 
-    const recentFinancialTransactions = recentTransactions.map((transaction) => {
+    const mappedTransactions = allRecentTransactions.map((transaction) => {
       const linkedExpense =
         transaction.entityType === "patient_case_expense" && transaction.entityId
           ? transactionExpenseMap.get(transaction.entityId)
@@ -280,13 +292,21 @@ export async function GET(request: NextRequest) {
         section,
         caseId: linkedExpense?.caseId ?? null,
         patientId: linkedExpense?.patientCase.patientId ?? null,
-        patientName: linkedExpense?.patientCase.patient.fullName ?? linkedDirectDispense?.patientName ?? null,
-        label:
-          linkedExpense?.description ||
-          linkedDirectDispense?.medicineName ||
-          transaction.notes,
+        patientName:
+          linkedExpense?.patientCase.patient.fullName ?? linkedDirectDispense?.patientName ?? null,
+        label: linkedExpense?.description || linkedDirectDispense?.medicineName || transaction.notes,
       };
     });
+
+    const filteredTransactions =
+      transactionSection === "all"
+        ? mappedTransactions
+        : mappedTransactions.filter((item) => item.section === transactionSection);
+    const transactionTotal = filteredTransactions.length;
+    const pagedTransactions = filteredTransactions.slice(
+      (transactionPage - 1) * transactionTake,
+      (transactionPage - 1) * transactionTake + transactionTake,
+    );
 
     return jsonUtf8({
       data: {
@@ -354,7 +374,16 @@ export async function GET(request: NextRequest) {
             Number(externalDispenseAggregate._sum.total || 0) > 0 ||
             Number(suppliesAggregate._sum.price || 0) > 0,
         },
-        recentTransactions: recentFinancialTransactions,
+        recentTransactions: pagedTransactions,
+      },
+      meta: {
+        recentTransactions: {
+          page: transactionPage,
+          take: transactionTake,
+          total: transactionTotal,
+          totalPages: Math.max(1, Math.ceil(transactionTotal / transactionTake)),
+          section: transactionSection,
+        },
       },
     });
   } catch (error) {

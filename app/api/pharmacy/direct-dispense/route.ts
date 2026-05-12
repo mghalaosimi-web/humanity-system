@@ -6,6 +6,11 @@ import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
+function toPositiveInt(value: string | null, fallback: number) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+}
+
 export async function GET(request: NextRequest) {
   const actor = await requireApiAccess(request, "pharmacy", "read");
   if (actor instanceof NextResponse) {
@@ -13,16 +18,55 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const directDispenses = await prisma.directPharmacyDispense.findMany({
-      orderBy: [{ dispensedAt: "desc" }, { createdAt: "desc" }],
-      take: 100,
-      include: {
-        dispensedBy: { select: { name: true } },
-        medicine: { select: { id: true, name: true, unit: true } },
+    const { searchParams } = new URL(request.url);
+    const page = toPositiveInt(searchParams.get("page"), 1);
+    const take = Math.min(toPositiveInt(searchParams.get("take"), 12), 100);
+    const q = String(searchParams.get("q") ?? "").trim();
+    const where = q
+      ? {
+          OR: [
+            { patientName: { contains: q, mode: "insensitive" as const } },
+            { patientPhone: { contains: q, mode: "insensitive" as const } },
+            { diagnosis: { contains: q, mode: "insensitive" as const } },
+            { medicineName: { contains: q, mode: "insensitive" as const } },
+          ],
+        }
+      : undefined;
+
+    const [total, directDispenses] = await Promise.all([
+      prisma.directPharmacyDispense.count({ where }),
+      prisma.directPharmacyDispense.findMany({
+        where,
+        orderBy: [{ dispensedAt: "desc" }, { createdAt: "desc" }],
+        skip: (page - 1) * take,
+        take,
+        select: {
+          id: true,
+          patientName: true,
+          patientPhone: true,
+          age: true,
+          diagnosis: true,
+          medicineId: true,
+          medicineName: true,
+          quantity: true,
+          unitPrice: true,
+          total: true,
+          notes: true,
+          dispensedAt: true,
+          dispensedBy: { select: { name: true } },
+        },
+      }),
+    ]);
+
+    return jsonUtf8({
+      data: directDispenses,
+      meta: {
+        page,
+        take,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / take)),
       },
     });
-
-    return jsonUtf8({ data: directDispenses });
   } catch (error) {
     console.error("Failed to fetch direct dispenses:", error);
     return pharmacyError("تعذر جلب سجل الصرف المباشر.", 500);

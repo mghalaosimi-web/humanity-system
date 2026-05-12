@@ -6,6 +6,11 @@ import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
+function toPositiveInt(value: string | null, fallback: number) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+}
+
 export async function GET(request: NextRequest) {
   const actor = await requireApiAccess(request, "pharmacy", "read");
   if (actor instanceof NextResponse) {
@@ -13,22 +18,65 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const movements = await prisma.pharmacyStockMovement.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 100,
-      include: {
-        medicine: true,
-        createdBy: { select: { name: true } },
-        patientCase: {
-          select: {
-            id: true,
-            patient: { select: { id: true, fullName: true } },
+    const { searchParams } = new URL(request.url);
+    const page = toPositiveInt(searchParams.get("page"), 1);
+    const take = Math.min(toPositiveInt(searchParams.get("take"), 12), 100);
+    const q = String(searchParams.get("q") ?? "").trim();
+    const type = String(searchParams.get("type") ?? "").trim();
+
+    const where = {
+      ...(type && type !== "all" ? { type } : {}),
+      ...(q
+        ? {
+            OR: [
+              { reason: { contains: q, mode: "insensitive" as const } },
+              { medicine: { name: { contains: q, mode: "insensitive" as const } } },
+              { patientCase: { patient: { fullName: { contains: q, mode: "insensitive" as const } } } },
+            ],
+          }
+        : {}),
+    };
+
+    const [total, movements] = await Promise.all([
+      prisma.pharmacyStockMovement.count({ where }),
+      prisma.pharmacyStockMovement.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * take,
+        take,
+        select: {
+          id: true,
+          medicineId: true,
+          type: true,
+          quantity: true,
+          reason: true,
+          createdAt: true,
+          medicine: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
+          createdBy: { select: { name: true } },
+          patientCase: {
+            select: {
+              id: true,
+              patient: { select: { id: true, fullName: true } },
+            },
           },
         },
+      }),
+    ]);
+
+    return jsonUtf8({
+      data: movements,
+      meta: {
+        page,
+        take,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / take)),
       },
     });
-
-    return jsonUtf8({ data: movements });
   } catch (error) {
     console.error("Failed to fetch stock movements:", error);
     return pharmacyError("تعذر جلب حركات المخزون.", 500);

@@ -238,7 +238,7 @@ export default function ReportsPage() {
 
     setSearch((current) => ({ ...current, loading: true, error: "" }));
     const result = await fetchSection<SearchResult[]>(
-      `/api/reports/search?q=${encodeURIComponent(searchQuery.trim())}`,
+      `/api/reports/search?q=${encodeURIComponent(searchQuery.trim())}&take=25`,
     );
     setSearch(result);
     setActiveTab("search");
@@ -325,7 +325,7 @@ export default function ReportsPage() {
                 </>
               ) : null}
               <Field label="بحث التقارير">
-                <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} className={fieldClass} />
+                <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="ابحث باسم المريض أو الطبيب أو المستشفى أو التشخيص" className={fieldClass} />
               </Field>
               <div className="flex items-end">
                 <button type="button" onClick={handleSearch} className="w-full rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950">
@@ -402,6 +402,9 @@ export default function ReportsPage() {
         {activeTab === "search" ? (
           canViewPatients ? (
             <SectionState state={search}>
+              <div className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm text-[var(--muted)]">
+                نتائج البحث: <span className="font-black text-[var(--text-primary)]">{search.data?.length ?? 0}</span>
+              </div>
               <SearchSection results={search.data ?? []} />
             </SectionState>
           ) : (
