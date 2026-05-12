@@ -124,14 +124,19 @@ export async function fetchUsers() {
 }
 
 export async function createUser(user: Record<string, unknown>) {
-  const payload = await requestJson<{ data?: AppUser } | AppUser>("/api/users", {
+  const payload = await requestJson<{ data?: AppUser; meta?: Record<string, unknown> } | AppUser>("/api/users", {
     method: "POST",
     body: JSON.stringify(user),
   });
   if ("data" in payload && payload.data) {
-    return payload.data;
+    return Object.assign({}, payload.data, {
+      data: payload.data,
+      meta: payload.meta,
+    });
   }
-  return payload as AppUser;
+  return Object.assign({}, payload as AppUser, {
+    data: payload as AppUser,
+  });
 }
 
 export async function updateUser(id: number, user: Record<string, unknown>) {
@@ -244,6 +249,62 @@ export async function patchUserPermissions<T>(id: number, payload: Record<string
     return response.data;
   }
   return response as T;
+}
+
+export async function patchUserStatus<T>(id: number, payload: Record<string, unknown>) {
+  const response = await requestJson<{ data?: T } | T>(`/api/users/${id}/status`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+  if (response && typeof response === "object" && "data" in response && response.data) {
+    return response.data;
+  }
+  return response as T;
+}
+
+export async function resetUserPassword<T>(id: number, payload: Record<string, unknown>) {
+  const response = await requestJson<{ data?: T } | T>(`/api/users/${id}/reset-password`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  if (response && typeof response === "object" && "data" in response && response.data) {
+    return response.data;
+  }
+  return response as T;
+}
+
+export async function createUserInviteLink<T>(id: number) {
+  const response = await requestJson<{ data?: T } | T>(`/api/users/${id}/invite`, {
+    method: "POST",
+  });
+  if (response && typeof response === "object" && "data" in response && response.data) {
+    return response.data;
+  }
+  return response as T;
+}
+
+export async function fetchInviteByToken<T>(token: string) {
+  const response = await requestJson<{ data?: T } | T>(`/api/auth/invite?token=${encodeURIComponent(token)}`, {
+    method: "GET",
+  });
+  if (response && typeof response === "object" && "data" in response && response.data) {
+    return response.data;
+  }
+  return response as T;
+}
+
+export async function acceptInvite<T>(payload: Record<string, unknown>) {
+  return requestJson<T>("/api/auth/accept-invite", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function changePassword<T>(payload: Record<string, unknown>) {
+  return requestJson<T>("/api/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 }
 
 export async function deleteUser(id: number) {

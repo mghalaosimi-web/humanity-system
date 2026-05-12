@@ -1,8 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { jsonUtf8 } from "@/lib/api-response";
+import { createAuditLog } from "@/lib/audit-server";
 import { requireApiAccess } from "@/lib/guards";
 import { hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
+import { createUserInvite } from "@/lib/user-invites";
+import { mapStatusKeyToValue } from "@/lib/user-status";
+import {
+  findRoleDefinitionByName,
+  getRoleTemplateByName,
+  saveUserPermissionOverride,
+  syncUserDerivedPermissions,
+  type PermissionKey,
+} from "@/lib/user-access";
 import { userCreateSchema } from "@/lib/validators/user";
 
 export const runtime = "nodejs";
@@ -65,7 +75,9 @@ function mapPermission(permission: RawPermission) {
 }
 
 function summarizePermissions(permissions: RawPermission[]) {
-  const readableModules = permissions.filter((permission) => permission.canRead).map((permission) => permission.module);
+  const readableModules = permissions
+    .filter((permission) => permission.canRead)
+    .map((permission) => permission.module);
 
   return {
     modulesCount: permissions.length,
@@ -132,7 +144,7 @@ function buildStatusCounters(
       pending += 1;
     }
 
-    if (employmentStatus.includes("مؤقت")) {
+    if (accountStatus.includes("مقفل") || employmentStatus.includes("مؤقت")) {
       temporarilyLocked += 1;
     }
   }
@@ -278,7 +290,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = await request.json();
+    const body = (await request.json()) as Record<string, unknown>;
     const parsed = userCreateSchema.safeParse(body);
     if (!parsed.success) {
       return jsonUtf8(
@@ -289,8 +301,66 @@ export async function POST(request: NextRequest) {
 
     const payload = parsed.data;
     const username = payload.username.trim().toLowerCase();
-    const passwordHash = await hashPassword(payload.password?.trim() || "123456");
+    const existing = await prisma.user.findUnique({
+      where: { username },
+      select: { id: true },
+    });
+
+    if (existing) {
+      return jsonUtf8({ message: "اسم المستخدم مستخدم بالفعل" }, { status: 409 });
+    }
+
+    const roleName = payload.role.trim();
+    if (roleName === "مالك النظام" && actor.role !== "مالك النظام") {
+      return jsonUtf8(
+        { message: "لا يمكن إنشاء مالك نظام إلا من خلال مالك النظام." },
+        { status: 403 },
+      );
+    }
+    if (
+      roleName === "مدير النظام" &&
+      actor.role !== "مالك النظام" &&
+      actor.role !== "مدير النظام"
+    ) {
+      return jsonUtf8(
+        { message: "لا يمكن إنشاء مدير النظام إلا من جهة إدارية أعلى." },
+        { status: 403 },
+      );
+    }
+
+    const passwordMode = String(body.passwordMode || "temporary");
+    const temporaryPassword = String(body.temporaryPassword || "").trim();
+    const permissionKeys = Array.isArray(body.permissionKeys)
+      ? (body.permissionKeys.filter((item): item is string => typeof item === "string") as PermissionKey[])
+      : [];
+    const roleDefinition =
+      (await findRoleDefinitionByName(roleName)) ?? getRoleTemplateByName(roleName);
+    const rolePermissionKeys = roleDefinition?.permissionKeys ?? ["dashboard.view"];
+    const selectedKeys = permissionKeys.length > 0 ? permissionKeys : rolePermissionKeys;
+
+    if (passwordMode === "temporary" && temporaryPassword.length < 8) {
+      return jsonUtf8(
+        { message: "كلمة المرور المؤقتة يجب ألا تقل عن 8 أحرف." },
+        { status: 400 },
+      );
+    }
+
+    if (selectedKeys.length === 0) {
+      return jsonUtf8(
+        { message: "لا يمكن إنشاء مستخدم بدون صلاحيات ظاهرة." },
+        { status: 400 },
+      );
+    }
+
+    const passwordHash = await hashPassword(
+      passwordMode === "temporary" ? temporaryPassword : crypto.randomUUID(),
+    );
     const count = await prisma.user.count();
+    const accountStatus = mapStatusKeyToValue(
+      passwordMode === "invite"
+        ? "pending"
+        : String(body.accountStatus || payload.accountStatus || "active"),
+    );
 
     const createdUser = await prisma.user.create({
       data: {
@@ -298,33 +368,20 @@ export async function POST(request: NextRequest) {
         name: payload.name.trim(),
         username,
         password: passwordHash,
-        phone: payload.phone.trim(),
+        phone: payload.phone?.trim() || "",
         email: payload.email?.trim() || null,
-        role: payload.role,
+        role: roleName,
         jobTitle: payload.jobTitle?.trim() || "",
-        branch: payload.branch.trim(),
-        department: payload.department.trim(),
-        employmentStatus: payload.employmentStatus ?? "على رأس العمل",
-        accountStatus: payload.accountStatus ?? "جديد",
-        phoneVerified: payload.phoneVerified ?? false,
-        firstLoginCompleted: payload.firstLoginCompleted ?? false,
-        mustChangePassword: payload.mustChangePassword ?? true,
+        branch: payload.branch?.trim() || "الإدارة العامة",
+        department: payload.department?.trim() || "الإدارة العامة",
+        employmentStatus: payload.employmentStatus?.trim() || "على رأس العمل",
+        accountStatus,
+        phoneVerified: passwordMode === "temporary",
+        firstLoginCompleted: passwordMode === "temporary",
+        mustChangePassword: passwordMode === "temporary",
         approvalNotes: payload.approvalNotes?.trim() || null,
         notes: payload.notes?.trim() || null,
         profileImageUrl: payload.profileImageUrl?.trim() || null,
-        permissions: payload.permissions?.length
-          ? {
-              create: payload.permissions.map((permission) => ({
-                module: permission.module,
-                canRead: permission.canRead,
-                canCreate: permission.canCreate,
-                canUpdate: permission.canUpdate,
-                canDelete: permission.canDelete,
-                canApprove: permission.canApprove,
-                canExport: permission.canExport,
-              })),
-            }
-          : undefined,
       },
       select: {
         id: true,
@@ -366,8 +423,92 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return jsonUtf8({ data: mapUser(createdUser) }, { status: 201 });
+    const roleSet = new Set(rolePermissionKeys);
+    const selectedSet = new Set(selectedKeys);
+    const grants = Array.from(selectedSet).filter((key) => !roleSet.has(key)) as PermissionKey[];
+    const revokes = Array.from(roleSet).filter((key) => !selectedSet.has(key)) as PermissionKey[];
+
+    if (grants.length > 0 || revokes.length > 0) {
+      await saveUserPermissionOverride(
+        {
+          userId: createdUser.id,
+          grants,
+          revokes,
+        },
+        actor,
+      );
+    } else {
+      await syncUserDerivedPermissions(createdUser.id);
+    }
+
+    let invitation: { inviteLink: string; expiresAt: string } | null = null;
+    if (passwordMode === "invite") {
+      invitation = await createUserInvite({
+        userId: createdUser.id,
+        type: "invite",
+        createdById: actor.id,
+      });
+    }
+
+    await createAuditLog({
+      action: "USER_CREATED",
+      module: "users",
+      entityType: "user",
+      entityId: createdUser.id,
+      entityName: createdUser.name,
+      actor,
+      details: `تم إنشاء المستخدم ${createdUser.name}.`,
+      newValues: {
+        username: createdUser.username,
+        role: createdUser.role,
+        accountStatus: createdUser.accountStatus,
+      },
+    });
+
+    await createAuditLog({
+      action: "USER_PERMISSIONS_ASSIGNED",
+      module: "users",
+      entityType: "user",
+      entityId: createdUser.id,
+      entityName: createdUser.name,
+      actor,
+      details: `تم تعيين صلاحيات المستخدم ${createdUser.name}.`,
+      newValues: {
+        permissionsCount: selectedKeys.length,
+      },
+    });
+
+    if (invitation) {
+      await createAuditLog({
+        action: "USER_INVITE_CREATED",
+        module: "users",
+        entityType: "user",
+        entityId: createdUser.id,
+        entityName: createdUser.name,
+        actor,
+        details: `تم إنشاء رابط دعوة للمستخدم ${createdUser.name}.`,
+        newValues: {
+          expiresAt: invitation.expiresAt,
+        },
+      });
+    }
+
+    return jsonUtf8(
+      {
+        data: mapUser(createdUser),
+        meta: {
+          inviteLink: invitation?.inviteLink ?? null,
+          inviteExpiresAt: invitation?.expiresAt ?? null,
+          permissionKeys: selectedKeys,
+          passwordMode,
+        },
+      },
+      { status: 201 },
+    );
   } catch (error) {
+    if (error instanceof Error && error.message.toLowerCase().includes("unique")) {
+      return jsonUtf8({ error: "اسم المستخدم مستخدم بالفعل" }, { status: 409 });
+    }
     console.error("Error creating user:", error);
     return jsonUtf8({ error: "تعذر إنشاء المستخدم حاليًا." }, { status: 500 });
   }

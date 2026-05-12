@@ -11,9 +11,7 @@ export default function AccountStatusPage() {
   const { user, hasResolved, isLoading, refresh } = useCurrentUser();
 
   const statusView = useMemo(() => {
-    if (!user) {
-      return null;
-    }
+    if (!user) return null;
 
     if (user.accountStatus === "مرفوض") {
       return {
@@ -33,16 +31,28 @@ export default function AccountStatusPage() {
       };
     }
 
+    if (user.accountStatus === "مقفل مؤقتًا") {
+      return {
+        title: "الحساب مقفل مؤقتًا",
+        description:
+          "تم قفل هذا الحساب مؤقتًا. تواصل مع الإدارة لفك القفل أو انتظر إعادة التفعيل.",
+        tone: "warning" as const,
+      };
+    }
+
     return {
       title: "الحساب بانتظار الموافقة",
       description:
-        "تم استكمال التفعيل الأولي أو التحقق، لكن الحساب لا يزال بانتظار اعتماد مدير النظام قبل السماح بالدخول التشغيلي الكامل.",
+        "تم استكمال جزء من التفعيل، لكن الحساب لا يزال بانتظار الاعتماد أو إكمال الدعوة قبل السماح بالدخول الكامل.",
       tone: "info" as const,
     };
   }, [user]);
 
   useEffect(() => {
-    if (!hasResolved || !user) {
+    if (!hasResolved || !user) return;
+
+    if (user.mustChangePassword) {
+      router.replace("/change-password");
       return;
     }
 
@@ -50,8 +60,7 @@ export default function AccountStatusPage() {
       user.accountStatus === "جديد" ||
       user.accountStatus === "بانتظار التحقق" ||
       !user.phoneVerified ||
-      !user.firstLoginCompleted ||
-      user.mustChangePassword;
+      !user.firstLoginCompleted;
 
     if (needsOnboarding) {
       router.replace("/onboarding");
@@ -94,24 +103,6 @@ export default function AccountStatusPage() {
             <StatusMetric label="الدور" value={user.role} />
             <StatusMetric label="الحالة الحالية" value={user.accountStatus} tone={statusView.tone} />
           </div>
-
-          <div className="mt-6 grid gap-4 md:grid-cols-3">
-            <InfoCard title="توثيق الجوال" value={user.phoneVerified ? "مكتمل" : "غير مكتمل"} />
-            <InfoCard
-              title="استكمال البيانات"
-              value={user.firstLoginCompleted ? "مكتمل" : "غير مكتمل"}
-            />
-            <InfoCard
-              title="كلمة المرور"
-              value={user.mustChangePassword ? "تحتاج تغيير" : "محدثة"}
-            />
-          </div>
-
-          {user.lastLoginAt ? (
-            <p className="mt-6 text-sm text-[var(--text-muted)]">
-              آخر دخول: {new Date(user.lastLoginAt).toLocaleString("ar-YE")}
-            </p>
-          ) : null}
 
           <div className="mt-8 flex flex-wrap gap-3">
             <button
@@ -156,15 +147,6 @@ function StatusMetric({
     <div className={`rounded-[1.5rem] border p-4 ${toneClass}`}>
       <p className="text-sm text-[var(--text-muted)]">{label}</p>
       <p className="mt-2 text-lg font-black">{value}</p>
-    </div>
-  );
-}
-
-function InfoCard({ title, value }: { title: string; value: string }) {
-  return (
-    <div className="rounded-[1.5rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
-      <p className="text-sm text-[var(--text-muted)]">{title}</p>
-      <p className="mt-2 font-black">{value}</p>
     </div>
   );
 }

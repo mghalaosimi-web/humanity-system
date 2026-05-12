@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { jsonUtf8 } from "@/lib/api-response";
+import { createAuditLog } from "@/lib/audit-server";
 import { getAuthenticatedUser, requireApiAccess } from "@/lib/guards";
 import { canUserPerform } from "@/lib/permissions";
 import { hashPassword } from "@/lib/password";
@@ -259,6 +260,17 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     );
   }
 
+  if (existingUser.role === "مالك النظام" && actor.role !== "مالك النظام") {
+    return jsonUtf8({ message: "لا يمكن تعديل بيانات مالك النظام من هذا الحساب." }, { status: 403 });
+  }
+  if (
+    existingUser.role === "مدير النظام" &&
+    actor.role !== "مالك النظام" &&
+    actor.role !== "مدير النظام"
+  ) {
+    return jsonUtf8({ message: "لا يمكن تعديل بيانات مدير النظام من هذا الحساب." }, { status: 403 });
+  }
+
   const payload = parsed.data;
   const updateData: Record<string, unknown> = {
     name: payload.name?.trim() ?? existingUser.name,
@@ -364,6 +376,32 @@ export async function PUT(request: NextRequest, context: RouteContext) {
             updatedAt: true,
           },
         },
+      },
+    });
+
+    await createAuditLog({
+      action: "USER_UPDATED",
+      module: "users",
+      entityType: "user",
+      entityId: updatedUser.id,
+      entityName: updatedUser.name,
+      actor,
+      details: `تم تحديث بيانات المستخدم ${updatedUser.name}.`,
+      oldValues: {
+        name: existingUser.name,
+        email: existingUser.email,
+        phone: existingUser.phone,
+        department: existingUser.department,
+        jobTitle: existingUser.jobTitle,
+        accountStatus: existingUser.accountStatus,
+      },
+      newValues: {
+        name: updatedUser.name,
+        email: updatedUser.email,
+        phone: updatedUser.phone,
+        department: updatedUser.department,
+        jobTitle: updatedUser.jobTitle,
+        accountStatus: updatedUser.accountStatus,
       },
     });
 

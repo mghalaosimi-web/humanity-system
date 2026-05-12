@@ -1,4 +1,4 @@
-import { ACCOUNT_STATUSES, APP_SECTIONS, EMPLOYMENT_STATUSES, USER_ROLES } from "@/types/auth";
+import { APP_SECTIONS } from "@/types/auth";
 import { z } from "zod";
 
 const permissionSchema = z.object({
@@ -20,14 +20,14 @@ export const userCreateSchema = z.object({
     .max(50, "اسم المستخدم طويل جدًا.")
     .regex(/^[a-z0-9._-]+$/i, "اسم المستخدم يجب أن يحتوي على أحرف وأرقام فقط."),
   password: z.string().min(6, "كلمة المرور يجب أن تكون 6 أحرف على الأقل.").optional(),
-  phone: z.string().trim().min(6, "رقم الجوال مطلوب."),
+  phone: z.string().trim().optional().or(z.literal("")),
   email: z.string().trim().email("البريد الإلكتروني غير صالح.").optional().or(z.literal("")),
-  role: z.enum(USER_ROLES),
+  role: z.string().trim().min(2, "الدور مطلوب."),
   jobTitle: z.string().trim().optional(),
-  branch: z.string().trim().min(2, "الفرع أو المحافظة مطلوب."),
-  department: z.string().trim().min(2, "القسم مطلوب."),
-  employmentStatus: z.enum(EMPLOYMENT_STATUSES).optional(),
-  accountStatus: z.enum(ACCOUNT_STATUSES).optional(),
+  branch: z.string().trim().optional(),
+  department: z.string().trim().optional(),
+  employmentStatus: z.string().trim().optional(),
+  accountStatus: z.string().trim().optional(),
   phoneVerified: z.boolean().optional(),
   firstLoginCompleted: z.boolean().optional(),
   mustChangePassword: z.boolean().optional(),

@@ -7,7 +7,7 @@ export const USER_ROLES = [
   "إداري",
 ] as const;
 
-export type UserRole = (typeof USER_ROLES)[number];
+export type UserRole = (typeof USER_ROLES)[number] | string;
 
 export const ACCOUNT_STATUSES = [
   "جديد",
@@ -18,7 +18,7 @@ export const ACCOUNT_STATUSES = [
   "موقوف",
 ] as const;
 
-export type AccountStatus = (typeof ACCOUNT_STATUSES)[number];
+export type AccountStatus = (typeof ACCOUNT_STATUSES)[number] | string;
 
 export const EMPLOYMENT_STATUSES = [
   "على رأس العمل",

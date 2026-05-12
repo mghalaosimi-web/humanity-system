@@ -8,6 +8,25 @@ import { addAuditEntry } from "@/lib/audit";
 import { clearStoredUser, getStoredUser, setStoredUser } from "@/lib/auth";
 import { fetchCurrentSession, loginWithCredentials } from "@/lib/api-client";
 
+function resolveNextRoute(session: {
+  accountStatus: string;
+  phoneVerified: boolean;
+  firstLoginCompleted: boolean;
+  mustChangePassword: boolean;
+}) {
+  if (session.mustChangePassword) {
+    return "/change-password";
+  }
+  if (
+    session.accountStatus !== "نشط" ||
+    !session.phoneVerified ||
+    !session.firstLoginCompleted
+  ) {
+    return "/onboarding";
+  }
+  return "/";
+}
+
 export default function LoginPage() {
   const toast = useToast();
   const router = useRouter();
@@ -19,20 +38,12 @@ export default function LoginPage() {
   useEffect(() => {
     void (async () => {
       const storedUser = getStoredUser();
-      if (!storedUser) {
-        return;
-      }
+      if (!storedUser) return;
 
       try {
         const session = await fetchCurrentSession();
         setStoredUser(session);
-        const needsOnboarding =
-          session.accountStatus !== "نشط" ||
-          !session.phoneVerified ||
-          !session.firstLoginCompleted ||
-          session.mustChangePassword;
-
-        router.replace(needsOnboarding ? "/onboarding" : "/");
+        router.replace(resolveNextRoute(session));
       } catch {
         clearStoredUser();
       }
@@ -52,19 +63,15 @@ export default function LoginPage() {
         actor: session,
         details: "تسجيل دخول ناجح باستخدام جلسة محلية آمنة.",
       });
-      const needsOnboarding =
-        session.accountStatus !== "نشط" ||
-        !session.phoneVerified ||
-        !session.firstLoginCompleted ||
-        session.mustChangePassword;
 
+      const nextRoute = resolveNextRoute(session);
       toast.success(
         "تم تسجيل الدخول",
-        needsOnboarding
-          ? `مرحبًا ${session.name}، أكمل التفعيل الأولي قبل الدخول الكامل للنظام.`
-          : `مرحبًا ${session.name}، تم التحقق من الجلسة بنجاح.`,
+        nextRoute === "/"
+          ? `مرحبًا ${session.name}، تم التحقق من الجلسة بنجاح.`
+          : `مرحبًا ${session.name}، أكمل التفعيل المطلوب قبل الدخول الكامل للنظام.`,
       );
-      router.push(needsOnboarding ? "/onboarding" : "/");
+      router.push(nextRoute);
       setIsSubmitting(false);
       return;
     } catch (error) {
@@ -97,30 +104,9 @@ export default function LoginPage() {
             نظام المؤسسة الإنسانية
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-8 text-slate-300">
-            منصة داخلية لإدارة الحالات المرضية والإنسانية، متابعة السجناء الخارجين
-            للعلاج، ضبط الاعتمادات المالية، وتوثيق الصيدلية والتقارير التشغيلية.
+            منصة داخلية لإدارة الحالات المرضية والإنسانية، ومتابعة الاعتمادات والمالية
+            والصيدلية والتقارير التشغيلية.
           </p>
-
-          <div className="mt-8 grid gap-4 sm:grid-cols-3">
-            <InfoCard title="مالك النظام" value="عثمان العصيمي" />
-            <InfoCard title="مدير النظام" value="محمد غالب العصيمي" />
-            <InfoCard title="الواجهة" value="عربية RTL داكنة" />
-          </div>
-
-          <div className="mt-8 rounded-3xl border border-white/10 bg-white/5 p-6">
-            <h2 className="text-lg font-bold text-white">حسابات تشغيل محلية</h2>
-            <div className="mt-4 space-y-3 text-sm text-slate-300">
-              <p><span className="font-semibold text-white">مالك النظام:</span> `othman`</p>
-              <p><span className="font-semibold text-white">مدير النظام:</span> `mohammed`</p>
-              <p><span className="font-semibold text-white">نائب المدير:</span> `deputy`</p>
-              <p><span className="font-semibold text-white">محاسب:</span> `accountant`</p>
-              <p><span className="font-semibold text-white">صيدلي:</span> `pharmacy`</p>
-              <p><span className="font-semibold text-white">إداري:</span> `admin`</p>
-              <p className="text-amber-200">
-                لا يتم عرض كلمات المرور داخل الواجهة. كلمات المرور مخزنة كـ hash محليًا.
-              </p>
-            </div>
-          </div>
         </section>
 
         <section className="rounded-[2rem] border border-white/10 bg-slate-950/80 p-8 shadow-2xl shadow-slate-950/50">
@@ -136,9 +122,7 @@ export default function LoginPage() {
               value={username}
               onChange={(event) => {
                 setUsername(event.target.value);
-                if (errorMessage) {
-                  setErrorMessage("");
-                }
+                if (errorMessage) setErrorMessage("");
               }}
               placeholder="مثال: othman"
               className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-white outline-none transition placeholder:text-slate-500 focus:border-emerald-400/50 focus:bg-white/8"
@@ -151,9 +135,7 @@ export default function LoginPage() {
               value={password}
               onChange={(event) => {
                 setPassword(event.target.value);
-                if (errorMessage) {
-                  setErrorMessage("");
-                }
+                if (errorMessage) setErrorMessage("");
               }}
               placeholder="******"
               className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-white outline-none transition placeholder:text-slate-500 focus:border-emerald-400/50 focus:bg-white/8"
@@ -170,7 +152,7 @@ export default function LoginPage() {
               disabled={isSubmitting}
               className="w-full rounded-2xl bg-emerald-400 px-5 py-3 font-bold text-slate-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isSubmitting ? "جاري التحقق..." : "دخول إلى النظام"}
+              {isSubmitting ? "جار التحقق..." : "دخول إلى النظام"}
             </button>
           </form>
         </section>
@@ -179,22 +161,7 @@ export default function LoginPage() {
   );
 }
 
-function InfoCard({ title, value }: { title: string; value: string }) {
-  return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-      <p className="text-sm text-slate-400">{title}</p>
-      <p className="mt-2 font-semibold text-white">{value}</p>
-    </div>
-  );
-}
-
-function FieldLabel({
-  htmlFor,
-  label,
-}: {
-  htmlFor: string;
-  label: string;
-}) {
+function FieldLabel({ htmlFor, label }: { htmlFor: string; label: string }) {
   return (
     <label htmlFor={htmlFor} className="mb-2 block text-sm font-semibold text-slate-200">
       {label}

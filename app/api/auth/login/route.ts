@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { jsonUtf8 } from "@/lib/api-response";
 import { createAuditLog } from "@/lib/audit-server";
 import { hashPassword, verifyPasswordWithFallback } from "@/lib/password";
@@ -6,6 +6,7 @@ import { buildPermissionOverrides } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { buildSessionForUser, applySessionCookie } from "@/lib/session";
 import { isEmergencyModeActiveForOwner } from "@/lib/system-settings-server";
+import { isLockedStatus, isPendingStatus, isSuspendedStatus } from "@/lib/user-status";
 import { getEffectivePermissionKeysForUser } from "@/lib/user-access";
 import { loginSchema } from "@/lib/validators/auth";
 import type { AppSection } from "@/types/auth";
@@ -80,10 +81,7 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      return jsonUtf8(
-        { error: "بيانات الدخول غير صحيحة." },
-        { status: 401 },
-      );
+      return jsonUtf8({ error: "بيانات الدخول غير صحيحة." }, { status: 401 });
     }
 
     if (user.accountStatus === "مرفوض") {
@@ -103,7 +101,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (user.accountStatus === "موقوف") {
+    if (isSuspendedStatus(user.accountStatus)) {
       await prisma.loginAttempt.create({
         data: {
           username,
@@ -114,8 +112,26 @@ export async function POST(request: NextRequest) {
         },
       });
 
+      return jsonUtf8({ error: "هذا الحساب موقوف" }, { status: 403 });
+    }
+
+    if (isLockedStatus(user.accountStatus)) {
+      await prisma.loginAttempt.create({
+        data: {
+          username,
+          userId: user.id,
+          success: false,
+          reason: "الحساب مقفل مؤقتًا",
+          ipAddress,
+        },
+      });
+
+      return jsonUtf8({ error: "هذا الحساب مقفل مؤقتًا" }, { status: 403 });
+    }
+
+    if (isPendingStatus(user.accountStatus) && !user.firstLoginCompleted) {
       return jsonUtf8(
-        { error: "الحساب موقوف حاليًا. تواصل مع الإدارة." },
+        { error: "هذا الحساب بانتظار التفعيل أو إكمال الدعوة." },
         { status: 403 },
       );
     }
@@ -154,18 +170,18 @@ export async function POST(request: NextRequest) {
       updatedUser.role === "مالك النظام" && (await isEmergencyModeActiveForOwner(updatedUser.id))
         ? buildPermissionOverrides("مدير النظام", updatedUser.id)
         : updatedUser.permissions.map((permission) => ({
-          id: permission.id,
-          userId: permission.userId,
-          module: permission.module as AppSection,
-          canRead: permission.canRead,
-          canCreate: permission.canCreate,
-          canUpdate: permission.canUpdate,
-          canDelete: permission.canDelete,
-          canApprove: permission.canApprove,
-          canExport: permission.canExport,
-          createdAt: permission.createdAt.toISOString(),
-          updatedAt: permission.updatedAt.toISOString(),
-        }));
+            id: permission.id,
+            userId: permission.userId,
+            module: permission.module as AppSection,
+            canRead: permission.canRead,
+            canCreate: permission.canCreate,
+            canUpdate: permission.canUpdate,
+            canDelete: permission.canDelete,
+            canApprove: permission.canApprove,
+            canExport: permission.canExport,
+            createdAt: permission.createdAt.toISOString(),
+            updatedAt: permission.updatedAt.toISOString(),
+          }));
 
     const { cookieValue, expiresAt, session } = await buildSessionForUser({
       id: updatedUser.id,
@@ -194,7 +210,11 @@ export async function POST(request: NextRequest) {
       permissionKeys,
       mobilePermissions: permissionKeys,
       allowedModules: Array.from(
-        new Set(permissionKeys.filter((key) => key.endsWith(".view")).map((key) => key.split(".")[0])),
+        new Set(
+          permissionKeys
+            .filter((key) => key.endsWith(".view"))
+            .map((key) => key.split(".")[0]),
+        ),
       ),
     });
     applySessionCookie(response, cookieValue, expiresAt);
@@ -206,10 +226,7 @@ export async function POST(request: NextRequest) {
       console.error("[auth/login] route error:", error);
     }
 
-    return jsonUtf8(
-      { error: errorMessage },
-      { status: 500 },
-    );
+    return jsonUtf8({ error: errorMessage }, { status: 500 });
   }
 }
 

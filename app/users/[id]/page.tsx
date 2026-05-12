@@ -4,13 +4,18 @@ import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
+import { useToast } from "@/components/feedback/toast-provider";
 import ProtectedPage from "@/components/layout/protected-page";
 import PermissionCard from "@/components/users/permission-card";
 import {
+  createUserInviteLink,
   fetchPermissionCatalog,
   fetchPermissionTemplates,
   fetchUserDetails,
   patchUserPermissions,
+  patchUserStatus,
+  resetUserPassword,
+  updateUser,
 } from "@/lib/api-client";
 import { OWNER_ROLE, MANAGER_ROLE } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
@@ -76,6 +81,7 @@ export default function UserDetailsPage({
   const resolvedParams = use(params);
   const userId = Number(resolvedParams.id);
   const { user } = useCurrentUser();
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState<TabId>("overview");
   const [record, setRecord] = useState<UserDetailPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -86,6 +92,20 @@ export default function UserDetailsPage({
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [savingPermissions, setSavingPermissions] = useState(false);
   const [permissionsNotice, setPermissionsNotice] = useState("");
+  const [actionMode, setActionMode] = useState<"" | "edit" | "status" | "password" | "invite">("");
+  const [actionLoading, setActionLoading] = useState(false);
+  const [actionMessage, setActionMessage] = useState("");
+  const [editForm, setEditForm] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    department: "",
+    jobTitle: "",
+    notes: "",
+  });
+  const [statusValue, setStatusValue] = useState("active");
+  const [passwordMode, setPasswordMode] = useState<"temporary" | "invite">("temporary");
+  const [temporaryPassword, setTemporaryPassword] = useState("");
 
   const currentPermissionKeys = user?.permissionKeys ?? user?.mobilePermissions ?? [];
   const canViewUsers =
@@ -130,6 +150,14 @@ export default function UserDetailsPage({
           return;
         }
         setRecord(detail);
+        setEditForm({
+          name: detail.name || "",
+          email: detail.email || "",
+          phone: detail.phone || "",
+          department: detail.department || "",
+          jobTitle: detail.jobTitle || "",
+          notes: detail.notes || "",
+        });
         setCatalog(Array.isArray(modules) ? modules : []);
         setTemplates(Array.isArray(roleTemplates) ? roleTemplates : []);
         setSelectedKeys(detail.effectivePermissionKeys ?? []);
@@ -158,6 +186,22 @@ export default function UserDetailsPage({
     () => templates.find((template) => template.id === selectedTemplateId) ?? null,
     [selectedTemplateId, templates],
   );
+
+  const canEditDetails =
+    !!user &&
+    (currentPermissionKeys.includes("users.edit") ||
+      user.role === OWNER_ROLE ||
+      user.role === MANAGER_ROLE);
+  const canChangeStatus =
+    !!user &&
+    (currentPermissionKeys.includes("users.changeStatus") ||
+      user.role === OWNER_ROLE ||
+      user.role === MANAGER_ROLE);
+  const canResetPassword =
+    !!user &&
+    (currentPermissionKeys.includes("users.resetPassword") ||
+      user.role === OWNER_ROLE ||
+      user.role === MANAGER_ROLE);
 
   const handleTogglePermission = (key: string, checked: boolean) => {
     setSelectedKeys((current) => {
@@ -258,6 +302,60 @@ export default function UserDetailsPage({
     }
   };
 
+  const reloadRecord = async () => {
+    const detail = await fetchUserDetails<UserDetailPayload>(userId);
+    setRecord(detail);
+    setEditForm({
+      name: detail.name || "",
+      email: detail.email || "",
+      phone: detail.phone || "",
+      department: detail.department || "",
+      jobTitle: detail.jobTitle || "",
+      notes: detail.notes || "",
+    });
+    setSelectedKeys(detail.effectivePermissionKeys ?? []);
+  };
+
+  const submitAction = async () => {
+    if (!record) return;
+    setActionLoading(true);
+    setActionMessage("");
+    try {
+      if (actionMode === "edit") {
+        await updateUser(record.id, editForm);
+        await reloadRecord();
+        setActionMessage("تم تحديث بيانات المستخدم بنجاح.");
+      }
+      if (actionMode === "status") {
+        await patchUserStatus(record.id, { status: statusValue });
+        await reloadRecord();
+        setActionMessage("تم تحديث حالة الحساب بنجاح.");
+      }
+      if (actionMode === "password") {
+        const result = await resetUserPassword<{ inviteLink?: string; inviteExpiresAt?: string; ok?: boolean }>(record.id, {
+          mode: passwordMode,
+          temporaryPassword,
+        });
+        if (passwordMode === "invite" && result?.inviteLink) {
+          setActionMessage(`تم إنشاء رابط إعادة تعيين: ${result.inviteLink}`);
+        } else {
+          setActionMessage("تمت إعادة تعيين كلمة المرور بنجاح.");
+        }
+      }
+      if (actionMode === "invite") {
+        const result = await createUserInviteLink<{ inviteLink?: string }>(record.id);
+        setActionMessage(result?.inviteLink ? `تم إنشاء رابط الدعوة: ${result.inviteLink}` : "تم إنشاء رابط الدعوة.");
+      }
+      toast.success("تم الحفظ", "اكتملت العملية بنجاح.");
+    } catch (submitError) {
+      const message = submitError instanceof Error ? submitError.message : "تعذر تنفيذ العملية.";
+      setActionMessage(message);
+      toast.error("تعذر تنفيذ العملية", message);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   return (
     <ProtectedPage section="dashboard">
       <div className="page-shell space-y-8">
@@ -277,11 +375,82 @@ export default function UserDetailsPage({
                     على مستوى الدور والتخصيص الفردي.
                   </p>
                 </div>
-                <Link href="/users" className={backLinkClassName}>
-                  العودة إلى /users
-                </Link>
+                <div className="flex flex-wrap gap-2">
+                  {canEditDetails ? <button type="button" onClick={() => setActionMode("edit")} className={secondaryButtonClassName}>تعديل البيانات</button> : null}
+                  {canChangeStatus ? <button type="button" onClick={() => setActionMode("status")} className={secondaryButtonClassName}>تعديل حالة الحساب</button> : null}
+                  {canResetPassword ? <button type="button" onClick={() => setActionMode("password")} className={secondaryButtonClassName}>إعادة تعيين كلمة المرور</button> : null}
+                  {canResetPassword ? <button type="button" onClick={() => setActionMode("invite")} className={secondaryButtonClassName}>إنشاء رابط دعوة</button> : null}
+                  <Link href="/users" className={backLinkClassName}>
+                    العودة إلى /users
+                  </Link>
+                </div>
               </div>
             </section>
+
+            {actionMode ? (
+              <section className="glass-panel p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-2xl font-black text-white">
+                    {actionMode === "edit"
+                      ? "تعديل بيانات المستخدم"
+                      : actionMode === "status"
+                        ? "تعديل حالة الحساب"
+                        : actionMode === "password"
+                          ? "إعادة تعيين كلمة المرور"
+                          : "إنشاء رابط دعوة"}
+                  </h2>
+                  <button type="button" onClick={() => setActionMode("")} className={secondaryButtonClassName}>إغلاق</button>
+                </div>
+
+                {actionMode === "edit" ? (
+                  <div className="mt-5 grid gap-4 md:grid-cols-2">
+                    <input value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} placeholder="الاسم الكامل" className={fieldClassName} />
+                    <input value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} placeholder="البريد" className={fieldClassName} />
+                    <input value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} placeholder="الهاتف" className={fieldClassName} />
+                    <input value={editForm.department} onChange={(e) => setEditForm({ ...editForm, department: e.target.value })} placeholder="القسم" className={fieldClassName} />
+                    <input value={editForm.jobTitle} onChange={(e) => setEditForm({ ...editForm, jobTitle: e.target.value })} placeholder="الوظيفة" className={fieldClassName} />
+                    <textarea value={editForm.notes} onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })} placeholder="ملاحظات" className={`${fieldClassName} min-h-28 md:col-span-2`} />
+                  </div>
+                ) : null}
+
+                {actionMode === "status" ? (
+                  <div className="mt-5 grid gap-4 md:grid-cols-2">
+                    <select value={statusValue} onChange={(e) => setStatusValue(e.target.value)} className={fieldClassName}>
+                      <option value="active">نشط</option>
+                      <option value="suspended">موقوف</option>
+                      <option value="pending">بانتظار التفعيل</option>
+                      <option value="locked">مقفل مؤقتًا</option>
+                    </select>
+                  </div>
+                ) : null}
+
+                {actionMode === "password" ? (
+                  <div className="mt-5 space-y-4">
+                    <div className="flex flex-wrap gap-3">
+                      <button type="button" onClick={() => setPasswordMode("temporary")} className={passwordMode === "temporary" ? primaryButtonClassName : secondaryButtonClassName}>كلمة مؤقتة</button>
+                      <button type="button" onClick={() => setPasswordMode("invite")} className={passwordMode === "invite" ? primaryButtonClassName : secondaryButtonClassName}>رابط إعادة تعيين</button>
+                    </div>
+                    {passwordMode === "temporary" ? (
+                      <input type="password" value={temporaryPassword} onChange={(e) => setTemporaryPassword(e.target.value)} placeholder="كلمة المرور المؤقتة الجديدة" className={fieldClassName} />
+                    ) : (
+                      <p className="text-sm text-[var(--muted)]">سيتم إنشاء رابط إعادة تعيين صالح لمدة 7 أيام.</p>
+                    )}
+                  </div>
+                ) : null}
+
+                {actionMode === "invite" ? (
+                  <p className="mt-5 text-sm text-[var(--muted)]">سيتم إنشاء أو إعادة إنشاء رابط دعوة صالح لتفعيل الحساب.</p>
+                ) : null}
+
+                {actionMessage ? <div className="mt-4 rounded-[1.2rem] border border-cyan-400/20 bg-cyan-400/10 px-4 py-3 text-sm font-bold text-cyan-100">{actionMessage}</div> : null}
+
+                <div className="mt-6">
+                  <button type="button" onClick={() => void submitAction()} disabled={actionLoading} className={primaryButtonClassName}>
+                    {actionLoading ? "جار الحفظ..." : "حفظ العملية"}
+                  </button>
+                </div>
+              </section>
+            ) : null}
 
             <section className="glass-panel p-4">
               <div className="flex flex-wrap gap-3">

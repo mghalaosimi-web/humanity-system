@@ -6,6 +6,7 @@ import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
 import ProtectedPage from "@/components/layout/protected-page";
 import PermissionCard from "@/components/users/permission-card";
+import UserCreateWizard from "@/components/users/user-create-wizard";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import {
   createRole,
@@ -150,6 +151,7 @@ export default function UsersManagementPage() {
   const [roleEditor, setRoleEditor] = useState<RoleEditorState | null>(null);
   const [roleSaving, setRoleSaving] = useState(false);
   const [roleFeedback, setRoleFeedback] = useState("");
+  const [isCreateWizardOpen, setIsCreateWizardOpen] = useState(false);
 
   const debouncedSearch = useDebouncedValue(search, 260);
   const permissionKeys = user?.permissionKeys ?? user?.mobilePermissions ?? [];
@@ -434,6 +436,11 @@ export default function UsersManagementPage() {
                     فردية فوق الدور وحماية الأدوار الحساسة.
                   </p>
                 </div>
+                {permissionKeys.includes("users.create") || user?.role === OWNER_ROLE || user?.role === MANAGER_ROLE ? (
+                  <button type="button" onClick={() => setIsCreateWizardOpen(true)} className={primaryButtonClassName}>
+                    إضافة مستخدم
+                  </button>
+                ) : null}
               </div>
             </section>
 
@@ -817,6 +824,28 @@ export default function UsersManagementPage() {
           onSubmit={() => void submitRoleEditor()}
         />
       ) : null}
+
+      <UserCreateWizard
+        open={isCreateWizardOpen}
+        onClose={() => setIsCreateWizardOpen(false)}
+        onCreated={(payload) => {
+          setIsCreateWizardOpen(false);
+          setRoleFeedback(
+            payload.meta?.inviteLink
+              ? `تم إنشاء المستخدم ${payload.data.name} بنجاح. رابط الدعوة: ${payload.meta.inviteLink}`
+              : `تم إنشاء المستخدم ${payload.data.name} بنجاح.`,
+          );
+          void fetch(`/api/users?take=80`, {
+            credentials: "same-origin",
+            cache: "no-store",
+          })
+            .then((response) => response.json())
+            .then((result: UsersApiResponse) => {
+              setUsers(Array.isArray(result.data) ? result.data : []);
+            })
+            .catch(() => undefined);
+        }}
+      />
     </ProtectedPage>
   );
 }
