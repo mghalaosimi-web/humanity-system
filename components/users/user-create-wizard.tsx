@@ -229,11 +229,11 @@ export default function UserCreateWizard({ open, onClose, onCreated }: WizardPro
             <>
               {step === 0 ? (
                 <div className="mt-6 grid gap-4 md:grid-cols-2">
-                  <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="الاسم الكامل" className={fieldClassName} />
-                  <input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} placeholder="اسم المستخدم" className={fieldClassName} />
-                  <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="البريد الإلكتروني" className={fieldClassName} />
-                  <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="الهاتف" className={fieldClassName} />
-                  <textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="ملاحظات" className={`${fieldClassName} md:col-span-2 min-h-28`} />
+                  <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={fieldClassName} />
+                  <input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} className={fieldClassName} />
+                  <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={fieldClassName} />
+                  <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={fieldClassName} />
+                  <textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className={`${fieldClassName} md:col-span-2 min-h-28`} />
                 </div>
               ) : null}
 
@@ -253,8 +253,8 @@ export default function UserCreateWizard({ open, onClose, onCreated }: WizardPro
                     <option value="pending">بانتظار التفعيل</option>
                     <option value="locked">مقفل مؤقتًا</option>
                   </select>
-                  <input value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} placeholder="القسم" className={fieldClassName} />
-                  <input value={form.jobTitle} onChange={(e) => setForm({ ...form, jobTitle: e.target.value })} placeholder="الوظيفة" className={fieldClassName} />
+                  <input value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} className={fieldClassName} />
+                  <input value={form.jobTitle} onChange={(e) => setForm({ ...form, jobTitle: e.target.value })} className={fieldClassName} />
                   {selectedRole ? (
                     <div className="md:col-span-2 rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4 text-sm text-[var(--muted)]">
                       <p className="font-black text-white">{selectedRole.name}</p>
@@ -272,8 +272,8 @@ export default function UserCreateWizard({ open, onClose, onCreated }: WizardPro
                   </div>
                   {form.passwordMode === "temporary" ? (
                     <div className="grid gap-4 md:grid-cols-2">
-                      <input type="password" value={form.temporaryPassword} onChange={(e) => setForm({ ...form, temporaryPassword: e.target.value })} placeholder="كلمة المرور المؤقتة" className={fieldClassName} />
-                      <input type="password" value={form.confirmTemporaryPassword} onChange={(e) => setForm({ ...form, confirmTemporaryPassword: e.target.value })} placeholder="تأكيد كلمة المرور المؤقتة" className={fieldClassName} />
+                      <input type="password" value={form.temporaryPassword} onChange={(e) => setForm({ ...form, temporaryPassword: e.target.value })} className={fieldClassName} />
+                      <input type="password" value={form.confirmTemporaryPassword} onChange={(e) => setForm({ ...form, confirmTemporaryPassword: e.target.value })} className={fieldClassName} />
                     </div>
                   ) : (
                     <div className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4 text-sm text-[var(--muted)]">

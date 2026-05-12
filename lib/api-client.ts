@@ -241,7 +241,7 @@ export async function fetchPermissionTemplates<T>() {
 }
 
 export async function patchUserPermissions<T>(id: number, payload: Record<string, unknown>) {
-  const response = await requestJson<{ data?: T } | T>(`/api/users/${id}`, {
+  const response = await requestJson<{ data?: T } | T>(`/api/users/${id}/permissions`, {
     method: "PATCH",
     body: JSON.stringify(payload),
   });

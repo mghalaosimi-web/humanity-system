@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
+import { useToast } from "@/components/feedback/toast-provider";
 import ProtectedPage from "@/components/layout/protected-page";
 import EmployeeAllowanceModal from "@/components/users/employee-allowance-modal";
 import PermissionCard from "@/components/users/permission-card";
@@ -13,9 +14,9 @@ import {
   createRole,
   disableRole,
   duplicateRole,
+  fetchAuditLogEntries,
   fetchEmployeeAllowances,
   fetchEmployeeAllowanceSummary,
-  fetchAuditLogEntries,
   fetchPermissionCatalog,
   fetchPermissionTemplates,
   fetchRoles,
@@ -29,6 +30,16 @@ import type { AuditLogEntry } from "@/types/audit";
 import type { AppUser } from "@/types/auth";
 import type { EmployeeAllowanceRecord } from "@/types/employee-allowance";
 
+type UsersView = "users" | "roles" | "templates" | "allowances" | "activity";
+
+type AppUserSummary = AppUser & {
+  permissionsSummary?: {
+    modulesCount: number;
+    readableModules: string[];
+    readableCount: number;
+  };
+};
+
 type UsersApiResponse = {
   data: AppUserSummary[];
   meta?: {
@@ -39,17 +50,13 @@ type UsersApiResponse = {
       pendingUsers?: number;
       temporarilyLockedUsers?: number;
       rolesCount?: number;
+      openInvites?: number;
     };
   };
+  error?: string;
 };
 
-type AppUserSummary = AppUser & {
-  permissionsSummary?: {
-    modulesCount: number;
-    readableModules: string[];
-    readableCount: number;
-  };
-};
+type AuditPayload = { data?: AuditLogEntry[] };
 
 type UserDetailPayload = AppUserSummary & {
   recentActivity?: AuditLogEntry[];
@@ -67,9 +74,13 @@ type UserDetailPayload = AppUserSummary & {
     revokes: string[];
     updatedAt: string;
   } | null;
+  inviteSummary?: {
+    type: "invite" | "reset";
+    expiresAt: string;
+    createdAt: string;
+    createdById?: number | null;
+  } | null;
 };
-
-type AuditPayload = { data?: AuditLogEntry[] };
 
 type RoleRecord = {
   id: string;
@@ -103,7 +114,15 @@ type PermissionTemplate = {
   highlightedPermissions?: string[];
 };
 
-type UsersTabId = "users" | "roles" | "templates" | "allowances" | "activity";
+type RoleEditorState = {
+  mode: "create" | "edit" | "duplicate";
+  roleId?: string;
+  name: string;
+  description: string;
+  selectedKeys: string[];
+  isActive: boolean;
+  sourceName?: string;
+};
 
 type AllowancesSummary = {
   month: number;
@@ -121,16 +140,7 @@ type AllowancesSummary = {
   }>;
 };
 
-type RoleEditorState = {
-  mode: "create" | "edit" | "duplicate";
-  roleId?: string;
-  name: string;
-  description: string;
-  selectedKeys: string[];
-  sourceName?: string;
-};
-
-const tabs: Array<{ id: UsersTabId; label: string }> = [
+const views: Array<{ id: UsersView; label: string }> = [
   { id: "users", label: "المستخدمون" },
   { id: "roles", label: "الأدوار" },
   { id: "templates", label: "قوالب الصلاحيات" },
@@ -140,8 +150,53 @@ const tabs: Array<{ id: UsersTabId; label: string }> = [
 
 export default function UsersManagementPage() {
   const { user } = useCurrentUser();
-  const [activeTab, setActiveTab] = useState<UsersTabId>("users");
+  const toast = useToast();
+  const permissionKeys = user?.permissionKeys ?? user?.mobilePermissions ?? [];
+
+  const canReadUsers =
+    !!user &&
+    (permissionKeys.includes("users.view") ||
+      permissionKeys.includes("users.managePermissions") ||
+      permissionKeys.includes("roles.view") ||
+      user.role === OWNER_ROLE ||
+      user.role === MANAGER_ROLE);
+  const canCreateUsers =
+    !!user &&
+    (permissionKeys.includes("users.create") ||
+      user.role === OWNER_ROLE ||
+      user.role === MANAGER_ROLE);
+  const canManageRoles =
+    !!user &&
+    (permissionKeys.includes("roles.view") ||
+      permissionKeys.includes("roles.create") ||
+      permissionKeys.includes("roles.edit") ||
+      permissionKeys.includes("roles.duplicate") ||
+      permissionKeys.includes("roles.delete") ||
+      user.role === OWNER_ROLE ||
+      user.role === MANAGER_ROLE);
+  const canViewAllAllowances =
+    !!user &&
+    (permissionKeys.includes("employeeAllowances.viewAll") ||
+      user.role === OWNER_ROLE ||
+      user.role === MANAGER_ROLE);
+  const canCreateAllowanceForEmployee =
+    !!user &&
+    (permissionKeys.includes("employeeAllowances.createForEmployee") ||
+      user.role === OWNER_ROLE ||
+      user.role === MANAGER_ROLE);
+
+  const canAccessPage = canReadUsers || canViewAllAllowances;
+
+  const [activeView, setActiveView] = useState<UsersView>(canReadUsers ? "users" : "allowances");
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [departmentFilter, setDepartmentFilter] = useState("");
+  const debouncedSearch = useDebouncedValue(search, 280);
+
   const [users, setUsers] = useState<AppUserSummary[]>([]);
+  const [loadingUsers, setLoadingUsers] = useState(false);
+  const [usersError, setUsersError] = useState("");
   const [stats, setStats] = useState({
     totalUsers: 0,
     activeUsers: 0,
@@ -149,19 +204,15 @@ export default function UsersManagementPage() {
     pendingUsers: 0,
     temporarilyLockedUsers: 0,
     rolesCount: 0,
+    openInvites: 0,
   });
-  const [loadingUsers, setLoadingUsers] = useState(true);
-  const [usersError, setUsersError] = useState("");
-  const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
+  const [usersReloadToken, setUsersReloadToken] = useState(0);
+
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const [selectedUser, setSelectedUser] = useState<UserDetailPayload | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
-  const [activityLoading, setActivityLoading] = useState(false);
-  const [activityError, setActivityError] = useState("");
-  const [activityEntries, setActivityEntries] = useState<AuditLogEntry[]>([]);
+
   const [roles, setRoles] = useState<RoleRecord[]>([]);
   const [rolesLoading, setRolesLoading] = useState(false);
   const [rolesError, setRolesError] = useState("");
@@ -169,10 +220,20 @@ export default function UsersManagementPage() {
   const [templates, setTemplates] = useState<PermissionTemplate[]>([]);
   const [templatesLoading, setTemplatesLoading] = useState(false);
   const [templatesError, setTemplatesError] = useState("");
+  const [activityEntries, setActivityEntries] = useState<AuditLogEntry[]>([]);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [activityError, setActivityError] = useState("");
+
   const [roleEditor, setRoleEditor] = useState<RoleEditorState | null>(null);
   const [roleSaving, setRoleSaving] = useState(false);
   const [roleFeedback, setRoleFeedback] = useState("");
+  const [previewRole, setPreviewRole] = useState<RoleRecord | null>(null);
+  const [previewTemplate, setPreviewTemplate] = useState<PermissionTemplate | null>(null);
+  const [templateTargetRoleId, setTemplateTargetRoleId] = useState("");
+  const [templateApplying, setTemplateApplying] = useState(false);
+
   const [isCreateWizardOpen, setIsCreateWizardOpen] = useState(false);
+  const [isAllowanceModalOpen, setIsAllowanceModalOpen] = useState(false);
   const [allowances, setAllowances] = useState<EmployeeAllowanceRecord[]>([]);
   const [allowancesSummary, setAllowancesSummary] = useState<AllowancesSummary | null>(null);
   const [allowancesLoading, setAllowancesLoading] = useState(false);
@@ -182,39 +243,23 @@ export default function UsersManagementPage() {
   const [allowancesEmployeeFilter, setAllowancesEmployeeFilter] = useState("");
   const [allowancesSourceFilter, setAllowancesSourceFilter] = useState("");
   const [allowancesSearch, setAllowancesSearch] = useState("");
-  const [isAllowanceModalOpen, setIsAllowanceModalOpen] = useState(false);
+  const debouncedAllowanceSearch = useDebouncedValue(allowancesSearch, 260);
 
-  const debouncedSearch = useDebouncedValue(search, 260);
-  const permissionKeys = user?.permissionKeys ?? user?.mobilePermissions ?? [];
-  const canReadUsersTab =
-    !!user &&
-    (permissionKeys.includes("users.view") ||
-      permissionKeys.includes("users.managePermissions") ||
-      permissionKeys.includes("roles.view") ||
-      user.role === OWNER_ROLE ||
-      user.role === MANAGER_ROLE);
-  const canViewAllAllowances =
-    !!user &&
-    (permissionKeys.includes("employeeAllowances.viewAll") ||
-      user.role === OWNER_ROLE ||
-      user.role === MANAGER_ROLE);
-  const canAccessUsersPage = canReadUsersTab || canViewAllAllowances;
-  const canManageRoles =
-    !!user &&
-    (permissionKeys.includes("roles.edit") ||
-      permissionKeys.includes("roles.create") ||
-      permissionKeys.includes("roles.duplicate") ||
-      permissionKeys.includes("roles.delete") ||
-      user.role === OWNER_ROLE ||
-      user.role === MANAGER_ROLE);
-  const canCreateAllowanceForEmployee =
-    !!user &&
-    (permissionKeys.includes("employeeAllowances.createForEmployee") ||
-      user.role === OWNER_ROLE ||
-      user.role === MANAGER_ROLE);
+  const roleOptions = useMemo(
+    () => Array.from(new Set(users.map((item) => item.role).filter(Boolean))).sort(),
+    [users],
+  );
+  const statusOptions = useMemo(
+    () => Array.from(new Set(users.map((item) => item.accountStatus).filter(Boolean))).sort(),
+    [users],
+  );
+  const departmentOptions = useMemo(
+    () => Array.from(new Set(users.map((item) => item.department).filter(Boolean))).sort(),
+    [users],
+  );
 
   useEffect(() => {
-    if (!canReadUsersTab) {
+    if (!canReadUsers) {
       return;
     }
 
@@ -224,12 +269,12 @@ export default function UsersManagementPage() {
     const loadUsers = async () => {
       setLoadingUsers(true);
       setUsersError("");
-
       try {
         const params = new URLSearchParams();
         if (debouncedSearch.trim()) params.set("q", debouncedSearch.trim());
         if (roleFilter) params.set("role", roleFilter);
         if (statusFilter) params.set("status", statusFilter);
+        if (departmentFilter) params.set("department", departmentFilter);
         params.set("take", "80");
 
         const response = await fetch(`/api/users?${params.toString()}`, {
@@ -237,20 +282,15 @@ export default function UsersManagementPage() {
           credentials: "same-origin",
           cache: "no-store",
           signal: controller.signal,
-          headers: {
-            Accept: "application/json; charset=utf-8",
-          },
+          headers: { Accept: "application/json; charset=utf-8" },
         });
 
-        const payload = (await response.json()) as UsersApiResponse & { error?: string };
+        const payload = (await response.json()) as UsersApiResponse;
         if (!response.ok) {
           throw new Error(payload.error || "تعذر تحميل المستخدمين.");
         }
 
-        if (!active) {
-          return;
-        }
-
+        if (!active) return;
         setUsers(Array.isArray(payload.data) ? payload.data : []);
         setStats({
           totalUsers: payload.meta?.stats?.totalUsers ?? 0,
@@ -259,33 +299,28 @@ export default function UsersManagementPage() {
           pendingUsers: payload.meta?.stats?.pendingUsers ?? 0,
           temporarilyLockedUsers: payload.meta?.stats?.temporarilyLockedUsers ?? 0,
           rolesCount: payload.meta?.stats?.rolesCount ?? 0,
+          openInvites: payload.meta?.stats?.openInvites ?? 0,
         });
       } catch (error) {
-        if (!active || controller.signal.aborted) {
-          return;
-        }
+        if (!active || controller.signal.aborted) return;
         setUsers([]);
         setUsersError(error instanceof Error ? error.message : "تعذر تحميل المستخدمين.");
       } finally {
-        if (active) {
-          setLoadingUsers(false);
-        }
+        if (active) setLoadingUsers(false);
       }
     };
 
     void loadUsers();
-
     return () => {
       active = false;
       controller.abort();
     };
-  }, [canReadUsersTab, debouncedSearch, roleFilter, statusFilter]);
+  }, [canReadUsers, debouncedSearch, departmentFilter, roleFilter, statusFilter, usersReloadToken]);
 
   useEffect(() => {
-    if (!selectedUserId || !canReadUsersTab) {
+    if (!selectedUserId || !canReadUsers) {
       setSelectedUser(null);
       setDetailError("");
-      setDetailLoading(false);
       return;
     }
 
@@ -300,7 +335,8 @@ export default function UsersManagementPage() {
       })
       .catch((error) => {
         if (!active) return;
-        setDetailError(error instanceof Error ? error.message : "تعذر تحميل تفاصيل المستخدم.");
+        setSelectedUser(null);
+        setDetailError(error instanceof Error ? error.message : "تعذر تحميل ملف المستخدم.");
       })
       .finally(() => {
         if (active) setDetailLoading(false);
@@ -309,37 +345,10 @@ export default function UsersManagementPage() {
     return () => {
       active = false;
     };
-  }, [canReadUsersTab, selectedUserId]);
+  }, [canReadUsers, selectedUserId]);
 
   useEffect(() => {
-    if (!canReadUsersTab || activeTab !== "activity") {
-      return;
-    }
-    let active = true;
-    setActivityLoading(true);
-    setActivityError("");
-
-    void fetchAuditLogEntries<AuditPayload>({ limit: 20 })
-      .then((payload) => {
-        if (!active) return;
-        setActivityEntries(Array.isArray(payload.data) ? payload.data : []);
-      })
-      .catch((error) => {
-        if (!active) return;
-        setActivityEntries([]);
-        setActivityError(error instanceof Error ? error.message : "تعذر تحميل سجل النشاط.");
-      })
-      .finally(() => {
-        if (active) setActivityLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [activeTab, canReadUsersTab]);
-
-  useEffect(() => {
-    if (!canReadUsersTab || !["roles", "templates"].includes(activeTab)) {
+    if (!canManageRoles || !["roles", "templates"].includes(activeView)) {
       return;
     }
 
@@ -362,7 +371,7 @@ export default function UsersManagementPage() {
       })
       .catch((error) => {
         if (!active) return;
-        const message = error instanceof Error ? error.message : "تعذر تحميل بيانات الأدوار.";
+        const message = error instanceof Error ? error.message : "تعذر تحميل الأدوار والصلاحيات.";
         setRolesError(message);
         setTemplatesError(message);
       })
@@ -376,10 +385,38 @@ export default function UsersManagementPage() {
     return () => {
       active = false;
     };
-  }, [activeTab, canReadUsersTab]);
+  }, [activeView, canManageRoles]);
 
   useEffect(() => {
-    if (!canAccessUsersPage || activeTab !== "allowances" || !canViewAllAllowances) {
+    if (activeView !== "activity" || !canReadUsers) {
+      return;
+    }
+
+    let active = true;
+    setActivityLoading(true);
+    setActivityError("");
+
+    void fetchAuditLogEntries<AuditPayload>({ limit: 25, module: "users" })
+      .then((payload) => {
+        if (!active) return;
+        setActivityEntries(Array.isArray(payload.data) ? payload.data : []);
+      })
+      .catch((error) => {
+        if (!active) return;
+        setActivityEntries([]);
+        setActivityError(error instanceof Error ? error.message : "تعذر تحميل سجل النشاط.");
+      })
+      .finally(() => {
+        if (active) setActivityLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [activeView, canReadUsers]);
+
+  useEffect(() => {
+    if (activeView !== "allowances" || !canViewAllAllowances) {
       return;
     }
 
@@ -389,11 +426,11 @@ export default function UsersManagementPage() {
 
     Promise.all([
       fetchEmployeeAllowances({
+        employeeId: allowancesEmployeeFilter || undefined,
         month: allowancesMonth,
         year: allowancesYear,
-        employeeId: allowancesEmployeeFilter || undefined,
         sourceType: allowancesSourceFilter || undefined,
-        q: allowancesSearch || undefined,
+        q: debouncedAllowanceSearch || undefined,
       }),
       fetchEmployeeAllowanceSummary<AllowancesSummary>({
         month: allowancesMonth,
@@ -412,40 +449,27 @@ export default function UsersManagementPage() {
         setAllowancesError(error instanceof Error ? error.message : "تعذر تحميل مبالغ الموظفين.");
       })
       .finally(() => {
-        if (active) {
-          setAllowancesLoading(false);
-        }
+        if (active) setAllowancesLoading(false);
       });
 
     return () => {
       active = false;
     };
   }, [
-    activeTab,
+    activeView,
     allowancesEmployeeFilter,
     allowancesMonth,
-    allowancesSearch,
     allowancesSourceFilter,
     allowancesYear,
     canViewAllAllowances,
-    canAccessUsersPage,
+    debouncedAllowanceSearch,
   ]);
 
   useEffect(() => {
-    if (!canReadUsersTab && canViewAllAllowances && activeTab !== "allowances") {
-      setActiveTab("allowances");
+    if (!canReadUsers && canViewAllAllowances && activeView !== "allowances") {
+      setActiveView("allowances");
     }
-  }, [activeTab, canReadUsersTab, canViewAllAllowances]);
-
-  const roleOptions = useMemo(
-    () => Array.from(new Set(users.map((item) => item.role).filter(Boolean))).sort(),
-    [users],
-  );
-  const statusOptions = useMemo(
-    () => Array.from(new Set(users.map((item) => item.accountStatus).filter(Boolean))).sort(),
-    [users],
-  );
-  const availableTabs = canReadUsersTab ? tabs : tabs.filter((tab) => tab.id === "allowances");
+  }, [activeView, canReadUsers, canViewAllAllowances]);
 
   const openCreateRole = () =>
     setRoleEditor({
@@ -453,6 +477,7 @@ export default function UsersManagementPage() {
       name: "",
       description: "",
       selectedKeys: ["dashboard.view"],
+      isActive: true,
     });
 
   const openEditRole = (role: RoleRecord) =>
@@ -462,6 +487,7 @@ export default function UsersManagementPage() {
       name: role.name,
       description: role.description,
       selectedKeys: role.permissionKeys,
+      isActive: role.isActive,
       sourceName: role.name,
     });
 
@@ -472,6 +498,7 @@ export default function UsersManagementPage() {
       name: `${role.name} - نسخة`,
       description: role.description,
       selectedKeys: role.permissionKeys,
+      isActive: true,
       sourceName: role.name,
     });
 
@@ -485,104 +512,177 @@ export default function UsersManagementPage() {
         name: roleEditor.name,
         description: roleEditor.description,
         permissionKeys: roleEditor.selectedKeys,
-        isActive: true,
+        isActive: roleEditor.isActive,
       };
 
       if (roleEditor.mode === "create") {
         await createRole<RoleRecord>(payload);
-        setRoleFeedback("تم إنشاء الدور بنجاح.");
+        toast.success("تم إنشاء الدور", "أصبح الدور الجديد متاحًا للاستخدام.");
       } else if (roleEditor.mode === "duplicate" && roleEditor.roleId) {
         await duplicateRole<RoleRecord>(roleEditor.roleId, payload);
-        setRoleFeedback("تم نسخ الدور بنجاح.");
+        toast.success("تم نسخ الدور", "تم إنشاء نسخة جديدة من الدور.");
       } else if (roleEditor.mode === "edit" && roleEditor.roleId) {
         await updateRole<RoleRecord>(roleEditor.roleId, payload);
-        setRoleFeedback("تم تحديث الدور بنجاح.");
+        toast.success("تم تحديث الدور", "تم حفظ تعديلات الدور بنجاح.");
       }
 
       const refreshedRoles = await fetchRoles<RoleRecord[]>();
       setRoles(Array.isArray(refreshedRoles) ? refreshedRoles : []);
       setRoleEditor(null);
     } catch (error) {
-      setRoleFeedback(error instanceof Error ? error.message : "تعذر حفظ الدور.");
+      const message = error instanceof Error ? error.message : "تعذر حفظ الدور.";
+      setRoleFeedback(message);
+      toast.error("تعذر حفظ الدور", message);
     } finally {
       setRoleSaving(false);
     }
   };
 
   const handleDisableRole = async (role: RoleRecord) => {
-    setRoleFeedback("");
     try {
       await disableRole<RoleRecord>(role.id);
       const refreshedRoles = await fetchRoles<RoleRecord[]>();
       setRoles(Array.isArray(refreshedRoles) ? refreshedRoles : []);
-      setRoleFeedback(`تم تعطيل الدور ${role.name}.`);
+      toast.success("تم تعطيل الدور", `تم تعطيل الدور ${role.name}.`);
     } catch (error) {
-      setRoleFeedback(error instanceof Error ? error.message : "تعذر تعطيل الدور.");
+      toast.error("تعذر تعطيل الدور", error instanceof Error ? error.message : "حدث خطأ غير متوقع.");
     }
   };
+
+  const handleApplyTemplateToRole = async () => {
+    if (!previewTemplate || !templateTargetRoleId) {
+      toast.error("اختر الدور أولًا", "حدد الدور الذي تريد تطبيق القالب عليه.");
+      return;
+    }
+
+    const targetRole = roles.find((item) => item.id === templateTargetRoleId);
+    if (!targetRole) {
+      toast.error("الدور غير موجود", "تعذر العثور على الدور المطلوب.");
+      return;
+    }
+
+    setTemplateApplying(true);
+    try {
+      await updateRole<RoleRecord>(targetRole.id, {
+        name: targetRole.name,
+        description: targetRole.description,
+        permissionKeys: previewTemplate.permissionKeys,
+        isActive: targetRole.isActive,
+      });
+      const refreshedRoles = await fetchRoles<RoleRecord[]>();
+      setRoles(Array.isArray(refreshedRoles) ? refreshedRoles : []);
+      toast.success("تم تطبيق القالب", `تم تطبيق قالب ${previewTemplate.name} على الدور ${targetRole.name}.`);
+      setTemplateTargetRoleId("");
+      setPreviewTemplate(null);
+    } catch (error) {
+      toast.error("تعذر تطبيق القالب", error instanceof Error ? error.message : "حدث خطأ غير متوقع.");
+    } finally {
+      setTemplateApplying(false);
+    }
+  };
+
+  const resetUserFilters = () => {
+    setSearch("");
+    setRoleFilter("");
+    setStatusFilter("");
+    setDepartmentFilter("");
+  };
+
+  const visibleViews = canReadUsers ? views : views.filter((view) => view.id === "allowances");
 
   return (
     <ProtectedPage section="dashboard">
       <div className="page-shell space-y-8">
-        {!canAccessUsersPage ? (
+        {!canAccessPage ? (
           <PermissionDeniedCard />
         ) : (
           <>
-            <section className="hero-panel p-6 lg:p-8">
-              <p className="text-sm font-bold text-[var(--accent-strong)]">إدارة المستخدمين والصلاحيات</p>
-              <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <section className="hero-panel overflow-hidden p-6 lg:p-8">
+              <div className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
                 <div className="max-w-4xl">
-                  <h1 className="text-3xl font-black md:text-5xl">وحدة المستخدمين والحسابات التشغيلية</h1>
-                  <p className="mt-4 leading-8 text-[var(--muted)]">
-                    لوحة موحدة للمستخدمين والأدوار وقوالب الصلاحيات وسجل النشاط، مع تخصيصات
-                    فردية فوق الدور وحماية الأدوار الحساسة.
+                  <p className="text-sm font-bold text-[var(--accent-strong)]">مركز الإدارة</p>
+                  <h1 className="mt-3 text-3xl font-black text-white md:text-5xl">إدارة المستخدمين والصلاحيات</h1>
+                  <p className="mt-4 max-w-3xl leading-8 text-[var(--muted)]">
+                    مركز موحد لإدارة المستخدمين والحسابات والصلاحيات والأدوار والدعوات ومبالغ الموظفين، مع مسارات واضحة لكل عملية بدل
+                    التبويبات المربكة أو الأزرار غير المكتملة.
                   </p>
                 </div>
-                {permissionKeys.includes("users.create") || user?.role === OWNER_ROLE || user?.role === MANAGER_ROLE ? (
-                  <button type="button" onClick={() => setIsCreateWizardOpen(true)} className={primaryButtonClassName}>
-                    إضافة مستخدم
-                  </button>
-                ) : null}
+
+                <div className="flex flex-wrap gap-3">
+                  {canCreateUsers ? (
+                    <button type="button" onClick={() => setIsCreateWizardOpen(true)} className={primaryButtonClassName}>
+                      إضافة مستخدم
+                    </button>
+                  ) : null}
+                  {canManageRoles ? (
+                    <>
+                      <button type="button" onClick={() => setActiveView("roles")} className={secondaryButtonClassName}>
+                        إدارة الأدوار
+                      </button>
+                      <button type="button" onClick={() => setActiveView("templates")} className={secondaryButtonClassName}>
+                        قوالب الصلاحيات
+                      </button>
+                    </>
+                  ) : null}
+                  {canViewAllAllowances ? (
+                    <button type="button" onClick={() => setActiveView("allowances")} className={secondaryButtonClassName}>
+                      مبالغ الموظفين
+                    </button>
+                  ) : null}
+                  {canReadUsers ? (
+                    <button type="button" onClick={() => setActiveView("activity")} className={secondaryButtonClassName}>
+                      سجل النشاط
+                    </button>
+                  ) : null}
+                </div>
               </div>
             </section>
 
-            <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
+            <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-7">
               <StatCard title="إجمالي المستخدمين" value={String(stats.totalUsers)} />
               <StatCard title="النشطون" value={String(stats.activeUsers)} />
               <StatCard title="الموقوفون" value={String(stats.suspendedUsers)} />
               <StatCard title="بانتظار التفعيل" value={String(stats.pendingUsers)} />
               <StatCard title="المقفلون مؤقتًا" value={String(stats.temporarilyLockedUsers)} />
               <StatCard title="عدد الأدوار" value={String(stats.rolesCount)} />
+              <StatCard title="دعوات مفتوحة" value={String(stats.openInvites)} />
             </section>
 
             <section className="glass-panel p-4">
-              <div className="flex flex-wrap gap-3">
-                {availableTabs.map((tab) => (
+              <div className="flex flex-wrap gap-2">
+                {visibleViews.map((view) => (
                   <button
-                    key={tab.id}
+                    key={view.id}
                     type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`rounded-full px-5 py-2.5 text-sm font-black transition ${
-                      activeTab === tab.id
-                        ? "bg-[var(--accent)] text-slate-950 shadow-[0_14px_30px_var(--accent-ring)]"
-                        : "border border-[var(--border-color)] bg-[var(--surface-2)] text-[var(--text-primary)]"
-                    }`}
+                    onClick={() => setActiveView(view.id)}
+                    className={activeView === view.id ? primaryButtonClassName : secondaryButtonClassName}
                   >
-                    {tab.label}
+                    {view.label}
                   </button>
                 ))}
               </div>
             </section>
 
-            {activeTab === "users" ? (
-              <>
-                <section className="glass-panel p-6">
-                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                    <Field label="بحث عام">
+            {activeView === "users" ? (
+              <section className="space-y-6">
+                <section className="glass-panel p-5">
+                  <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+                    <div>
+                      <h2 className="text-2xl font-black text-white">قائمة المستخدمين</h2>
+                      <p className="mt-2 text-sm leading-7 text-[var(--muted)]">
+                        ابحث وفلتر ثم افتح ملف المستخدم أو انتقل مباشرة إلى تعديل الصلاحيات والحالة وكلمة المرور والمبالغ.
+                      </p>
+                    </div>
+                    <button type="button" onClick={resetUserFilters} className={secondaryButtonClassName}>
+                      إعادة تعيين الفلاتر
+                    </button>
+                  </div>
+
+                  <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                    <Field label="البحث">
                       <input
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
-                        placeholder="ابحث بالاسم أو اسم المستخدم أو البريد أو الهاتف"
                         className={fieldClassName}
                       />
                     </Field>
@@ -606,71 +706,85 @@ export default function UsersManagementPage() {
                         ))}
                       </select>
                     </Field>
-                    <Field label="النتيجة الحالية">
-                      <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm font-bold text-[var(--text-primary)]">
-                        {loadingUsers ? "جار التحميل..." : `${users.length} مستخدم`}
-                      </div>
+                    <Field label="القسم">
+                      <select
+                        value={departmentFilter}
+                        onChange={(event) => setDepartmentFilter(event.target.value)}
+                        className={fieldClassName}
+                      >
+                        <option value="">كل الأقسام</option>
+                        {departmentOptions.map((department) => (
+                          <option key={department} value={department}>
+                            {department}
+                          </option>
+                        ))}
+                      </select>
                     </Field>
                   </div>
                 </section>
 
-                <section className="glass-panel p-6">
-                  {loadingUsers ? <LoadingBlock label="جار تحميل المستخدمين..." /> : null}
+                <section className="glass-panel p-0">
+                  {loadingUsers ? <LoadingBlock label="جارٍ تحميل المستخدمين..." /> : null}
                   {usersError ? <ErrorBanner message={usersError} /> : null}
                   {!loadingUsers && !usersError && users.length === 0 ? (
-                    <EmptyState title="لا يوجد مستخدمون" description="لم يتم العثور على مستخدمين يطابقون البحث أو الفلاتر الحالية." />
+                    <EmptyState title="لا يوجد مستخدمون" description="لم يتم العثور على مستخدمين بهذه الفلاتر الحالية." />
                   ) : null}
 
                   {!loadingUsers && !usersError && users.length > 0 ? (
                     <>
                       <div className="hidden overflow-x-auto xl:block">
-                        <table className="w-full min-w-[1100px] text-right">
-                          <thead>
-                            <tr className="border-b border-[var(--border-color)] text-xs text-[var(--muted)]">
-                              {["المستخدم", "التواصل", "الدور", "القسم / الوظيفة", "الحالة", "آخر دخول", "إجراءات"].map((head) => (
-                                <th key={head} className="px-4 py-3 font-black">
-                                  {head}
-                                </th>
-                              ))}
+                        <table className="min-w-full text-right">
+                          <thead className="border-b border-[var(--border-color)] bg-white/5">
+                            <tr className="text-xs font-black uppercase tracking-wide text-[var(--muted)]">
+                              <th className="px-4 py-4">المستخدم</th>
+                              <th className="px-4 py-4">الدور</th>
+                              <th className="px-4 py-4">القسم / الوظيفة</th>
+                              <th className="px-4 py-4">الحالة</th>
+                              <th className="px-4 py-4">آخر دخول</th>
+                              <th className="px-4 py-4">الإجراءات</th>
                             </tr>
                           </thead>
                           <tbody>
                             {users.map((item) => (
-                              <tr
-                                key={item.id}
-                                onClick={() => setSelectedUserId(item.id)}
-                                className="cursor-pointer border-b border-[var(--border-color)]/70 transition hover:bg-white/5"
-                              >
+                              <tr key={item.id} className="border-b border-[var(--border-color)]/70 align-top last:border-b-0">
                                 <td className="px-4 py-4">
-                                  <div>
+                                  <button type="button" onClick={() => setSelectedUserId(item.id)} className="text-right">
                                     <p className="font-black text-white">{item.name}</p>
-                                    <p className="mt-1 text-xs text-[var(--muted)]">{item.username}</p>
-                                  </div>
+                                    <p className="mt-1 text-sm text-[var(--muted)]">@{item.username}</p>
+                                    <p className="mt-2 text-xs text-[var(--muted)]">{item.email || item.phone || "غير محدد"}</p>
+                                  </button>
                                 </td>
-                                <td className="px-4 py-4 text-sm text-[var(--text-primary)]">
-                                  <p>{item.email || "غير محدد"}</p>
-                                  <p className="mt-1 text-[var(--muted)]">{item.phone || "غير محدد"}</p>
+                                <td className="px-4 py-4 text-sm font-bold text-[var(--text-primary)]">{item.role}</td>
+                                <td className="px-4 py-4">
+                                  <p className="text-sm font-bold text-[var(--text-primary)]">{item.department || "غير محدد"}</p>
+                                  <p className="mt-1 text-xs text-[var(--muted)]">{item.jobTitle || "بدون وظيفة محددة"}</p>
                                 </td>
                                 <td className="px-4 py-4">
-                                  <span className="rounded-full border border-cyan-400/20 bg-cyan-400/10 px-3 py-1 text-xs font-bold text-cyan-200">
-                                    {item.role}
-                                  </span>
-                                </td>
-                                <td className="px-4 py-4 text-sm text-[var(--text-primary)]">
-                                  <p>{item.jobTitle || "غير محدد"}</p>
-                                  <p className="mt-1 text-[var(--muted)]">{item.department || item.branch || "غير محدد"}</p>
-                                </td>
-                                <td className="px-4 py-4">
-                                  <StatusBadge status={item.accountStatus} />
+                                  <StatusBadge status={item.accountStatus || "غير محدد"} />
                                 </td>
                                 <td className="px-4 py-4 text-sm text-[var(--muted)]">{formatDate(item.lastLoginAt)}</td>
-                                <td className="px-4 py-4" onClick={(event) => event.stopPropagation()}>
+                                <td className="px-4 py-4">
                                   <div className="flex flex-wrap gap-2">
                                     <button type="button" onClick={() => setSelectedUserId(item.id)} className={actionButtonClassName}>
-                                      فتح التفاصيل
+                                      فتح الملخص
                                     </button>
-                                    <Link href={`/users/${item.id}`} className={secondaryActionLinkClassName}>
-                                      فتح الصفحة الكاملة
+                                    <Link href={`/users/${item.id}`} className={actionButtonClassName}>
+                                      فتح الملف
+                                    </Link>
+                                    <Link href={`/users/${item.id}?action=edit`} className={actionButtonClassName}>
+                                      تعديل
+                                    </Link>
+                                    <Link href={`/users/${item.id}?tab=permissions`} className={actionButtonClassName}>
+                                      الصلاحيات
+                                    </Link>
+                                    <Link href={`/users/${item.id}?tab=security&action=password`} className={actionButtonClassName}>
+                                      كلمة المرور
+                                    </Link>
+                                    <Link href={`/users/${item.id}?tab=security&action=status`} className={actionButtonClassName}>
+                                      الحالة
+                                    </Link>
+                                    <Link href={`/users/${item.id}?tab=allowances`} className={actionButtonClassName}>
+                                      المبالغ
                                     </Link>
                                   </div>
                                 </td>
@@ -680,56 +794,70 @@ export default function UsersManagementPage() {
                         </table>
                       </div>
 
-                      <div className="grid gap-4 xl:hidden">
+                      <div className="grid gap-4 p-4 xl:hidden">
                         {users.map((item) => (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => setSelectedUserId(item.id)}
-                            className="w-full rounded-[1.6rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-5 text-right transition hover:border-[var(--accent)]/35"
-                          >
+                          <article key={item.id} className="rounded-[1.6rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-5">
                             <div className="flex items-start justify-between gap-3">
                               <div>
-                                <p className="font-black text-white">{item.name}</p>
-                                <p className="mt-1 text-xs text-[var(--muted)]">{item.username}</p>
+                                <p className="text-lg font-black text-white">{item.name}</p>
+                                <p className="mt-1 text-sm text-[var(--muted)]">@{item.username}</p>
                               </div>
-                              <StatusBadge status={item.accountStatus} />
+                              <StatusBadge status={item.accountStatus || "غير محدد"} />
                             </div>
-                            <div className="mt-4 grid gap-2 text-sm text-[var(--text-primary)]">
-                              <p>{item.email || item.phone || "غير محدد"}</p>
-                              <p>{item.role}</p>
-                              <p>{item.jobTitle || item.department || "غير محدد"}</p>
+                            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                              <MetricMini label="الدور" value={item.role} />
+                              <MetricMini label="القسم" value={item.department || "غير محدد"} />
+                              <MetricMini label="الوظيفة" value={item.jobTitle || "غير محدد"} />
+                              <MetricMini label="آخر دخول" value={formatDate(item.lastLoginAt)} />
                             </div>
                             <div className="mt-4 flex flex-wrap gap-2">
-                              <span className={actionButtonClassName}>فتح التفاصيل</span>
-                              <span className={secondaryActionLinkClassName}>فتح الصفحة الكاملة</span>
+                              <button type="button" onClick={() => setSelectedUserId(item.id)} className={actionButtonClassName}>
+                                فتح الملخص
+                              </button>
+                              <Link href={`/users/${item.id}`} className={actionButtonClassName}>
+                                فتح الملف
+                              </Link>
+                              <Link href={`/users/${item.id}?action=edit`} className={actionButtonClassName}>
+                                تعديل
+                              </Link>
+                              <Link href={`/users/${item.id}?tab=permissions`} className={actionButtonClassName}>
+                                الصلاحيات
+                              </Link>
+                              <Link href={`/users/${item.id}?tab=security&action=password`} className={actionButtonClassName}>
+                                كلمة المرور
+                              </Link>
+                              <Link href={`/users/${item.id}?tab=security&action=status`} className={actionButtonClassName}>
+                                الحالة
+                              </Link>
+                              <Link href={`/users/${item.id}?tab=allowances`} className={actionButtonClassName}>
+                                المبالغ
+                              </Link>
                             </div>
-                          </button>
+                          </article>
                         ))}
                       </div>
                     </>
                   ) : null}
                 </section>
 
-                <UserSidePanel
+                <UserDrawer
                   open={selectedUserId !== null}
-                  onClose={() => setSelectedUserId(null)}
                   loading={detailLoading}
                   error={detailError}
                   userRecord={selectedUser}
+                  onClose={() => setSelectedUserId(null)}
                 />
-              </>
+              </section>
             ) : null}
 
-            {activeTab === "roles" ? (
-              <section className="space-y-5">
-                <div className="glass-panel p-6">
-                  <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            {activeView === "roles" ? (
+              <section className="space-y-6">
+                <section className="glass-panel p-6">
+                  <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
                     <div>
-                      <h2 className="text-2xl font-black text-white">الأدوار</h2>
-                      <p className="mt-3 max-w-4xl leading-8 text-[var(--muted)]">
-                        إدارة الأدوار وقواعدها الأساسية مع نسخ الدور وتعديل صلاحياته وتعطيله عند
-                        عدم وجود مستخدمين نشطين عليه.
+                      <h2 className="text-2xl font-black text-white">إدارة الأدوار</h2>
+                      <p className="mt-2 max-w-4xl text-sm leading-7 text-[var(--muted)]">
+                        عرض وإنشاء ونسخ وتعديل وتعطيل الأدوار من مكان واحد، مع حماية الأدوار الحساسة وإظهار عدد المستخدمين وعدد الصلاحيات.
                       </p>
                     </div>
                     {canManageRoles ? (
@@ -738,314 +866,310 @@ export default function UsersManagementPage() {
                       </button>
                     ) : null}
                   </div>
-                  {roleFeedback ? <div className="mt-4 rounded-[1.2rem] border border-cyan-400/20 bg-cyan-400/10 px-4 py-3 text-sm font-bold text-cyan-100">{roleFeedback}</div> : null}
-                </div>
+                </section>
 
-                {rolesLoading ? <LoadingBlock label="جار تحميل الأدوار..." /> : null}
-                {rolesError ? <ErrorBanner message={rolesError} /> : null}
-                {!rolesLoading && !rolesError && roles.length === 0 ? (
-                  <EmptyState title="لا توجد أدوار" description="لم يتم العثور على أدوار محفوظة في النظام." />
-                ) : null}
-
-                {!rolesLoading && !rolesError && roles.length > 0 ? (
-                  <div className="grid gap-4 xl:grid-cols-2">
-                    {roles.map((role) => (
-                      <article key={role.id} className="glass-panel p-6">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <h3 className="text-xl font-black text-white">{role.name}</h3>
-                            <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{role.description}</p>
-                          </div>
-                          <div className="flex flex-wrap gap-2">
+                <section className="glass-panel p-0">
+                  {rolesLoading ? <LoadingBlock label="جارٍ تحميل الأدوار..." /> : null}
+                  {rolesError ? <ErrorBanner message={rolesError} /> : null}
+                  {!rolesLoading && !rolesError && roles.length === 0 ? (
+                    <EmptyState title="لا توجد أدوار" description="لم يتم العثور على أدوار متاحة للعرض." />
+                  ) : null}
+                  {!rolesLoading && !rolesError && roles.length > 0 ? (
+                    <div className="grid gap-4 p-4 md:grid-cols-2 2xl:grid-cols-3">
+                      {roles.map((role) => (
+                        <article key={role.id} className="rounded-[1.7rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-5">
+                          <div className="flex items-start justify-between gap-3">
+                            <div>
+                              <p className="text-lg font-black text-white">{role.name}</p>
+                              <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{role.description || "بدون وصف إضافي"}</p>
+                            </div>
                             <RoleStateBadge active={role.isActive} />
-                            {role.isProtected ? (
-                              <span className="rounded-full border border-amber-400/20 bg-amber-400/10 px-3 py-1 text-xs font-black text-amber-100">
-                                محمي
-                              </span>
+                          </div>
+
+                          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                            <MetricMini label="المستخدمون" value={String(role.usersCount)} />
+                            <MetricMini label="الصلاحيات" value={String(role.permissionsCount)} />
+                          </div>
+
+                          <div className="mt-4 flex flex-wrap gap-2">
+                            <button type="button" onClick={() => setPreviewRole(role)} className={actionButtonClassName}>
+                              عرض
+                            </button>
+                            {canManageRoles ? (
+                              <>
+                                <button type="button" onClick={() => openEditRole(role)} className={actionButtonClassName}>
+                                  تعديل
+                                </button>
+                                <button type="button" onClick={() => openDuplicateRole(role)} className={actionButtonClassName}>
+                                  نسخ الدور
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDisableRole(role)}
+                                  disabled={role.isProtected || !role.isActive}
+                                  className={dangerButtonClassName}
+                                >
+                                  تعطيل الدور
+                                </button>
+                              </>
                             ) : null}
                           </div>
-                        </div>
-                        <div className="mt-5 grid gap-3 sm:grid-cols-3">
-                          <MetricMini label="المستخدمون" value={String(role.usersCount)} />
-                          <MetricMini label="الصلاحيات" value={String(role.permissionsCount)} />
-                          <MetricMini label="الحالة" value={role.isActive ? "نشط" : "معطل"} />
-                        </div>
-                        <div className="mt-5 flex flex-wrap gap-2">
-                          <button type="button" onClick={() => openEditRole(role)} className={actionButtonClassName}>
-                            عرض
-                          </button>
-                          {canManageRoles ? (
-                            <button type="button" onClick={() => openEditRole(role)} className={actionButtonClassName}>
-                              تعديل
-                            </button>
-                          ) : null}
-                          {canManageRoles ? (
-                            <button type="button" onClick={() => openDuplicateRole(role)} className={actionButtonClassName}>
-                              نسخ الدور
-                            </button>
-                          ) : null}
-                          {canManageRoles ? (
-                            <button
-                              type="button"
-                              onClick={() => void handleDisableRole(role)}
-                              disabled={role.isProtected || !role.isActive}
-                              className={dangerButtonClassName}
-                            >
-                              تعطيل الدور
-                            </button>
-                          ) : null}
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                ) : null}
+                        </article>
+                      ))}
+                    </div>
+                  ) : null}
+                </section>
               </section>
             ) : null}
 
-            {activeTab === "templates" ? (
-              <section className="space-y-5">
-                <div className="glass-panel p-6">
+            {activeView === "templates" ? (
+              <section className="space-y-6">
+                <section className="glass-panel p-6">
                   <h2 className="text-2xl font-black text-white">قوالب الصلاحيات</h2>
-                  <p className="mt-3 max-w-4xl leading-8 text-[var(--muted)]">
-                    قوالب جاهزة يمكن معاينتها أو تطبيقها مباشرة على دور موجود أو استخدامها كنقطة
-                    بداية عند إنشاء دور جديد.
+                  <p className="mt-2 max-w-4xl text-sm leading-7 text-[var(--muted)]">
+                    معاينة القوالب الجاهزة ثم تطبيقها مباشرة على دور موجود، مع إبقاء تخصيصات المستخدمين الفردية خارج هذا التغيير.
                   </p>
-                </div>
+                </section>
 
-                {templatesLoading ? <LoadingBlock label="جار تحميل القوالب..." /> : null}
-                {templatesError ? <ErrorBanner message={templatesError} /> : null}
+                <section className="glass-panel p-0">
+                  {templatesLoading ? <LoadingBlock label="جارٍ تحميل القوالب..." /> : null}
+                  {templatesError ? <ErrorBanner message={templatesError} /> : null}
+                  {!templatesLoading && !templatesError && templates.length === 0 ? (
+                    <EmptyState title="لا توجد قوالب" description="لم يتم العثور على قوالب صلاحيات متاحة." />
+                  ) : null}
+                  {!templatesLoading && !templatesError && templates.length > 0 ? (
+                    <div className="grid gap-4 p-4 md:grid-cols-2 2xl:grid-cols-3">
+                      {templates.map((template) => (
+                        <article key={template.id} className="rounded-[1.7rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-5">
+                          <p className="text-lg font-black text-white">{template.name}</p>
+                          <p className="mt-3 text-sm leading-7 text-[var(--muted)]">{template.description}</p>
 
-                {!templatesLoading && !templatesError ? (
-                  <div className="grid gap-4 xl:grid-cols-2">
-                    {templates.map((template) => (
-                      <article key={template.id} className="glass-panel p-6">
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                          <div>
-                            <h3 className="text-xl font-black text-white">{template.name}</h3>
-                            <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{template.description}</p>
+                          <div className="mt-4 flex flex-wrap gap-2">
+                            {(template.modules ?? template.permissionKeys.map((key) => key.split(".")[0]))
+                              .slice(0, 6)
+                              .map((moduleKey) => (
+                                <span
+                                  key={moduleKey}
+                                  className="rounded-full border border-cyan-400/20 bg-cyan-400/10 px-3 py-1 text-xs font-black text-cyan-100"
+                                >
+                                  {moduleKey}
+                                </span>
+                              ))}
                           </div>
-                          <div className="rounded-full border border-cyan-400/20 bg-cyan-400/10 px-3 py-1 text-xs font-black text-cyan-100">
-                            {template.permissionKeys.length} صلاحية
-                          </div>
-                        </div>
-                        <div className="mt-4 flex flex-wrap gap-2">
-                          {(template.modules ?? []).map((module) => (
-                            <span key={module} className="rounded-full border border-[var(--border-color)] bg-[var(--surface-2)] px-3 py-1 text-xs font-bold text-[var(--text-primary)]">
-                              {module}
-                            </span>
-                          ))}
-                        </div>
-                        <div className="mt-5 flex flex-wrap gap-2">
-                          {canManageRoles ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setRoleEditor({
-                                  mode: "create",
-                                  name: template.name,
-                                  description: template.description,
-                                  selectedKeys: template.permissionKeys,
-                                  sourceName: template.name,
-                                })
-                              }
-                              className={primaryButtonClassName}
-                            >
-                              تطبيق على دور
+
+                          <div className="mt-4 flex flex-wrap gap-2">
+                            <button type="button" onClick={() => setPreviewTemplate(template)} className={actionButtonClassName}>
+                              معاينة الصلاحيات
                             </button>
-                          ) : null}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setRoleEditor({
-                                mode: "create",
-                                name: template.name,
-                                description: template.description,
-                                selectedKeys: template.permissionKeys,
-                                sourceName: template.name,
-                              })
-                            }
-                            className={secondaryButtonClassName}
-                          >
-                            معاينة الصلاحيات
-                          </button>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                ) : null}
+                            {canManageRoles ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPreviewTemplate(template);
+                                  setTemplateTargetRoleId("");
+                                }}
+                                className={primaryButtonClassName}
+                              >
+                                تطبيق على دور
+                              </button>
+                            ) : null}
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  ) : null}
+                </section>
               </section>
             ) : null}
 
-            {activeTab === "allowances" ? (
-              <section className="space-y-5">
-                {!canViewAllAllowances ? (
-                  <section className="glass-panel p-8">
-                    <h2 className="text-2xl font-black text-white">مبالغ الموظفين</h2>
-                    <p className="mt-4 max-w-3xl leading-8 text-[var(--muted)]">
-                      ليس لديك صلاحية لعرض سجل مبالغ الموظفين العام.
-                    </p>
-                  </section>
-                ) : (
-                  <>
-                    <section className="glass-panel p-6">
-                      <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-                        <div>
-                          <h2 className="text-2xl font-black text-white">مبالغ الموظفين / الاستلامات الشهرية</h2>
-                          <p className="mt-3 max-w-4xl leading-8 text-[var(--muted)]">
-                            سجل مستقل لمبالغ الموظفين بعيدًا عن مالية المرضى والصيدلية، مع خصوصية كاملة وملخص شهري واضح.
-                          </p>
-                        </div>
-                        {canCreateAllowanceForEmployee ? (
-                          <button
-                            type="button"
-                            onClick={() => setIsAllowanceModalOpen(true)}
-                            className={primaryButtonClassName}
-                          >
-                            تسجيل مبلغ لموظف
-                          </button>
-                        ) : null}
-                      </div>
-                    </section>
+            {activeView === "allowances" ? (
+              <section className="space-y-6">
+                <section className="glass-panel p-6">
+                  <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+                    <div>
+                      <h2 className="text-2xl font-black text-white">مبالغ الموظفين / الاستلامات الشهرية</h2>
+                      <p className="mt-2 max-w-4xl text-sm leading-7 text-[var(--muted)]">
+                        سجل خاص بمبالغ الموظفين منفصل عن مالية المرضى والصيدلية، مع ملخص شهري وفلترة حسب الموظف والشهر ونوع المصدر.
+                      </p>
+                    </div>
+                    {canCreateAllowanceForEmployee ? (
+                      <button type="button" onClick={() => setIsAllowanceModalOpen(true)} className={primaryButtonClassName}>
+                        تسجيل مبلغ لموظف
+                      </button>
+                    ) : null}
+                  </div>
+                </section>
 
-                    <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                      <StatCard title="إجمالي هذا الشهر" value={formatCurrency(allowancesSummary?.totalAmount ?? 0)} />
-                      <StatCard title="الموظفون المسجلون" value={String(allowancesSummary?.employeesCount ?? 0)} />
-                      <StatCard title="أكبر مبلغ" value={formatCurrency(allowancesSummary?.maxAmount ?? 0)} />
-                      <StatCard
-                        title="آخر عملية"
-                        value={
-                          allowancesSummary?.latestRecord
-                            ? allowancesSummary.latestRecord.employeeName || "غير محدد"
-                            : "لا يوجد"
-                        }
+                <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                  <StatCard title="إجمالي هذا الشهر" value={formatCurrency(allowancesSummary?.totalAmount ?? 0)} />
+                  <StatCard title="الموظفون المسجلون" value={String(allowancesSummary?.employeesCount ?? 0)} />
+                  <StatCard title="عدد السجلات" value={String(allowancesSummary?.recordsCount ?? 0)} />
+                  <StatCard title="أكبر مبلغ" value={formatCurrency(allowancesSummary?.maxAmount ?? 0)} />
+                </section>
+
+                <section className="glass-panel p-5">
+                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+                    <Field label="الشهر">
+                      <select value={allowancesMonth} onChange={(event) => setAllowancesMonth(event.target.value)} className={fieldClassName}>
+                        {Array.from({ length: 12 }, (_, index) => String(index + 1)).map((month) => (
+                          <option key={month} value={month}>
+                            {month}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label="السنة">
+                      <input
+                        value={allowancesYear}
+                        onChange={(event) => setAllowancesYear(event.target.value)}
+                        className={fieldClassName}
+                        inputMode="numeric"
                       />
-                    </section>
+                    </Field>
+                    <Field label="الموظف">
+                      <select
+                        value={allowancesEmployeeFilter}
+                        onChange={(event) => setAllowancesEmployeeFilter(event.target.value)}
+                        className={fieldClassName}
+                      >
+                        <option value="">كل الموظفين</option>
+                        {users.map((employee) => (
+                          <option key={employee.id} value={employee.id}>
+                            {employee.name}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label="نوع المصدر">
+                      <select
+                        value={allowancesSourceFilter}
+                        onChange={(event) => setAllowancesSourceFilter(event.target.value)}
+                        className={fieldClassName}
+                      >
+                        <option value="">كل الأنواع</option>
+                        <option value="manager">مدير</option>
+                        <option value="support">دعم</option>
+                        <option value="transport">مواصلات</option>
+                        <option value="allowance">مصروف</option>
+                        <option value="other">أخرى</option>
+                      </select>
+                    </Field>
+                    <Field label="بحث بالاسم">
+                      <input
+                        value={allowancesSearch}
+                        onChange={(event) => setAllowancesSearch(event.target.value)}
+                        className={fieldClassName}
+                      />
+                    </Field>
+                  </div>
+                </section>
 
-                    <section className="glass-panel p-6">
-                      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-                        <Field label="الشهر">
-                          <select value={allowancesMonth} onChange={(event) => setAllowancesMonth(event.target.value)} className={fieldClassName}>
-                            {Array.from({ length: 12 }, (_, index) => (
-                              <option key={index + 1} value={index + 1}>
-                                {index + 1}
-                              </option>
-                            ))}
-                          </select>
-                        </Field>
-                        <Field label="السنة">
-                          <input value={allowancesYear} onChange={(event) => setAllowancesYear(event.target.value)} className={fieldClassName} />
-                        </Field>
-                        <Field label="الموظف">
-                          <select value={allowancesEmployeeFilter} onChange={(event) => setAllowancesEmployeeFilter(event.target.value)} className={fieldClassName}>
-                            <option value="">كل الموظفين</option>
-                            {users.map((employee) => (
-                              <option key={employee.id} value={employee.id}>
-                                {employee.name}
-                              </option>
-                            ))}
-                          </select>
-                        </Field>
-                        <Field label="نوع المصدر">
-                          <select value={allowancesSourceFilter} onChange={(event) => setAllowancesSourceFilter(event.target.value)} className={fieldClassName}>
-                            <option value="">كل الأنواع</option>
-                            <option value="manager">من المدير</option>
-                            <option value="support">دعم</option>
-                            <option value="transport">بدل مواصلات</option>
-                            <option value="allowance">بدل / استلام</option>
-                            <option value="other">أخرى</option>
-                          </select>
-                        </Field>
-                        <Field label="بحث بالاسم">
-                          <input value={allowancesSearch} onChange={(event) => setAllowancesSearch(event.target.value)} className={fieldClassName} placeholder="ابحث باسم الموظف" />
-                        </Field>
-                      </div>
-                    </section>
-
-                    <section className="glass-panel p-6">
-                      {allowancesLoading ? <LoadingBlock label="جارٍ تحميل مبالغ الموظفين..." /> : null}
-                      {allowancesError ? <ErrorBanner message={allowancesError} /> : null}
-                      {!allowancesLoading && !allowancesError && allowances.length === 0 ? (
-                        <EmptyState title="لا توجد مبالغ مسجلة" description="لم يتم العثور على سجلات مطابقة للفلاتر الحالية." />
-                      ) : null}
-                      {!allowancesLoading && !allowancesError && allowances.length > 0 ? (
-                        <>
-                          <div className="hidden overflow-x-auto xl:block">
-                            <table className="w-full min-w-[920px] text-right">
-                              <thead className="text-xs text-[var(--muted)]">
-                                <tr className="border-b border-[var(--border-color)]">
-                                  <th className="px-4 py-3">الموظف</th>
-                                  <th className="px-4 py-3">المبلغ</th>
-                                  <th className="px-4 py-3">التاريخ</th>
-                                  <th className="px-4 py-3">نوع المصدر</th>
-                                  <th className="px-4 py-3">الملاحظات</th>
-                                  <th className="px-4 py-3">من سجّل العملية</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {allowances.map((record) => (
-                                  <tr key={record.id} className="border-b border-[var(--border-color)]/60">
-                                    <td className="px-4 py-4 font-black text-white">{record.employeeName || `#${record.employeeId}`}</td>
-                                    <td className="px-4 py-4 text-sm font-bold text-[var(--accent-strong)]">{formatCurrency(record.amount)}</td>
-                                    <td className="px-4 py-4 text-sm text-[var(--text-primary)]">{formatDate(record.receivedAt)}</td>
-                                    <td className="px-4 py-4 text-sm text-[var(--text-primary)]">{getEmployeeAllowanceSourceLabel(record.sourceType)}</td>
-                                    <td className="px-4 py-4 text-sm text-[var(--muted)]">{record.notes || record.sourceName || "لا توجد ملاحظات"}</td>
-                                    <td className="px-4 py-4 text-sm text-[var(--text-primary)]">{record.createdByName || "غير محدد"}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-
-                          <div className="grid gap-4 xl:hidden">
+                <section className="glass-panel p-0">
+                  {allowancesLoading ? <LoadingBlock label="جارٍ تحميل مبالغ الموظفين..." /> : null}
+                  {allowancesError ? <ErrorBanner message={allowancesError} /> : null}
+                  {!allowancesLoading && !allowancesError && allowances.length === 0 ? (
+                    <EmptyState title="لا توجد سجلات" description="لم يتم العثور على سجلات مبالغ بهذه الفلاتر الحالية." />
+                  ) : null}
+                  {!allowancesLoading && !allowancesError && allowances.length > 0 ? (
+                    <>
+                      <div className="hidden overflow-x-auto xl:block">
+                        <table className="min-w-full text-right">
+                          <thead className="border-b border-[var(--border-color)] bg-white/5">
+                            <tr className="text-xs font-black uppercase tracking-wide text-[var(--muted)]">
+                              <th className="px-4 py-4">الموظف</th>
+                              <th className="px-4 py-4">المبلغ</th>
+                              <th className="px-4 py-4">التاريخ</th>
+                              <th className="px-4 py-4">نوع المصدر</th>
+                              <th className="px-4 py-4">الملاحظات</th>
+                              <th className="px-4 py-4">من سجّل</th>
+                            </tr>
+                          </thead>
+                          <tbody>
                             {allowances.map((record) => (
-                              <article key={record.id} className="rounded-[1.4rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
-                                <div className="flex items-start justify-between gap-3">
-                                  <div>
-                                    <p className="font-black text-white">{record.employeeName || `#${record.employeeId}`}</p>
-                                    <p className="mt-2 text-sm text-[var(--muted)]">{formatDate(record.receivedAt)}</p>
-                                  </div>
-                                  <span className="text-sm font-black text-[var(--accent-strong)]">{formatCurrency(record.amount)}</span>
-                                </div>
-                                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                                  <MetricMini label="نوع المصدر" value={getEmployeeAllowanceSourceLabel(record.sourceType)} />
-                                  <MetricMini label="من سجّل" value={record.createdByName || "غير محدد"} />
-                                </div>
-                                <p className="mt-4 text-sm leading-7 text-[var(--muted)]">{record.notes || record.sourceName || "لا توجد ملاحظات"}</p>
-                              </article>
+                              <tr key={record.id} className="border-b border-[var(--border-color)]/70 last:border-b-0">
+                                <td className="px-4 py-4">
+                                  <Link href={`/users/${record.employeeId}?tab=allowances`} className="font-black text-white hover:text-[var(--accent)]">
+                                    {record.employeeName}
+                                  </Link>
+                                </td>
+                                <td className="px-4 py-4 font-black text-white">{formatCurrency(record.amount)}</td>
+                                <td className="px-4 py-4 text-sm text-[var(--muted)]">{formatDate(record.receivedAt)}</td>
+                                <td className="px-4 py-4 text-sm text-[var(--text-primary)]">
+                                  {getEmployeeAllowanceSourceLabel(record.sourceType)}
+                                </td>
+                                <td className="px-4 py-4 text-sm text-[var(--muted)]">{record.notes || record.sourceName || "لا توجد ملاحظات"}</td>
+                                <td className="px-4 py-4 text-sm text-[var(--text-primary)]">{record.createdByName || "غير محدد"}</td>
+                              </tr>
                             ))}
-                          </div>
-                        </>
-                      ) : null}
-                    </section>
-                  </>
-                )}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      <div className="grid gap-4 p-4 xl:hidden">
+                        {allowances.map((record) => (
+                          <article key={record.id} className="rounded-[1.6rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-5">
+                            <div className="flex items-start justify-between gap-3">
+                              <div>
+                                <Link href={`/users/${record.employeeId}?tab=allowances`} className="text-lg font-black text-white hover:text-[var(--accent)]">
+                                  {record.employeeName}
+                                </Link>
+                                <p className="mt-2 text-sm text-[var(--muted)]">{formatDate(record.receivedAt)}</p>
+                              </div>
+                              <span className="font-black text-white">{formatCurrency(record.amount)}</span>
+                            </div>
+                            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                              <MetricMini label="نوع المصدر" value={getEmployeeAllowanceSourceLabel(record.sourceType)} />
+                              <MetricMini label="من سجّل" value={record.createdByName || "غير محدد"} />
+                            </div>
+                            <p className="mt-4 text-sm leading-7 text-[var(--muted)]">{record.notes || record.sourceName || "لا توجد ملاحظات"}</p>
+                          </article>
+                        ))}
+                      </div>
+                    </>
+                  ) : null}
+                </section>
               </section>
             ) : null}
 
-            {activeTab === "activity" ? (
-              <section className="glass-panel p-6">
-                <h2 className="text-2xl font-black text-white">سجل النشاط</h2>
-                {activityLoading ? <LoadingBlock label="جار تحميل سجل النشاط..." /> : null}
-                {activityError ? <ErrorBanner message={activityError} /> : null}
-                {!activityLoading && !activityError && activityEntries.length === 0 ? (
-                  <EmptyState title="لا يوجد نشاط حديث" description="لا توجد عمليات حديثة لعرضها." />
-                ) : null}
-                {!activityLoading && !activityError && activityEntries.length > 0 ? (
-                  <div className="mt-5 space-y-3">
-                    {activityEntries.map((entry) => (
-                      <article key={entry.id} className="rounded-[1.3rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <p className="font-black text-white">{entry.action}</p>
-                            <p className="mt-1 text-sm text-[var(--muted)]">{entry.module}</p>
-                            <p className="mt-2 text-sm text-[var(--text-primary)]">{entry.details || "لا يوجد وصف إضافي"}</p>
-                          </div>
-                          <div className="text-left text-xs text-[var(--muted)]">{formatDate(entry.createdAt)}</div>
-                        </div>
-                      </article>
-                    ))}
+            {activeView === "activity" ? (
+              <section className="space-y-6">
+                <section className="glass-panel p-6">
+                  <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+                    <div>
+                      <h2 className="text-2xl font-black text-white">سجل نشاط المستخدمين</h2>
+                      <p className="mt-2 max-w-4xl text-sm leading-7 text-[var(--muted)]">
+                        آخر العمليات المرتبطة بإدارة الحسابات والصلاحيات، مع إمكانية فتح السجل الكامل في شاشة Audit Log.
+                      </p>
+                    </div>
+                    <Link href="/audit-log?module=users" className={secondaryButtonClassName}>
+                      فتح السجل الكامل
+                    </Link>
                   </div>
-                ) : null}
+                </section>
+
+                <section className="glass-panel p-6">
+                  {activityLoading ? <LoadingBlock label="جارٍ تحميل سجل النشاط..." /> : null}
+                  {activityError ? <ErrorBanner message={activityError} /> : null}
+                  {!activityLoading && !activityError && activityEntries.length === 0 ? (
+                    <EmptyState title="لا يوجد نشاط حديث" description="لم يتم العثور على عمليات حديثة في إدارة المستخدمين." />
+                  ) : null}
+                  {!activityLoading && !activityError && activityEntries.length > 0 ? (
+                    <div className="space-y-3">
+                      {activityEntries.map((entry) => (
+                        <article key={entry.id} className="rounded-[1.3rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <p className="font-black text-white">{entry.action}</p>
+                              <p className="mt-1 text-sm text-[var(--muted)]">{entry.module}</p>
+                              <p className="mt-2 text-sm text-[var(--text-primary)]">{entry.details || "لا يوجد وصف إضافي"}</p>
+                            </div>
+                            <div className="text-left text-xs text-[var(--muted)]">{formatDate(entry.createdAt)}</div>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  ) : null}
+                </section>
               </section>
             ) : null}
           </>
@@ -1063,25 +1187,40 @@ export default function UsersManagementPage() {
         />
       ) : null}
 
+      {previewRole ? (
+        <RolePreviewDrawer role={previewRole} onClose={() => setPreviewRole(null)} onEdit={() => openEditRole(previewRole)} />
+      ) : null}
+
+      {previewTemplate ? (
+        <TemplatePreviewModal
+          template={previewTemplate}
+          catalog={catalog}
+          roles={roles}
+          targetRoleId={templateTargetRoleId}
+          canApply={canManageRoles}
+          applying={templateApplying}
+          onClose={() => {
+            setPreviewTemplate(null);
+            setTemplateTargetRoleId("");
+          }}
+          onTargetRoleChange={setTemplateTargetRoleId}
+          onApply={() => void handleApplyTemplateToRole()}
+        />
+      ) : null}
+
       <UserCreateWizard
+        key={`user-create-${isCreateWizardOpen ? usersReloadToken + 1 : usersReloadToken}`}
         open={isCreateWizardOpen}
         onClose={() => setIsCreateWizardOpen(false)}
         onCreated={(payload) => {
           setIsCreateWizardOpen(false);
-          setRoleFeedback(
-            payload.meta?.inviteLink
-              ? `تم إنشاء المستخدم ${payload.data.name} بنجاح. رابط الدعوة: ${payload.meta.inviteLink}`
-              : `تم إنشاء المستخدم ${payload.data.name} بنجاح.`,
-          );
-          void fetch(`/api/users?take=80`, {
-            credentials: "same-origin",
-            cache: "no-store",
-          })
-            .then((response) => response.json())
-            .then((result: UsersApiResponse) => {
-              setUsers(Array.isArray(result.data) ? result.data : []);
-            })
-            .catch(() => undefined);
+          setUsersReloadToken((current) => current + 1);
+          toast.success("تم إنشاء المستخدم", `تم إنشاء الحساب ${payload.data.name} بنجاح.`);
+          if (payload.meta?.inviteLink) {
+            toast.success("رابط الدعوة جاهز", payload.meta.inviteLink);
+          }
+          setActiveView("users");
+          setSearch("");
         }}
       />
 
@@ -1106,13 +1245,14 @@ export default function UsersManagementPage() {
                 }
               : current,
           );
+          toast.success("تم تسجيل المبلغ", "أصبح السجل ظاهرًا داخل تبويب مبالغ الموظفين.");
         }}
       />
     </ProtectedPage>
   );
 }
 
-function UserSidePanel({
+function UserDrawer({
   open,
   onClose,
   loading,
@@ -1128,16 +1268,16 @@ function UserSidePanel({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-40 bg-slate-950/55 backdrop-blur-sm">
+    <div className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm">
       <div className="absolute inset-y-0 right-0 w-full max-w-xl overflow-y-auto border-l border-[var(--border-color)] bg-[var(--surface)] p-6 shadow-2xl">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-2xl font-black text-white">تفاصيل المستخدم</h2>
+          <h2 className="text-2xl font-black text-white">ملخص المستخدم</h2>
           <button type="button" onClick={onClose} className={secondaryButtonClassName}>
             إغلاق
           </button>
         </div>
 
-        {loading ? <LoadingBlock label="جار تحميل تفاصيل المستخدم..." /> : null}
+        {loading ? <LoadingBlock label="جارٍ تحميل ملف المستخدم..." /> : null}
         {error ? <ErrorBanner message={error} /> : null}
 
         {!loading && !error && userRecord ? (
@@ -1149,8 +1289,8 @@ function UserSidePanel({
               <PanelInfo label="الهاتف" value={userRecord.phone || "غير محدد"} />
               <PanelInfo label="الدور" value={userRecord.role} />
               <PanelInfo label="الحالة" value={userRecord.accountStatus || "غير محدد"} />
-              <PanelInfo label="الوظيفة" value={userRecord.jobTitle || "غير محدد"} />
               <PanelInfo label="القسم" value={userRecord.department || "غير محدد"} />
+              <PanelInfo label="الوظيفة" value={userRecord.jobTitle || "غير محدد"} />
               <PanelInfo label="آخر دخول" value={formatDate(userRecord.lastLoginAt)} />
               <PanelInfo label="تاريخ الإنشاء" value={formatDate(userRecord.createdAt)} />
             </div>
@@ -1161,44 +1301,181 @@ function UserSidePanel({
                 وحدات مقروءة: {userRecord.permissionsSummary?.readableCount ?? 0}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
-                {(userRecord.permissionsSummary?.readableModules ?? []).length === 0 ? (
-                  <span className="text-sm text-[var(--muted)]">لا توجد وحدات مقروءة مسجلة</span>
-                ) : (
+                {(userRecord.permissionsSummary?.readableModules ?? []).length > 0 ? (
                   (userRecord.permissionsSummary?.readableModules ?? []).map((module) => (
-                    <span key={module} className="rounded-full border border-cyan-400/20 bg-cyan-400/10 px-3 py-1 text-xs font-bold text-cyan-200">
+                    <span key={module} className="rounded-full border border-cyan-400/20 bg-cyan-400/10 px-3 py-1 text-xs font-black text-cyan-100">
                       {module}
                     </span>
                   ))
+                ) : (
+                  <span className="text-sm text-[var(--muted)]">لا توجد وحدات مفعلة للعرض</span>
                 )}
               </div>
             </div>
 
             <div className="rounded-[1.4rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
-              <h3 className="font-black text-white">آخر نشاط</h3>
-              {(userRecord.recentActivity ?? []).length === 0 ? (
-                <p className="mt-3 text-sm text-[var(--muted)]">لا يوجد نشاط حديث</p>
-              ) : (
-                <div className="mt-3 space-y-3">
-                  {(userRecord.recentActivity ?? []).slice(0, 5).map((entry) => (
-                    <div key={entry.id} className="rounded-[1rem] border border-[var(--border-color)] bg-[var(--surface)] p-3">
-                      <p className="font-black text-white">{entry.action}</p>
-                      <p className="mt-1 text-sm text-[var(--muted)]">{entry.module}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <h3 className="font-black text-white">الأمان والدعوات</h3>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <PanelInfo label="إجبار تغيير كلمة المرور" value={userRecord.mustChangePassword ? "مطلوب" : "غير مطلوب"} />
+                <PanelInfo
+                  label="الدعوة المفتوحة"
+                  value={userRecord.inviteSummary ? `تنتهي ${formatDate(userRecord.inviteSummary.expiresAt)}` : "لا توجد دعوة مفتوحة"}
+                />
+              </div>
             </div>
 
             <div className="flex flex-wrap gap-2">
               <Link href={`/users/${userRecord.id}`} className={primaryButtonClassName}>
-                فتح الصفحة الكاملة
+                فتح الملف الكامل
               </Link>
-              <button type="button" disabled className={secondaryButtonClassName}>
-                سيتم تفعيل التعديل في المرحلة التالية
-              </button>
+              <Link href={`/users/${userRecord.id}?action=edit`} className={actionButtonClassName}>
+                تعديل البيانات
+              </Link>
+              <Link href={`/users/${userRecord.id}?tab=permissions`} className={actionButtonClassName}>
+                الصلاحيات
+              </Link>
+              <Link href={`/users/${userRecord.id}?tab=security&action=password`} className={actionButtonClassName}>
+                كلمة المرور
+              </Link>
+              <Link href={`/users/${userRecord.id}?tab=security&action=status`} className={actionButtonClassName}>
+                الحالة
+              </Link>
             </div>
           </div>
         ) : null}
+      </div>
+    </div>
+  );
+}
+
+function RolePreviewDrawer({
+  role,
+  onClose,
+  onEdit,
+}: {
+  role: RoleRecord;
+  onClose: () => void;
+  onEdit: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm">
+      <div className="absolute inset-y-0 right-0 w-full max-w-xl overflow-y-auto border-l border-[var(--border-color)] bg-[var(--surface)] p-6 shadow-2xl">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-2xl font-black text-white">تفاصيل الدور</h2>
+          <button type="button" onClick={onClose} className={secondaryButtonClassName}>
+            إغلاق
+          </button>
+        </div>
+
+        <div className="mt-6 space-y-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-xl font-black text-white">{role.name}</p>
+              <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{role.description || "بدون وصف إضافي"}</p>
+            </div>
+            <RoleStateBadge active={role.isActive} />
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <MetricMini label="المستخدمون المرتبطون" value={String(role.usersCount)} />
+            <MetricMini label="عدد الصلاحيات" value={String(role.permissionsCount)} />
+          </div>
+
+          <div className="rounded-[1.4rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+            <h3 className="font-black text-white">أهم الصلاحيات</h3>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {role.permissionKeys.slice(0, 16).map((key) => (
+                <span key={key} className="rounded-full border border-cyan-400/20 bg-cyan-400/10 px-3 py-1 text-xs font-black text-cyan-100">
+                  {key}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={onEdit} className={primaryButtonClassName}>
+              تعديل الدور
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TemplatePreviewModal({
+  template,
+  catalog,
+  roles,
+  targetRoleId,
+  canApply,
+  applying,
+  onClose,
+  onTargetRoleChange,
+  onApply,
+}: {
+  template: PermissionTemplate;
+  catalog: PermissionCatalogModule[];
+  roles: RoleRecord[];
+  targetRoleId: string;
+  canApply: boolean;
+  applying: boolean;
+  onClose: () => void;
+  onTargetRoleChange: (value: string) => void;
+  onApply: () => void;
+}) {
+  const modulesMap = new Map(catalog.map((item) => [item.key, item]));
+  const touchedModules = Array.from(new Set(template.permissionKeys.map((key) => key.split(".")[0])));
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm">
+      <div className="absolute inset-0 overflow-y-auto">
+        <div className="mx-auto my-8 w-[min(1100px,94vw)] rounded-[2rem] border border-[var(--border-color)] bg-[var(--surface)] p-6 shadow-2xl">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+            <div>
+              <h2 className="text-2xl font-black text-white">{template.name}</h2>
+              <p className="mt-2 max-w-4xl text-sm leading-7 text-[var(--muted)]">{template.description}</p>
+            </div>
+            <button type="button" onClick={onClose} className={secondaryButtonClassName}>
+              إغلاق
+            </button>
+          </div>
+
+          {canApply ? (
+            <div className="mt-5 grid gap-4 xl:grid-cols-[1fr_auto]">
+              <select value={targetRoleId} onChange={(event) => onTargetRoleChange(event.target.value)} className={fieldClassName}>
+                <option value="">اختر الدور الذي سيستقبل القالب</option>
+                {roles.map((role) => (
+                  <option key={role.id} value={role.id}>
+                    {role.name}
+                  </option>
+                ))}
+              </select>
+              <button type="button" onClick={onApply} disabled={applying} className={primaryButtonClassName}>
+                {applying ? "جارٍ التطبيق..." : "تطبيق على دور"}
+              </button>
+            </div>
+          ) : null}
+
+          <div className="mt-6 grid gap-5 xl:grid-cols-2">
+            {touchedModules.map((moduleKey) => {
+              const moduleEntry = modulesMap.get(moduleKey);
+              if (!moduleEntry) return null;
+              return (
+                <PermissionCard
+                  key={moduleEntry.key}
+                  title={moduleEntry.label}
+                  description={moduleEntry.description}
+                  permissions={moduleEntry.permissions}
+                  selectedKeys={template.permissionKeys}
+                  roleKeys={template.permissionKeys}
+                  readOnly
+                  onToggle={() => undefined}
+                />
+              );
+            })}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -1226,22 +1503,16 @@ function RoleEditorModal({
     });
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm">
       <div className="absolute inset-0 overflow-y-auto">
-        <div className="mx-auto my-8 w-[min(1200px,94vw)] rounded-[2rem] border border-[var(--border-color)] bg-[var(--surface)] p-6 shadow-2xl">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="mx-auto my-8 w-[min(1180px,94vw)] rounded-[2rem] border border-[var(--border-color)] bg-[var(--surface)] p-6 shadow-2xl">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
             <div>
               <h2 className="text-2xl font-black text-white">
-                {editor.mode === "create"
-                  ? "إضافة دور"
-                  : editor.mode === "duplicate"
-                    ? "نسخ الدور"
-                    : "تعديل الدور"}
+                {editor.mode === "create" ? "إضافة دور" : editor.mode === "duplicate" ? "نسخ الدور" : "تعديل الدور"}
               </h2>
               <p className="mt-2 text-sm leading-7 text-[var(--muted)]">
-                {editor.sourceName
-                  ? `المصدر الحالي: ${editor.sourceName}`
-                  : "يمكنك تحديد الصلاحيات حسب الوحدات ثم حفظ الدور."}
+                {editor.sourceName ? `المصدر الحالي: ${editor.sourceName}` : "حدد الصلاحيات حسب الوحدات ثم احفظ الدور."}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -1249,13 +1520,13 @@ function RoleEditorModal({
                 إغلاق
               </button>
               <button type="button" onClick={onSubmit} disabled={loading} className={primaryButtonClassName}>
-                {loading ? "جار الحفظ..." : "حفظ"}
+                {loading ? "جارٍ الحفظ..." : "حفظ الدور"}
               </button>
             </div>
           </div>
 
           {feedback ? (
-            <div className="mt-4 rounded-[1.2rem] border border-cyan-400/20 bg-cyan-400/10 px-4 py-3 text-sm font-bold text-cyan-100">
+            <div className="mt-4 rounded-[1.2rem] border border-rose-400/20 bg-rose-400/10 px-4 py-3 text-sm font-bold text-rose-100">
               {feedback}
             </div>
           ) : null}
@@ -1291,17 +1562,10 @@ function RoleEditorModal({
                   else next.delete(key);
                   updateKeys(Array.from(next));
                 }}
-                onSelectAll={() =>
-                  updateKeys([
-                    ...editor.selectedKeys,
-                    ...module.permissions.map((permission) => permission.key),
-                  ])
-                }
+                onSelectAll={() => updateKeys([...editor.selectedKeys, ...module.permissions.map((permission) => permission.key)])}
                 onClearAll={() =>
                   updateKeys(
-                    editor.selectedKeys.filter(
-                      (key) => !module.permissions.some((permission) => permission.key === key),
-                    ),
+                    editor.selectedKeys.filter((key) => !module.permissions.some((permission) => permission.key === key)),
                   )
                 }
               />
@@ -1317,10 +1581,17 @@ function PermissionDeniedCard() {
   return (
     <section className="glass-panel p-8">
       <h1 className="text-3xl font-black text-white">إدارة المستخدمين والصلاحيات</h1>
-      <p className="mt-4 max-w-3xl leading-8 text-[var(--muted)]">
-        ليس لديك صلاحية للوصول إلى إدارة المستخدمين.
-      </p>
+      <p className="mt-4 max-w-3xl leading-8 text-[var(--muted)]">ليس لديك صلاحية للوصول إلى إدارة المستخدمين.</p>
     </section>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-2 block text-xs font-black text-[var(--muted)]">{label}</span>
+      {children}
+    </label>
   );
 }
 
@@ -1337,7 +1608,7 @@ function MetricMini({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
       <p className="text-xs font-bold text-[var(--muted)]">{label}</p>
-      <p className="mt-2 text-lg font-black text-white">{value}</p>
+      <p className="mt-2 text-base font-black text-white">{value}</p>
     </div>
   );
 }
@@ -1367,9 +1638,11 @@ function RoleStateBadge({ active }: { active: boolean }) {
 
 function StatusBadge({ status }: { status: string }) {
   const normalized = status || "غير محدد";
-  const isActive = normalized.includes("نشط");
-  const isSuspended = normalized.includes("موقوف");
-  const isPending = normalized.includes("انتظار") || normalized.includes("جديد");
+  const lower = normalized.toLowerCase();
+  const isActive = lower.includes("نشط") || lower.includes("active");
+  const isSuspended = lower.includes("موقوف") || lower.includes("suspended");
+  const isPending = lower.includes("انتظار") || lower.includes("pending");
+  const isLocked = lower.includes("مقفل") || lower.includes("locked");
 
   const className = isActive
     ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-100"
@@ -1377,22 +1650,11 @@ function StatusBadge({ status }: { status: string }) {
       ? "border-rose-400/20 bg-rose-400/10 text-rose-100"
       : isPending
         ? "border-amber-400/20 bg-amber-400/10 text-amber-100"
-        : "border-[var(--border-color)] bg-[var(--surface-2)] text-[var(--text-primary)]";
+        : isLocked
+          ? "border-fuchsia-400/20 bg-fuchsia-400/10 text-fuchsia-100"
+          : "border-[var(--border-color)] bg-[var(--surface-2)] text-[var(--text-primary)]";
 
-  return (
-    <span className={`rounded-full border px-3 py-1 text-xs font-black ${className}`}>
-      {normalized}
-    </span>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="block">
-      <span className="mb-2 block text-xs font-black text-[var(--muted)]">{label}</span>
-      {children}
-    </label>
-  );
+  return <span className={`rounded-full border px-3 py-1 text-xs font-black ${className}`}>{normalized}</span>;
 }
 
 function ErrorBanner({ message }: { message: string }) {
@@ -1428,9 +1690,6 @@ const secondaryButtonClassName =
 
 const actionButtonClassName =
   "inline-flex items-center justify-center rounded-full border border-[var(--border-color)] bg-[var(--surface)] px-4 py-2 text-xs font-black text-[var(--text-primary)] transition hover:border-[var(--accent)]/35";
-
-const secondaryActionLinkClassName =
-  "inline-flex items-center justify-center rounded-full bg-white/5 px-4 py-2 text-xs font-black text-[var(--text-primary)] transition hover:bg-white/10";
 
 const dangerButtonClassName =
   "inline-flex items-center justify-center rounded-full border border-rose-400/20 bg-rose-400/10 px-4 py-2 text-xs font-black text-rose-100 transition hover:bg-rose-400/15 disabled:cursor-not-allowed disabled:opacity-50";

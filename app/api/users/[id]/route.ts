@@ -5,6 +5,7 @@ import { getAuthenticatedUser, requireApiAccess } from "@/lib/guards";
 import { canUserPerform } from "@/lib/permissions";
 import { hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
+import { getActiveInviteSummary } from "@/lib/user-invites";
 import {
   actorHasAnyPermissionKey,
   enrichUserPermissionsPayload,
@@ -205,10 +206,13 @@ export async function GET(request: NextRequest, context: RouteContext) {
       return jsonUtf8({ error: "المستخدم غير موجود." }, { status: 404 });
     }
 
+    const inviteSummary = await getActiveInviteSummary(numericId);
+
     return jsonUtf8({
       data: {
         ...mapUser(user),
         ...(await enrichUserPermissionsPayload({ id: user.id, role: user.role, name: user.name })),
+        inviteSummary,
         recentActivity: recentActivity.map((entry) => ({
           ...entry,
           createdAt: entry.createdAt.toISOString(),

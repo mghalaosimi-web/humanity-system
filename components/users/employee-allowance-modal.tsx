@@ -126,7 +126,6 @@ export default function EmployeeAllowanceModal({
                 onChange={(event) => setAmount(event.target.value)}
                 inputMode="decimal"
                 className={fieldClassName}
-                placeholder="أدخل المبلغ"
               />
             </label>
 
@@ -161,7 +160,6 @@ export default function EmployeeAllowanceModal({
                 value={sourceName}
                 onChange={(event) => setSourceName(event.target.value)}
                 className={fieldClassName}
-                placeholder="مثال: دعم مدير النظام"
               />
             </label>
 
@@ -171,7 +169,6 @@ export default function EmployeeAllowanceModal({
                 value={notes}
                 onChange={(event) => setNotes(event.target.value)}
                 className={`${fieldClassName} min-h-28`}
-                placeholder="أضف أي توضيح إضافي إن وجد"
               />
             </label>
           </div>

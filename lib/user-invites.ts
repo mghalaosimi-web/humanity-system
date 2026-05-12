@@ -11,6 +11,14 @@ type StoredInviteRecord = {
   usedAt?: string | null;
 };
 
+export type ActiveInviteSummary = {
+  userId: number;
+  type: "invite" | "reset";
+  expiresAt: string;
+  createdAt: string;
+  createdById?: number | null;
+};
+
 const INVITES_KEY = "userInvites";
 
 function safeParse(value: string | null | undefined) {
@@ -122,4 +130,30 @@ export async function clearInvite(userId: number) {
   const { generalSettings, store } = await readInviteStore();
   delete store[String(userId)];
   await writeInviteStore(generalSettings, store);
+}
+
+function isInviteActive(record: StoredInviteRecord | undefined | null) {
+  if (!record || record.usedAt) return false;
+  return new Date(record.expiresAt).getTime() > Date.now();
+}
+
+export async function getActiveInviteSummary(userId: number): Promise<ActiveInviteSummary | null> {
+  const { store } = await readInviteStore();
+  const record = store[String(userId)];
+  if (!isInviteActive(record)) {
+    return null;
+  }
+
+  return {
+    userId: record.userId,
+    type: record.type,
+    expiresAt: record.expiresAt,
+    createdAt: record.createdAt,
+    createdById: record.createdById ?? null,
+  };
+}
+
+export async function countActiveInvites() {
+  const { store } = await readInviteStore();
+  return Object.values(store).filter((record) => isInviteActive(record)).length;
 }

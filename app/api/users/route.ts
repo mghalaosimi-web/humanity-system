@@ -4,7 +4,7 @@ import { createAuditLog } from "@/lib/audit-server";
 import { requireApiAccess } from "@/lib/guards";
 import { hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
-import { createUserInvite } from "@/lib/user-invites";
+import { countActiveInvites, createUserInvite } from "@/lib/user-invites";
 import { mapStatusKeyToValue } from "@/lib/user-status";
 import {
   findRoleDefinitionByName,
@@ -176,6 +176,7 @@ export async function GET(request: NextRequest) {
   const q = searchParams.get("q")?.trim() || "";
   const role = searchParams.get("role")?.trim() || "";
   const status = searchParams.get("status")?.trim() || "";
+  const department = searchParams.get("department")?.trim() || "";
   const takeParam = Number.parseInt(searchParams.get("take") || "", 10);
   const take =
     Number.isFinite(takeParam) && takeParam > 0
@@ -185,6 +186,7 @@ export async function GET(request: NextRequest) {
   const where = {
     ...(role ? { role } : {}),
     ...(status ? { accountStatus: status } : {}),
+    ...(department ? { department } : {}),
     ...(q
       ? {
           OR: [
@@ -202,7 +204,7 @@ export async function GET(request: NextRequest) {
   };
 
   try {
-    const [users, statsSource, roles] = await prisma.$transaction([
+    const [users, statsSource, roles, openInvites] = await Promise.all([
       prisma.user.findMany({
         where,
         orderBy: [{ accountStatus: "asc" }, { name: "asc" }],
@@ -258,6 +260,7 @@ export async function GET(request: NextRequest) {
           role: "asc",
         },
       }),
+      countActiveInvites(),
     ]);
 
     const counters = buildStatusCounters(statsSource);
@@ -274,6 +277,7 @@ export async function GET(request: NextRequest) {
           pendingUsers: counters.pending,
           temporarilyLockedUsers: counters.temporarilyLocked,
           rolesCount: roles.length,
+          openInvites,
         },
       },
     });
