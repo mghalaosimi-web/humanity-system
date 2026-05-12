@@ -397,22 +397,83 @@ export async function upsertCaseSettlement(caseId: number, payload: Record<strin
 }
 
 export async function fetchPrisoners() {
-  return requestJson<PrisonerRecord[]>("/api/prisoners", { method: "GET" });
+  const payload = await requestJson<{ data?: PrisonerRecord[] } | PrisonerRecord[]>("/api/prisoners", {
+    method: "GET",
+  });
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+  return Array.isArray(payload.data) ? payload.data : [];
 }
 
-export async function fetchPatients(search = "", take = 50) {
+export async function fetchPrisonersList(query?: Record<string, string | number | boolean | undefined>) {
   const params = new URLSearchParams();
-  if (search.trim()) {
-    params.set("q", search.trim());
-  }
-  if (take > 0) {
-    params.set("take", String(take));
+  if (query) {
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined && value !== null && String(value).trim()) {
+        params.set(key, String(value));
+      }
+    }
   }
 
-  const payload = await requestJson<{ data?: PatientRecord[] } | PatientRecord[]>(
+  return requestJson<
+    | {
+        data?: PrisonerRecord[];
+        meta?: {
+          page?: number;
+          limit?: number;
+          total?: number;
+          totalPages?: number;
+          count?: number;
+          stats?: {
+            totalPrisoners?: number;
+            referredToSanaaCount?: number;
+            nearingEndCount?: number;
+            endedCount?: number;
+          };
+        };
+      }
+    | PrisonerRecord[]
+  >(
+    `/api/prisoners${params.toString() ? `?${params.toString()}` : ""}`,
+    { method: "GET" },
+  );
+}
+
+export async function fetchPatientsList(query?: Record<string, string | number | boolean | undefined>) {
+  const params = new URLSearchParams();
+  if (query) {
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined && value !== null && String(value).trim()) {
+        params.set(key, String(value));
+      }
+    }
+  }
+
+  return requestJson<
+    | {
+        data?: PatientRecord[];
+        meta?: {
+          page?: number;
+          limit?: number;
+          total?: number;
+          totalPages?: number;
+          count?: number;
+        };
+      }
+    | PatientRecord[]
+  >(
     `/api/patients${params.toString() ? `?${params.toString()}` : ""}`,
     { method: "GET" },
   );
+}
+
+export async function fetchPatients(search = "", take = 50, page = 1) {
+  const payload = await fetchPatientsList({
+    q: search.trim() || undefined,
+    take: take > 0 ? take : undefined,
+    page,
+  });
 
   if (Array.isArray(payload)) {
     return payload;
@@ -447,7 +508,7 @@ export async function createPatient(patient: Record<string, unknown>) {
   return payload as PatientRecord;
 }
 
-export async function createPrisoner(prisoner: Omit<PrisonerRecord, "id">) {
+export async function createPrisoner(prisoner: Record<string, unknown>) {
   return requestJson<PrisonerRecord>("/api/prisoners", {
     method: "POST",
     body: JSON.stringify(prisoner),

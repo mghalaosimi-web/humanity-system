@@ -5,6 +5,13 @@ import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
+function containsInsensitive(value: string) {
+  return {
+    contains: value,
+    mode: "insensitive" as const,
+  };
+}
+
 export async function GET(request: NextRequest) {
   const reportsActor = await requireApiAccess(request, "reports", "read").catch(() => null);
   if (reportsActor instanceof NextResponse) {
@@ -18,6 +25,8 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   const q = String(searchParams.get("q") || "").trim();
+  const takeParam = Number.parseInt(searchParams.get("take") || "", 10);
+  const take = Number.isFinite(takeParam) && takeParam > 0 ? Math.min(takeParam, 50) : 20;
 
   if (!q) {
     return jsonUtf8({ data: [] });
@@ -27,16 +36,18 @@ export async function GET(request: NextRequest) {
     const cases = await prisma.patientCase.findMany({
       where: {
         OR: [
-          { patient: { fullName: { contains: q } } },
-          { patient: { phone: { contains: q } } },
-          { hospital: { contains: q } },
-          { disease: { name: { contains: q } } },
-          { services: { some: { service: { name: { contains: q } } } } },
-          { prescriptions: { some: { items: { some: { medicineName: { contains: q } } } } } },
+          { patient: { fullName: containsInsensitive(q) } },
+          { patient: { phone: containsInsensitive(q) } },
+          { hospital: containsInsensitive(q) },
+          { doctor: containsInsensitive(q) },
+          { caseType: containsInsensitive(q) },
+          { disease: { name: containsInsensitive(q) } },
+          { services: { some: { service: { name: containsInsensitive(q) } } } },
+          { prescriptions: { some: { items: { some: { medicineName: containsInsensitive(q) } } } } },
         ],
       },
       orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }],
-      take: 20,
+      take,
       select: {
         id: true,
         patientId: true,
@@ -76,7 +87,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error("Report search failed:", error);
     return jsonUtf8(
-      { error: error instanceof Error ? error.message : "Search failed" },
+      { error: "تعذر تنفيذ البحث في التقارير حاليًا. يرجى المحاولة بعد لحظات." },
       { status: 500 },
     );
   }

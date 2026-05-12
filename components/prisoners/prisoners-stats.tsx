@@ -2,9 +2,15 @@
 
 interface PrisonersStatsProps {
   prisoners: PrisonerRecord[];
+  totals?: {
+    totalPrisoners?: number;
+    referredToSanaaCount?: number;
+    nearingEndCount?: number;
+    endedCount?: number;
+  };
 }
 
-export default function PrisonersStats({ prisoners }: PrisonersStatsProps) {
+export default function PrisonersStats({ prisoners, totals }: PrisonersStatsProps) {
   const isEndingSoon = (approvedAmount: number, usedAmount: number, approvedType: string) =>
     !approvedType.includes("مفتوح") &&
     approvedAmount > 0 &&
@@ -17,26 +23,30 @@ export default function PrisonersStats({ prisoners }: PrisonersStatsProps) {
   const stats = [
     {
       title: "إجمالي السجناء",
-      value: prisoners.length.toString(),
+      value: String(totals?.totalPrisoners ?? prisoners.length),
       hint: "كل السجناء الخارجين للعلاج",
     },
     {
       title: "المحولون إلى صنعاء",
-      value: prisoners.filter((item) => item.referredToSanaa).length.toString(),
+      value: String(
+        totals?.referredToSanaaCount ?? prisoners.filter((item) => item.referredToSanaa).length,
+      ),
       hint: "حالات تحويل خاصة غالبًا أعلى تكلفة",
     },
     {
       title: "قارب على الانتهاء",
-      value: prisoners
-        .filter((item) => isEndingSoon(item.approvedAmount, item.usedAmount, item.approvedType))
-        .length.toString(),
+      value: String(
+        totals?.nearingEndCount ??
+          prisoners.filter((item) => isEndingSoon(item.approvedAmount, item.usedAmount, item.approvedType)).length,
+      ),
       hint: "استهلاك 80% أو أكثر من الاعتماد",
     },
     {
       title: "اعتمادات منتهية",
-      value: prisoners
-        .filter((item) => isEnded(item.approvedAmount, item.usedAmount, item.approvedType))
-        .length.toString(),
+      value: String(
+        totals?.endedCount ??
+          prisoners.filter((item) => isEnded(item.approvedAmount, item.usedAmount, item.approvedType)).length,
+      ),
       hint: "تحتاج قرار تمديد أو إغلاق",
     },
   ];

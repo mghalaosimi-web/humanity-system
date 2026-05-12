@@ -6,6 +6,7 @@ import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
 import { useToast } from "@/components/feedback/toast-provider";
 import ProtectedPage from "@/components/layout/protected-page";
+import PaginationControls from "@/components/shared/pagination-controls";
 import EmployeeAllowanceModal from "@/components/users/employee-allowance-modal";
 import PermissionCard from "@/components/users/permission-card";
 import UserCreateWizard from "@/components/users/user-create-wizard";
@@ -43,6 +44,11 @@ type AppUserSummary = AppUser & {
 type UsersApiResponse = {
   data: AppUserSummary[];
   meta?: {
+    page?: number;
+    total?: number;
+    totalPages?: number;
+    limit?: number;
+    count?: number;
     stats?: {
       totalUsers?: number;
       activeUsers?: number;
@@ -51,6 +57,11 @@ type UsersApiResponse = {
       temporarilyLockedUsers?: number;
       rolesCount?: number;
       openInvites?: number;
+    };
+    filterOptions?: {
+      roles?: string[];
+      statuses?: string[];
+      departments?: string[];
     };
   };
   error?: string;
@@ -192,6 +203,7 @@ export default function UsersManagementPage() {
   const [roleFilter, setRoleFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("");
+  const [usersPage, setUsersPage] = useState(1);
   const debouncedSearch = useDebouncedValue(search, 280);
 
   const [users, setUsers] = useState<AppUserSummary[]>([]);
@@ -207,6 +219,18 @@ export default function UsersManagementPage() {
     openInvites: 0,
   });
   const [usersReloadToken, setUsersReloadToken] = useState(0);
+  const [usersPagination, setUsersPagination] = useState({
+    page: 1,
+    total: 0,
+    totalPages: 1,
+    limit: 0,
+    count: 0,
+  });
+  const [usersFilterOptions, setUsersFilterOptions] = useState({
+    roles: [] as string[],
+    statuses: [] as string[],
+    departments: [] as string[],
+  });
 
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const [selectedUser, setSelectedUser] = useState<UserDetailPayload | null>(null);
@@ -245,18 +269,13 @@ export default function UsersManagementPage() {
   const [allowancesSearch, setAllowancesSearch] = useState("");
   const debouncedAllowanceSearch = useDebouncedValue(allowancesSearch, 260);
 
-  const roleOptions = useMemo(
-    () => Array.from(new Set(users.map((item) => item.role).filter(Boolean))).sort(),
-    [users],
-  );
-  const statusOptions = useMemo(
-    () => Array.from(new Set(users.map((item) => item.accountStatus).filter(Boolean))).sort(),
-    [users],
-  );
-  const departmentOptions = useMemo(
-    () => Array.from(new Set(users.map((item) => item.department).filter(Boolean))).sort(),
-    [users],
-  );
+  const roleOptions = useMemo(() => usersFilterOptions.roles, [usersFilterOptions.roles]);
+  const statusOptions = useMemo(() => usersFilterOptions.statuses, [usersFilterOptions.statuses]);
+  const departmentOptions = useMemo(() => usersFilterOptions.departments, [usersFilterOptions.departments]);
+
+  useEffect(() => {
+    setUsersPage(1);
+  }, [debouncedSearch, roleFilter, statusFilter, departmentFilter]);
 
   useEffect(() => {
     if (!canReadUsers) {
@@ -275,7 +294,8 @@ export default function UsersManagementPage() {
         if (roleFilter) params.set("role", roleFilter);
         if (statusFilter) params.set("status", statusFilter);
         if (departmentFilter) params.set("department", departmentFilter);
-        params.set("take", "80");
+        params.set("take", "24");
+        params.set("page", String(usersPage));
 
         const response = await fetch(`/api/users?${params.toString()}`, {
           method: "GET",
@@ -292,6 +312,13 @@ export default function UsersManagementPage() {
 
         if (!active) return;
         setUsers(Array.isArray(payload.data) ? payload.data : []);
+        setUsersPagination({
+          page: payload.meta?.page ?? usersPage,
+          total: payload.meta?.total ?? 0,
+          totalPages: payload.meta?.totalPages ?? 1,
+          limit: payload.meta?.limit ?? 24,
+          count: payload.meta?.count ?? 0,
+        });
         setStats({
           totalUsers: payload.meta?.stats?.totalUsers ?? 0,
           activeUsers: payload.meta?.stats?.activeUsers ?? 0,
@@ -301,9 +328,26 @@ export default function UsersManagementPage() {
           rolesCount: payload.meta?.stats?.rolesCount ?? 0,
           openInvites: payload.meta?.stats?.openInvites ?? 0,
         });
+        setUsersFilterOptions({
+          roles: payload.meta?.filterOptions?.roles ?? [],
+          statuses: payload.meta?.filterOptions?.statuses ?? [],
+          departments: payload.meta?.filterOptions?.departments ?? [],
+        });
       } catch (error) {
         if (!active || controller.signal.aborted) return;
         setUsers([]);
+        setUsersPagination({
+          page: 1,
+          total: 0,
+          totalPages: 1,
+          limit: 0,
+          count: 0,
+        });
+        setUsersFilterOptions({
+          roles: [],
+          statuses: [],
+          departments: [],
+        });
         setUsersError(error instanceof Error ? error.message : "تعذر تحميل المستخدمين.");
       } finally {
         if (active) setLoadingUsers(false);
@@ -315,7 +359,7 @@ export default function UsersManagementPage() {
       active = false;
       controller.abort();
     };
-  }, [canReadUsers, debouncedSearch, departmentFilter, roleFilter, statusFilter, usersReloadToken]);
+  }, [canReadUsers, debouncedSearch, departmentFilter, roleFilter, statusFilter, usersPage, usersReloadToken]);
 
   useEffect(() => {
     if (!selectedUserId || !canReadUsers) {
@@ -586,6 +630,7 @@ export default function UsersManagementPage() {
     setRoleFilter("");
     setStatusFilter("");
     setDepartmentFilter("");
+    setUsersPage(1);
   };
 
   const visibleViews = canReadUsers ? views : views.filter((view) => view.id === "allowances");
@@ -683,6 +728,7 @@ export default function UsersManagementPage() {
                       <input
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
+                        placeholder="ابحث بالاسم أو اسم المستخدم أو البريد أو الهاتف أو الدور أو القسم"
                         className={fieldClassName}
                       />
                     </Field>
@@ -721,6 +767,20 @@ export default function UsersManagementPage() {
                       </select>
                     </Field>
                   </div>
+
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm">
+                    <p className="text-[var(--muted)]">
+                      {search.trim() ? `نتائج البحث عن: ${search.trim()}` : "عرض المستخدمين حسب الفلاتر الحالية"}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <span className="rounded-full border border-[var(--border-color)] bg-[var(--surface)] px-3 py-1 font-bold text-[var(--text-primary)]">
+                        الإجمالي: {usersPagination.total}
+                      </span>
+                      <span className="rounded-full border border-[var(--border-color)] bg-[var(--surface)] px-3 py-1 font-bold text-[var(--text-primary)]">
+                        الصفحة: {usersPagination.page}/{usersPagination.totalPages}
+                      </span>
+                    </div>
+                  </div>
                 </section>
 
                 <section className="glass-panel p-0">
@@ -732,7 +792,7 @@ export default function UsersManagementPage() {
 
                   {!loadingUsers && !usersError && users.length > 0 ? (
                     <>
-                      <div className="hidden overflow-x-auto xl:block">
+                      <div className="table-shell hidden xl:block">
                         <table className="min-w-full text-right">
                           <thead className="border-b border-[var(--border-color)] bg-white/5">
                             <tr className="text-xs font-black uppercase tracking-wide text-[var(--muted)]">
@@ -835,6 +895,31 @@ export default function UsersManagementPage() {
                             </div>
                           </article>
                         ))}
+                      </div>
+                      <div className="px-4 pb-4">
+                        <PaginationControls
+                          page={usersPagination.page}
+                          totalPages={usersPagination.totalPages}
+                          totalItems={usersPagination.total}
+                          rangeStart={
+                            usersPagination.total === 0
+                              ? 0
+                              : (usersPagination.page - 1) * (usersPagination.limit || 24) + 1
+                          }
+                          rangeEnd={Math.min(
+                            usersPagination.page * (usersPagination.limit || 24),
+                            usersPagination.total,
+                          )}
+                          onPageChange={setUsersPage}
+                          onNext={() =>
+                            setUsersPage((current) =>
+                              Math.min(current + 1, usersPagination.totalPages),
+                            )
+                          }
+                          onPrevious={() =>
+                            setUsersPage((current) => Math.max(current - 1, 1))
+                          }
+                        />
                       </div>
                     </>
                   ) : null}

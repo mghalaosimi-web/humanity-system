@@ -68,6 +68,7 @@ body {
   margin: 0;
   font-family: var(--font-cairo), sans-serif;
   direction: rtl;
+  overflow-x: hidden;
   background:
     radial-gradient(circle at 85% 0%, color-mix(in srgb, var(--theme-glow) 95%, transparent), transparent 32%),
     radial-gradient(circle at 0% 20%, color-mix(in srgb, var(--accent-ring) 90%, transparent), transparent 28%),
@@ -224,9 +225,11 @@ input[type="search"]::-webkit-search-cancel-button {
   width: 100%;
   max-width: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
   border-radius: 1.75rem;
   border: 1px solid var(--border-color);
   background: var(--surface-1);
+  scrollbar-gutter: stable both-edges;
 }
 
 .table-shell table {

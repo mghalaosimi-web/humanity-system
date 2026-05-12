@@ -1,6 +1,6 @@
-﻿"use client";
+"use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import AttachmentsManager from "@/components/attachments/attachments-manager";
 import ConfirmDialog from "@/components/feedback/confirm-dialog";
 import EmptyState from "@/components/feedback/empty-state";
@@ -14,14 +14,32 @@ import ExportActions from "@/components/shared/export-actions";
 import PaginationControls from "@/components/shared/pagination-controls";
 import { useAttachmentsData } from "@/hooks/use-attachments-data";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { usePagination } from "@/hooks/use-pagination";
-import { usePrisonersData } from "@/hooks/use-system-data";
 import { addAuditEntry } from "@/lib/audit";
+import { createPrisoner, deletePrisoner, fetchPrisonersList, updatePrisoner } from "@/lib/api-client";
 import { formatCurrency } from "@/lib/cases";
 import { downloadExcelWorkbook, openPdfReport } from "@/lib/export";
 import { getPrisonerFinancialStatus } from "@/lib/prisoners";
 import { useCurrentUser } from "@/providers/current-user-provider";
-import { PrisonerFormValues, PrisonerRecord } from "@/types/prisoner";
+import type { PrisonerFormValues, PrisonerRecord } from "@/types/prisoner";
+
+type PrisonersListPayload =
+  | PrisonerRecord[]
+  | {
+      data?: PrisonerRecord[];
+      meta?: {
+        page?: number;
+        total?: number;
+        totalPages?: number;
+        limit?: number;
+        count?: number;
+        stats?: {
+          totalPrisoners?: number;
+          referredToSanaaCount?: number;
+          nearingEndCount?: number;
+          endedCount?: number;
+        };
+      };
+    };
 
 const emptyForm: PrisonerFormValues = {
   name: "",
@@ -44,13 +62,9 @@ export default function PrisonersPage() {
   const toast = useToast();
   const { user } = useCurrentUser();
   const { records: prisonerAttachments } = useAttachmentsData("prisoner");
-  const {
-    records: prisoners,
-    createRecord,
-    updateRecord,
-    deleteRecord,
-    isReady,
-  } = usePrisonersData();
+  const [prisoners, setPrisoners] = useState<PrisonerRecord[]>([]);
+  const [isReady, setIsReady] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
   const [form, setForm] = useState<PrisonerFormValues>(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
@@ -59,16 +73,103 @@ export default function PrisonersPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeDeleteId, setActiveDeleteId] = useState<number | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
-  const debouncedSearch = useDebouncedValue(search);
-  const isEndingSoon = (approvedAmount: number, usedAmount: number, approvedType: string) =>
-    !approvedType.includes("مفتوح") &&
-    approvedAmount > 0 &&
-    usedAmount < approvedAmount &&
-    usedAmount >= approvedAmount * 0.8;
-  const isEnded = (approvedAmount: number, usedAmount: number, approvedType: string) =>
-    !approvedType.includes("مفتوح") &&
-    approvedAmount > 0 &&
-    usedAmount >= approvedAmount;
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    total: 0,
+    totalPages: 1,
+    limit: 24,
+    count: 0,
+  });
+  const [stats, setStats] = useState({
+    totalPrisoners: 0,
+    referredToSanaaCount: 0,
+    nearingEndCount: 0,
+    endedCount: 0,
+  });
+  const debouncedSearch = useDebouncedValue(search, 260);
+
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, filter]);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadPrisoners = async () => {
+      setIsReady(false);
+      setErrorMessage("");
+
+      try {
+        const payload = (await fetchPrisonersList({
+          q: debouncedSearch.trim() || undefined,
+          status: filter !== "all" ? filter : undefined,
+          page,
+          take: 12,
+        })) as PrisonersListPayload;
+
+        if (!active) {
+          return;
+        }
+
+        const nextPrisoners = Array.isArray(payload)
+          ? payload
+          : Array.isArray(payload.data)
+            ? payload.data
+            : [];
+
+        setPrisoners(nextPrisoners);
+        if (Array.isArray(payload)) {
+          setPagination({
+            page,
+            total: nextPrisoners.length,
+            totalPages: 1,
+            limit: nextPrisoners.length || 8,
+            count: nextPrisoners.length,
+          });
+        } else {
+          setPagination({
+            page: payload.meta?.page ?? page,
+            total: payload.meta?.total ?? nextPrisoners.length,
+            totalPages: payload.meta?.totalPages ?? 1,
+            limit: payload.meta?.limit ?? 8,
+            count: payload.meta?.count ?? nextPrisoners.length,
+          });
+          setStats({
+            totalPrisoners: payload.meta?.stats?.totalPrisoners ?? 0,
+            referredToSanaaCount: payload.meta?.stats?.referredToSanaaCount ?? 0,
+            nearingEndCount: payload.meta?.stats?.nearingEndCount ?? 0,
+            endedCount: payload.meta?.stats?.endedCount ?? 0,
+          });
+        }
+      } catch (error) {
+        if (!active) {
+          return;
+        }
+        setPrisoners([]);
+        setPagination({
+          page: 1,
+            total: 0,
+            totalPages: 1,
+            limit: 12,
+            count: 0,
+          });
+        setErrorMessage(
+          error instanceof Error ? error.message : "تعذر تحميل السجناء حاليًا. يرجى المحاولة بعد لحظات.",
+        );
+      } finally {
+        if (active) {
+          setIsReady(true);
+        }
+      }
+    };
+
+    void loadPrisoners();
+
+    return () => {
+      active = false;
+    };
+  }, [debouncedSearch, filter, page, reloadToken]);
 
   const attachmentCounts = useMemo(() => {
     return prisonerAttachments.reduce<Record<number, number>>((accumulator, attachment) => {
@@ -77,29 +178,7 @@ export default function PrisonersPage() {
     }, {});
   }, [prisonerAttachments]);
 
-  const filteredPrisoners = useMemo(() => prisoners.filter((item) => {
-    const query = debouncedSearch.trim().toLowerCase();
-    const matchesSearch =
-      !query ||
-      [
-        item.name,
-        item.prisonerNumber,
-        item.prisonName,
-        item.prisonCity,
-        item.authority,
-        item.hospital,
-      ].some((value) => value.toLowerCase().includes(query));
-
-    const matchesFilter =
-      filter === "all" ||
-      (filter === "sanaa" && item.referredToSanaa) ||
-      (filter === "soon" && isEndingSoon(item.approvedAmount, item.usedAmount, item.approvedType)) ||
-      (filter === "ended" && isEnded(item.approvedAmount, item.usedAmount, item.approvedType));
-
-    return matchesSearch && matchesFilter;
-  }), [debouncedSearch, filter, prisoners]);
-  const prisonersPagination = usePagination(filteredPrisoners, 8);
-  const exportRows = filteredPrisoners.map((item) => ({
+  const exportRows = prisoners.map((item) => ({
     name: item.name,
     prisonName: item.prisonName,
     prisonCity: item.prisonCity,
@@ -142,16 +221,11 @@ export default function PrisonersPage() {
       fileName: "prisoners-report",
       filtersLabel: filterLabels || "كل السجناء",
       stats: [
-        { label: "عدد السجناء", value: filteredPrisoners.length.toString() },
-        {
-          label: "المحولون إلى صنعاء",
-          value: filteredPrisoners.filter((item) => item.referredToSanaa).length.toString(),
-        },
+        { label: "عدد السجناء", value: String(pagination.total) },
+        { label: "المحولون إلى صنعاء", value: String(stats.referredToSanaaCount) },
         {
           label: "إجمالي المصروف",
-          value: formatCurrency(
-            filteredPrisoners.reduce((sum, item) => sum + item.usedAmount, 0),
-          ),
+          value: formatCurrency(prisoners.reduce((sum, item) => sum + item.usedAmount, 0)),
         },
       ],
       columns: [
@@ -170,10 +244,7 @@ export default function PrisonersPage() {
     toast.success("تم تجهيز PDF", "فتح النظام نسخة جاهزة للطباعة والحفظ كملف PDF.");
   };
 
-  const handleChange = (
-    field: keyof PrisonerFormValues,
-    value: string | boolean,
-  ) => {
+  const handleChange = (field: keyof PrisonerFormValues, value: string | boolean) => {
     setForm((previous) => {
       const next = { ...previous, [field]: value };
       if (field === "approvedType" && value === "اعتماد مفتوح") {
@@ -196,8 +267,7 @@ export default function PrisonersPage() {
 
     setIsSubmitting(true);
 
-    const record: PrisonerRecord = {
-      id: editingId ?? Date.now(),
+    const payload = {
       name: form.name.trim(),
       prisonerNumber: form.prisonerNumber.trim(),
       prisonName: form.prisonName.trim(),
@@ -208,29 +278,15 @@ export default function PrisonersPage() {
       diagnosis: form.diagnosis.trim(),
       referredToSanaa: form.referredToSanaa,
       approvedType: form.approvedType,
-      approvedAmount:
-        form.approvedType === "اعتماد مفتوح" ? 0 : Number(form.approvedAmount || 0),
+      approvedAmount: form.approvedType === "اعتماد مفتوح" ? 0 : Number(form.approvedAmount || 0),
       usedAmount: Number(form.usedAmount || 0),
       notes: form.notes.trim(),
       profileImageUrl: form.profileImageUrl || null,
-      totalRequiredAmount:
-        editingId !== null
-          ? prisoners.find((item) => item.id === editingId)?.totalRequiredAmount ?? 0
-          : 0,
-      totalPaidAmount:
-        editingId !== null
-          ? prisoners.find((item) => item.id === editingId)?.totalPaidAmount ?? 0
-          : 0,
-      createdAt:
-        editingId !== null
-          ? prisoners.find((item) => item.id === editingId)?.createdAt ??
-            new Date().toISOString()
-          : new Date().toISOString(),
     };
 
-    if (editingId !== null) {
-      try {
-        const updatedRecord = await updateRecord(editingId, record as unknown as Record<string, unknown>);
+    try {
+      if (editingId !== null) {
+        const updatedRecord = await updatePrisoner(editingId, payload);
         addAuditEntry({
           action: "تعديل",
           module: "السجناء",
@@ -239,20 +295,9 @@ export default function PrisonersPage() {
           actor: user,
           details: "تعديل بيانات سجين خارج للعلاج.",
         });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "تعذر تعديل السجين.";
-        setErrorMessage(message);
-        toast.error("فشل تعديل السجين", message);
-        setIsSubmitting(false);
-        return;
-      }
-      toast.success("تم تعديل السجين", `تم تحديث ملف ${record.name} بنجاح.`);
-    } else {
-      try {
-        const createPayload = Object.fromEntries(
-          Object.entries(record).filter(([key]) => key !== "id"),
-        ) as Omit<PrisonerRecord, "id">;
-        const createdRecord = await createRecord(createPayload);
+        toast.success("تم تعديل السجين", `تم تحديث ملف ${updatedRecord.name} بنجاح.`);
+      } else {
+        const createdRecord = await createPrisoner(payload);
         addAuditEntry({
           action: "إضافة",
           module: "السجناء",
@@ -261,19 +306,19 @@ export default function PrisonersPage() {
           actor: user,
           details: "إضافة سجين خارج للعلاج.",
         });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "تعذر إضافة السجين.";
-        setErrorMessage(message);
-        toast.error("فشل إضافة السجين", message);
-        setIsSubmitting(false);
-        return;
+        toast.success("تمت إضافة السجين", `تم حفظ ${createdRecord.name} في قاعدة البيانات.`);
       }
-      toast.success("تمت إضافة السجين", `تم حفظ ${record.name} في قاعدة البيانات.`);
-    }
 
-    setErrorMessage("");
-    setIsSubmitting(false);
-    resetForm();
+      setErrorMessage("");
+      setReloadToken((current) => current + 1);
+      resetForm();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "تعذر حفظ بيانات السجين.";
+      setErrorMessage(message);
+      toast.error("فشل حفظ السجين", message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const editPrisoner = (item: PrisonerRecord) => {
@@ -309,30 +354,31 @@ export default function PrisonersPage() {
     const id = pendingDeleteId;
     const deletedPrisoner = prisoners.find((item) => item.id === id);
     setActiveDeleteId(id);
+
     try {
-      await deleteRecord(id);
+      await deletePrisoner(id);
+      addAuditEntry({
+        action: "حذف",
+        module: "السجناء",
+        entityId: id,
+        entityName: deletedPrisoner?.name,
+        actor: user,
+        details: "حذف سجين من قائمة السجناء بعد التأكيد.",
+      });
+      if (editingId === id) {
+        resetForm();
+      }
+      setPendingDeleteId(null);
+      setReloadToken((current) => current + 1);
+      toast.success("تم حذف السجين", `تم حذف ${deletedPrisoner?.name ?? "السجين"} بنجاح.`);
     } catch (error) {
       const message = error instanceof Error ? error.message : "تعذر حذف السجين.";
       setErrorMessage(message);
       toast.error("فشل حذف السجين", message);
+    } finally {
       setPendingDeleteId(null);
       setActiveDeleteId(null);
-      return;
     }
-    addAuditEntry({
-      action: "حذف",
-      module: "السجناء",
-      entityId: id,
-      entityName: deletedPrisoner?.name,
-      actor: user,
-      details: "حذف سجين من قائمة السجناء بعد التأكيد.",
-    });
-    if (editingId === id) {
-      resetForm();
-    }
-    setPendingDeleteId(null);
-    setActiveDeleteId(null);
-    toast.success("تم حذف السجين", `تم حذف ${deletedPrisoner?.name ?? "السجين"} بنجاح.`);
   };
 
   return (
@@ -341,16 +387,14 @@ export default function PrisonersPage() {
         <div className="space-y-8">
           <section className="glass-panel rounded-[2rem] p-6">
             <p className="text-sm font-bold text-[var(--accent)]">وحدة السجناء</p>
-            <h1 className="mt-2 text-3xl font-black">
-              إدارة السجناء الخارجين للعلاج
-            </h1>
+            <h1 className="mt-2 text-3xl font-black">إدارة السجناء الخارجين للعلاج</h1>
             <p className="mt-3 max-w-4xl leading-8 text-[var(--text-muted)]">
-              وحدة مستقلة عن الحالات العامة لإدارة بيانات السجين، السجن، الجهة
-              المسؤولة، سبب الخروج للعلاج، التحويل إلى صنعاء، والاعتماد المالي.
+              وحدة مستقلة عن الحالات العامة لإدارة بيانات السجين، السجن، الجهة المسؤولة، سبب
+              الخروج للعلاج، التحويل إلى صنعاء، والاعتماد المالي.
             </p>
           </section>
 
-          <PrisonersStats prisoners={prisoners} />
+          <PrisonersStats prisoners={prisoners} totals={stats} />
 
           {errorMessage ? (
             <div className="glass-panel rounded-[2rem] border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-200">
@@ -383,20 +427,15 @@ export default function PrisonersPage() {
           <section className="glass-panel rounded-[2rem] p-6">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
               <div>
-                <p className="text-sm font-bold text-[var(--accent)]">
-                  سجل السجناء
-                </p>
+                <p className="text-sm font-bold text-[var(--accent)]">سجل السجناء</p>
                 <h2 className="text-2xl font-black">بحث وفلترة ومتابعة</h2>
               </div>
               <div className="flex w-full flex-col gap-3 lg:max-w-4xl lg:flex-row lg:items-end lg:justify-end">
-                <ExportActions
-                  onExportPdf={handleExportPdf}
-                  onExportExcel={handleExportExcel}
-                />
+                <ExportActions onExportPdf={handleExportPdf} onExportExcel={handleExportExcel} />
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="بحث بالاسم أو السجن أو المحافظة أو الجهة أو المستشفى"
+                  placeholder="بحث بالاسم أو رقم السجين أو رقم الملف أو التشخيص أو المستشفى"
                   className={fieldClass}
                 />
                 <select
@@ -412,29 +451,43 @@ export default function PrisonersPage() {
               </div>
             </div>
 
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm">
+              <p className="text-[var(--text-muted)]">
+                {search.trim() ? `نتائج البحث عن: ${search.trim()}` : "عرض جميع السجناء حسب الفلتر الحالي"}
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full border border-[var(--border-color)] bg-[var(--surface)] px-3 py-1 font-bold text-[var(--text-primary)]">
+                  الإجمالي: {pagination.total}
+                </span>
+                <span className="rounded-full border border-[var(--border-color)] bg-[var(--surface)] px-3 py-1 font-bold text-[var(--text-primary)]">
+                  الصفحة: {pagination.page}/{pagination.totalPages}
+                </span>
+              </div>
+            </div>
+
             <div className="mt-6">
-              {isReady && filteredPrisoners.length === 0 ? (
+              {isReady && prisoners.length === 0 ? (
                 <EmptyState
                   title="لا توجد سجلات سجناء"
                   description="جرّب تغيير الفلترة أو أضف سجينًا جديدًا ليظهر هنا."
                 />
               ) : (
                 <PrisonersTable
-                  prisoners={prisonersPagination.paginatedItems}
+                  prisoners={prisoners}
                   attachmentCounts={attachmentCounts}
                   onEdit={editPrisoner}
                   onDelete={requestRemovePrisoner}
                 />
               )}
               <PaginationControls
-                page={prisonersPagination.page}
-                totalPages={prisonersPagination.totalPages}
-                totalItems={prisonersPagination.totalItems}
-                rangeStart={prisonersPagination.rangeStart}
-                rangeEnd={prisonersPagination.rangeEnd}
-                onPageChange={prisonersPagination.setPage}
-                onNext={prisonersPagination.nextPage}
-                onPrevious={prisonersPagination.previousPage}
+                page={pagination.page}
+                totalPages={pagination.totalPages}
+                totalItems={pagination.total}
+                rangeStart={pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1}
+                rangeEnd={Math.min(pagination.page * pagination.limit, pagination.total)}
+                onPageChange={setPage}
+                onNext={() => setPage((current) => Math.min(current + 1, pagination.totalPages))}
+                onPrevious={() => setPage((current) => Math.max(current - 1, 1))}
               />
               {activeDeleteId ? (
                 <p className="mt-3 text-sm font-bold text-amber-300">جاري حذف السجل المحدد...</p>
@@ -462,4 +515,3 @@ export default function PrisonersPage() {
 
 const fieldClass =
   "w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]/60";
-

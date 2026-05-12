@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { jsonUtf8 } from "@/lib/api-response";
 import { createAuditLog } from "@/lib/audit-server";
-import { requireApiAccess } from "@/lib/guards";
+import { getAuthenticatedUser, requireApiAccess } from "@/lib/guards";
 import { hashPassword } from "@/lib/password";
+import { MANAGER_ROLE, OWNER_ROLE } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { countActiveInvites, createUserInvite } from "@/lib/user-invites";
 import { mapStatusKeyToValue } from "@/lib/user-status";
 import {
+  actorHasAnyPermissionKey,
   findRoleDefinitionByName,
   getRoleTemplateByName,
   saveUserPermissionOverride,
@@ -55,7 +57,7 @@ type RawUser = {
   lastLoginAt: Date | null;
   profileImageUrl: string | null;
   createdAt: Date;
-  permissions: RawPermission[];
+  permissions?: RawPermission[];
 };
 
 function mapPermission(permission: RawPermission) {
@@ -87,6 +89,8 @@ function summarizePermissions(permissions: RawPermission[]) {
 }
 
 function mapUser(user: RawUser) {
+  const permissions = user.permissions ?? [];
+
   return {
     id: user.id,
     employeeNumber: user.employeeNumber,
@@ -108,8 +112,15 @@ function mapUser(user: RawUser) {
     lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
     profileImageUrl: user.profileImageUrl,
     createdAt: user.createdAt.toISOString(),
-    permissions: user.permissions.map(mapPermission),
-    permissionsSummary: summarizePermissions(user.permissions),
+    permissions: permissions.map(mapPermission),
+    permissionsSummary: summarizePermissions(permissions),
+  };
+}
+
+function containsInsensitive(value: string) {
+  return {
+    contains: value,
+    mode: "insensitive" as const,
   };
 }
 
@@ -167,9 +178,18 @@ function normalizeUsersError(error: unknown) {
 }
 
 export async function GET(request: NextRequest) {
-  const actor = await requireApiAccess(request, "users", "read");
+  const actor = await getAuthenticatedUser(request, { allowPending: true });
   if (actor instanceof NextResponse) {
     return actor;
+  }
+
+  const canViewUsers =
+    actor.role === OWNER_ROLE ||
+    actor.role === MANAGER_ROLE ||
+    (await actorHasAnyPermissionKey(actor, ["users.view", "users.managePermissions"]));
+
+  if (!canViewUsers) {
+    return jsonUtf8({ error: "ليس لديك صلاحية لعرض المستخدمين." }, { status: 403 });
   }
 
   const { searchParams } = new URL(request.url);
@@ -177,37 +197,54 @@ export async function GET(request: NextRequest) {
   const role = searchParams.get("role")?.trim() || "";
   const status = searchParams.get("status")?.trim() || "";
   const department = searchParams.get("department")?.trim() || "";
+  const pageParam = Number.parseInt(searchParams.get("page") || "", 10);
   const takeParam = Number.parseInt(searchParams.get("take") || "", 10);
+  const page = Number.isFinite(pageParam) && pageParam > 0 ? pageParam : 1;
   const take =
     Number.isFinite(takeParam) && takeParam > 0
       ? Math.min(takeParam, MAX_USERS_LIMIT)
       : DEFAULT_USERS_LIMIT;
+  const skip = (page - 1) * take;
 
   const where = {
-    ...(role ? { role } : {}),
-    ...(status ? { accountStatus: status } : {}),
-    ...(department ? { department } : {}),
+    ...(role ? { role: containsInsensitive(role) } : {}),
+    ...(status ? { accountStatus: containsInsensitive(status) } : {}),
+    ...(department ? { department: containsInsensitive(department) } : {}),
     ...(q
       ? {
           OR: [
-            { name: { contains: q } },
-            { username: { contains: q } },
-            { email: { contains: q } },
-            { phone: { contains: q } },
-            { employeeNumber: { contains: q } },
-            { department: { contains: q } },
-            { jobTitle: { contains: q } },
-            { branch: { contains: q } },
+            { name: containsInsensitive(q) },
+            { username: containsInsensitive(q) },
+            { email: containsInsensitive(q) },
+            { phone: containsInsensitive(q) },
+            { employeeNumber: containsInsensitive(q) },
+            { role: containsInsensitive(q) },
+            { department: containsInsensitive(q) },
+            { jobTitle: containsInsensitive(q) },
+            { branch: containsInsensitive(q) },
           ],
         }
       : {}),
   };
 
   try {
-    const [users, statsSource, roles, openInvites] = await Promise.all([
+    const [
+      users,
+      filteredTotal,
+      totalUsers,
+      activeUsers,
+      suspendedUsers,
+      pendingUsers,
+      temporarilyLockedUsers,
+      roles,
+      statuses,
+      departments,
+      openInvites,
+    ] = await Promise.all([
       prisma.user.findMany({
         where,
         orderBy: [{ accountStatus: "asc" }, { name: "asc" }],
+        skip,
         take,
         select: {
           id: true,
@@ -230,28 +267,43 @@ export async function GET(request: NextRequest) {
           lastLoginAt: true,
           profileImageUrl: true,
           createdAt: true,
-          permissions: {
-            orderBy: { module: "asc" },
-            select: {
-              id: true,
-              userId: true,
-              module: true,
-              canRead: true,
-              canCreate: true,
-              canUpdate: true,
-              canDelete: true,
-              canApprove: true,
-              canExport: true,
-              createdAt: true,
-              updatedAt: true,
-            },
+        },
+      }),
+      prisma.user.count({ where }),
+      prisma.user.count(),
+      prisma.user.count({
+        where: {
+          accountStatus: {
+            in: ["ظ†ط´ط·", "active", "Active"],
           },
         },
       }),
-      prisma.user.findMany({
-        select: {
-          accountStatus: true,
-          employmentStatus: true,
+      prisma.user.count({
+        where: {
+          accountStatus: {
+            in: ["ظ…ظˆظ‚ظˆظپ", "suspended", "Suspended"],
+          },
+        },
+      }),
+      prisma.user.count({
+        where: {
+          accountStatus: {
+            in: [
+              "ط¬ط¯ظٹط¯",
+              "ط¨ط§ظ†طھط¸ط§ط± ط§ظ„طھط­ظ‚ظ‚",
+              "ط¨ط§ظ†طھط¸ط§ط± ظ…ظˆط§ظپظ‚ط© ظ…ط¯ظٹط± ط§ظ„ظ†ط¸ط§ظ…",
+              "pending",
+            ],
+          },
+        },
+      }),
+      prisma.user.count({
+        where: {
+          OR: [
+            { accountStatus: { contains: "ظ…ظ‚ظپظ„" } },
+            { accountStatus: { contains: "locked" } },
+            { employmentStatus: { contains: "ظ…ط¤ظ‚طھ" } },
+          ],
         },
       }),
       prisma.user.groupBy({
@@ -260,24 +312,48 @@ export async function GET(request: NextRequest) {
           role: "asc",
         },
       }),
+      prisma.user.groupBy({
+        by: ["accountStatus"],
+        orderBy: {
+          accountStatus: "asc",
+        },
+      }),
+      prisma.user.groupBy({
+        by: ["department"],
+        where: {
+          department: {
+            not: "",
+          },
+        },
+        orderBy: {
+          department: "asc",
+        },
+      }),
       countActiveInvites(),
     ]);
-
-    const counters = buildStatusCounters(statsSource);
+    const totalPages = Math.max(1, Math.ceil(filteredTotal / take));
 
     return jsonUtf8({
       data: users.map(mapUser),
       meta: {
+        page,
         limit: take,
+        total: filteredTotal,
+        totalPages,
         count: users.length,
         stats: {
-          totalUsers: statsSource.length,
-          activeUsers: counters.active,
-          suspendedUsers: counters.suspended,
-          pendingUsers: counters.pending,
-          temporarilyLockedUsers: counters.temporarilyLocked,
+          totalUsers,
+          activeUsers,
+          suspendedUsers,
+          pendingUsers,
+          temporarilyLockedUsers,
           rolesCount: roles.length,
           openInvites,
+        },
+        filterOptions: {
+          roles: roles.map((item) => item.role).filter(Boolean),
+          statuses: statuses.map((item) => item.accountStatus).filter(Boolean),
+          departments: departments.map((item) => item.department).filter(Boolean),
         },
       },
     });

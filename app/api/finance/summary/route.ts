@@ -360,9 +360,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error("Finance summary error:", error);
     return jsonUtf8(
-      {
-        error: error instanceof Error ? error.message : "Failed to fetch finance summary",
-      },
+      { error: "تعذر تحميل لوحة المالية حاليًا. يرجى المحاولة بعد لحظات." },
       { status: 500 },
     );
   }

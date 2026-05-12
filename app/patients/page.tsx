@@ -5,7 +5,8 @@ import Link from "next/link";
 import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
 import ProtectedPage from "@/components/layout/protected-page";
-import { fetchPatients } from "@/lib/api-client";
+import PaginationControls from "@/components/shared/pagination-controls";
+import { fetchPatientsList } from "@/lib/api-client";
 import { canUserPerform } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
 import type {
@@ -14,6 +15,19 @@ import type {
   PatientCaseRecord,
   PatientRecord,
 } from "@/types/patient";
+
+type PatientsListPayload =
+  | PatientRecord[]
+  | {
+      data?: PatientRecord[];
+      meta?: {
+        page?: number;
+        total?: number;
+        totalPages?: number;
+        limit?: number;
+        count?: number;
+      };
+    };
 
 export default function PatientsPage() {
   const { user } = useCurrentUser();
@@ -29,6 +43,27 @@ export default function PatientsPage() {
   const [hospitalFilter, setHospitalFilter] = useState("");
   const [withoutCaseOnly, setWithoutCaseOnly] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    total: 0,
+    totalPages: 1,
+    limit: 12,
+    count: 0,
+  });
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearchName(searchName);
+      setDebouncedSearchPhone(searchPhone);
+    }, 250);
+
+    return () => window.clearTimeout(timer);
+  }, [searchName, searchPhone]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearchName, debouncedSearchPhone, cityFilter, statusFilter, hospitalFilter, withoutCaseOnly]);
 
   useEffect(() => {
     let active = true;
@@ -38,16 +73,62 @@ export default function PatientsPage() {
       setError("");
 
       try {
-        const nextPatients = await fetchPatients();
+        const payload = (await fetchPatientsList({
+          q: debouncedSearchName.trim() || undefined,
+          phone: debouncedSearchPhone.trim() || undefined,
+          city: cityFilter || undefined,
+          status: statusFilter || undefined,
+          hospital: hospitalFilter || undefined,
+          withoutCaseOnly: withoutCaseOnly ? "true" : undefined,
+          page,
+          take: 12,
+        })) as PatientsListPayload;
+
         if (!active) {
           return;
         }
+
+        const nextPatients = Array.isArray(payload)
+          ? payload
+          : Array.isArray(payload.data)
+            ? payload.data
+            : [];
+
         setPatients(nextPatients);
+        if (Array.isArray(payload)) {
+          setPagination({
+            page,
+            total: nextPatients.length,
+            totalPages: 1,
+            limit: nextPatients.length || 12,
+            count: nextPatients.length,
+          });
+        } else {
+          setPagination({
+            page: payload.meta?.page ?? page,
+            total: payload.meta?.total ?? nextPatients.length,
+            totalPages: payload.meta?.totalPages ?? 1,
+            limit: payload.meta?.limit ?? 12,
+            count: payload.meta?.count ?? nextPatients.length,
+          });
+        }
       } catch (fetchError) {
         if (!active) {
           return;
         }
-        setError(fetchError instanceof Error ? fetchError.message : "تعذر تحميل المرضى.");
+        setPatients([]);
+        setPagination({
+          page: 1,
+          total: 0,
+          totalPages: 1,
+          limit: 12,
+          count: 0,
+        });
+        setError(
+          fetchError instanceof Error
+            ? fetchError.message
+            : "تعذر تحميل المرضى بسبب ضغط الاتصال بقاعدة البيانات. يرجى المحاولة بعد لحظات.",
+        );
       } finally {
         if (active) {
           setLoading(false);
@@ -60,16 +141,7 @@ export default function PatientsPage() {
     return () => {
       active = false;
     };
-  }, []);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedSearchName(searchName);
-      setDebouncedSearchPhone(searchPhone);
-    }, 250);
-
-    return () => window.clearTimeout(timer);
-  }, [searchName, searchPhone]);
+  }, [cityFilter, debouncedSearchName, debouncedSearchPhone, hospitalFilter, page, statusFilter, withoutCaseOnly]);
 
   const canCreatePatient = !!user && canUserPerform(user, "patients", "create");
   const canViewInvoice =
@@ -92,65 +164,6 @@ export default function PatientsPage() {
     return { cities, hospitals, statuses };
   }, [patients]);
 
-  const filteredPatients = useMemo(() => {
-    return patients.filter((patient) => {
-      const currentCase = getCurrentCase(patient);
-      const normalizedName = debouncedSearchName.trim().toLowerCase();
-      const normalizedPhone = debouncedSearchPhone.trim().toLowerCase();
-      const diagnosis = (
-        currentCase?.disease?.name ||
-        currentCase?.diagnosis ||
-        currentCase?.caseType ||
-        ""
-      ).toLowerCase();
-      const hospital = (currentCase?.hospital || "").toLowerCase();
-      const doctor = (currentCase?.doctor || "").toLowerCase();
-      const caseId = String(currentCase?.id || "");
-      const searchableText = [
-        patient.fullName,
-        patient.phone,
-        diagnosis,
-        hospital,
-        doctor,
-        caseId,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-
-      if (normalizedName && !searchableText.includes(normalizedName)) {
-        return false;
-      }
-
-      if (
-        normalizedPhone &&
-        ![(patient.phone || "").toLowerCase(), caseId, diagnosis, hospital, doctor]
-          .join(" ")
-          .includes(normalizedPhone)
-      ) {
-        return false;
-      }
-
-      if (cityFilter && (patient.city || "") !== cityFilter) {
-        return false;
-      }
-
-      if (statusFilter && (currentCase?.status || "") !== statusFilter) {
-        return false;
-      }
-
-      if (hospitalFilter && (currentCase?.hospital || "") !== hospitalFilter) {
-        return false;
-      }
-
-      if (withoutCaseOnly && currentCase) {
-        return false;
-      }
-
-      return true;
-    });
-  }, [patients, debouncedSearchName, debouncedSearchPhone, cityFilter, statusFilter, hospitalFilter, withoutCaseOnly]);
-
   const stats = useMemo(() => {
     const totalCases = patients.reduce((sum, patient) => sum + (patient.cases?.length ?? 0), 0);
     const activeFiles = patients.filter((patient) => (patient.cases?.length ?? 0) > 0).length;
@@ -160,12 +173,12 @@ export default function PatientsPage() {
     }, 0);
 
     return {
-      totalPatients: patients.length,
+      totalPatients: pagination.total,
       totalCases,
       activeFiles,
       totalRemaining,
     };
-  }, [patients]);
+  }, [pagination.total, patients]);
 
   return (
     <ProtectedPage section="patients">
@@ -176,8 +189,8 @@ export default function PatientsPage() {
               <p className="text-sm font-bold text-[var(--accent-strong)]">مركز العمل الطبي</p>
               <h1 className="mt-3 text-3xl font-black md:text-5xl">المرضى والحالات الطبية</h1>
               <p className="mt-4 leading-8 text-[var(--muted)]">
-                قائمة عملية وواضحة لملفات المرضى، مع صورة المريض والتشخيص الحالي والمؤشرات
-                المالية وآخر خدمة من نفس الشاشة.
+                قائمة أوضح وأخف لملفات المرضى، مع ربط البحث والفلترة والصفحات ببيانات الخادم مباشرة بدل
+                تحميل كل السجلات دفعة واحدة.
               </p>
             </div>
 
@@ -213,7 +226,7 @@ export default function PatientsPage() {
             <div className="max-w-2xl">
               <h2 className="text-2xl font-black">البحث والمتابعة</h2>
               <p className="mt-2 text-sm leading-7 text-[var(--muted)]">
-                ابحث بالاسم أو الهاتف، وفلتر حسب المدينة أو المستشفى أو حالة الملف.
+                ابحث بالاسم أو الهاتف أو رقم الملف، وفلتر حسب المدينة أو المستشفى أو حالة الملف.
               </p>
             </div>
           </div>
@@ -223,7 +236,7 @@ export default function PatientsPage() {
               <input
                 value={searchName}
                 onChange={(event) => setSearchName(event.target.value)}
-                placeholder="بحث بالاسم"
+                placeholder="بحث بالاسم أو التشخيص أو رقم الملف"
                 className={inputClassName}
               />
               <input
@@ -269,7 +282,7 @@ export default function PatientsPage() {
             </label>
           </div>
 
-          {loading ? <LoadingBlock label="جارٍ تحميل ملفات المرضى..." /> : null}
+          {loading ? <LoadingBlock label="جاري تحميل ملفات المرضى..." /> : null}
 
           {error ? (
             <div className="mt-6 rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-200">
@@ -278,12 +291,12 @@ export default function PatientsPage() {
           ) : null}
 
           {!loading && !error ? (
-            <div className="mt-6">
-              {filteredPatients.length === 0 ? (
+            <div className="mt-6 space-y-5">
+              {patients.length === 0 ? (
                 <EmptyState title="لا توجد نتائج" description="لم يتم العثور على مرضى مطابقين للفلاتر الحالية." />
               ) : (
                 <div className="grid gap-4 xl:grid-cols-2">
-                  {filteredPatients.map((patient) => (
+                  {patients.map((patient) => (
                     <PatientCard
                       key={patient.id}
                       patient={patient}
@@ -293,6 +306,17 @@ export default function PatientsPage() {
                   ))}
                 </div>
               )}
+
+              <PaginationControls
+                page={pagination.page}
+                totalPages={pagination.totalPages}
+                totalItems={pagination.total}
+                rangeStart={pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1}
+                rangeEnd={Math.min(pagination.page * pagination.limit, pagination.total)}
+                onPageChange={setPage}
+                onNext={() => setPage((current) => Math.min(current + 1, pagination.totalPages))}
+                onPrevious={() => setPage((current) => Math.max(current - 1, 1))}
+              />
             </div>
           ) : null}
         </section>

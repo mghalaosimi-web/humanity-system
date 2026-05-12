@@ -9,6 +9,13 @@ export const runtime = "nodejs";
 const DEFAULT_PATIENTS_LIMIT = 50;
 const MAX_PATIENTS_LIMIT = 100;
 
+function containsInsensitive(value: string) {
+  return {
+    contains: value,
+    mode: "insensitive" as const,
+  };
+}
+
 function normalizePrismaPatientError(error: unknown) {
   const message = error instanceof Error ? error.message : "";
   if (
@@ -30,93 +37,139 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   const q = searchParams.get("q")?.trim() || "";
+  const phone = searchParams.get("phone")?.trim() || "";
+  const city = searchParams.get("city")?.trim() || "";
+  const status = searchParams.get("status")?.trim() || "";
+  const hospital = searchParams.get("hospital")?.trim() || "";
+  const withoutCaseOnly = searchParams.get("withoutCaseOnly") === "true";
+  const pageParam = Number.parseInt(searchParams.get("page") || "", 10);
   const takeParam = Number.parseInt(searchParams.get("take") || "", 10);
+  const page = Number.isFinite(pageParam) && pageParam > 0 ? pageParam : 1;
   const take =
     Number.isFinite(takeParam) && takeParam > 0
       ? Math.min(takeParam, MAX_PATIENTS_LIMIT)
       : DEFAULT_PATIENTS_LIMIT;
+  const skip = (page - 1) * take;
+  const numericSearch = Number(q);
+
+  const filters: Array<Record<string, unknown>> = [];
+
+  if (q) {
+    filters.push({
+      OR: [
+        { fullName: containsInsensitive(q) },
+        { phone: containsInsensitive(q) },
+        { companionName: containsInsensitive(q) },
+        { companionPhone: containsInsensitive(q) },
+        { city: containsInsensitive(q) },
+        {
+          cases: {
+            some: {
+              OR: [
+                { caseType: containsInsensitive(q) },
+                { hospital: containsInsensitive(q) },
+                { doctor: containsInsensitive(q) },
+                { disease: { name: containsInsensitive(q) } },
+                ...(Number.isFinite(numericSearch) ? [{ id: numericSearch }] : []),
+              ],
+            },
+          },
+        },
+      ],
+    });
+  }
+
+  if (phone) {
+    filters.push({
+      OR: [
+        { phone: containsInsensitive(phone) },
+        { companionPhone: containsInsensitive(phone) },
+      ],
+    });
+  }
+
+  if (city) {
+    filters.push({ city: containsInsensitive(city) });
+  }
+
+  if (withoutCaseOnly) {
+    filters.push({ cases: { none: {} } });
+  } else if (status || hospital) {
+    filters.push({
+      cases: {
+        some: {
+          ...(status ? { status } : {}),
+          ...(hospital ? { hospital: containsInsensitive(hospital) } : {}),
+        },
+      },
+    });
+  }
+
+  const where = filters.length > 0 ? { AND: filters } : {};
 
   try {
-    const patients = await prisma.patient.findMany({
-      where: {
-        ...(q
-          ? {
-              OR: [
-                { fullName: { contains: q } },
-                { phone: { contains: q } },
-                { city: { contains: q } },
-                {
-                  cases: {
-                    some: {
-                      OR: [
-                        { caseType: { contains: q } },
-                        { hospital: { contains: q } },
-                        { doctor: { contains: q } },
-                        { disease: { name: { contains: q } } },
-                      ],
-                    },
-                  },
+    const [patients, total] = await Promise.all([
+      prisma.patient.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip,
+        take,
+        select: {
+          id: true,
+          fullName: true,
+          phone: true,
+          age: true,
+          gender: true,
+          city: true,
+          companionName: true,
+          companionPhone: true,
+          notes: true,
+          createdAt: true,
+          cases: {
+            orderBy: { createdAt: "desc" },
+            take: 1,
+            select: {
+              id: true,
+              hospital: true,
+              doctor: true,
+              caseType: true,
+              status: true,
+              estimatedCost: true,
+              approvedAmount: true,
+              spentAmount: true,
+              remainingAmount: true,
+              disease: {
+                select: {
+                  id: true,
+                  name: true,
                 },
-              ],
-            }
-          : {}),
-      },
-      orderBy: { createdAt: "desc" },
-      take,
-      select: {
-        id: true,
-        fullName: true,
-        phone: true,
-        age: true,
-        gender: true,
-        city: true,
-        companionName: true,
-        companionPhone: true,
-        notes: true,
-        createdAt: true,
-        cases: {
-          orderBy: { createdAt: "desc" },
-          take: 1,
-          select: {
-            id: true,
-            hospital: true,
-            doctor: true,
-            caseType: true,
-            status: true,
-            estimatedCost: true,
-            approvedAmount: true,
-            spentAmount: true,
-            remainingAmount: true,
-            disease: {
-              select: {
-                id: true,
-                name: true,
               },
-            },
-            services: {
-              orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-              take: 1,
-              select: {
-                id: true,
-                quantity: true,
-                unitPrice: true,
-                discount: true,
-                total: true,
-                date: true,
-                service: {
-                  select: {
-                    id: true,
-                    name: true,
-                    category: true,
-                    defaultPrice: true,
+              services: {
+                orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+                take: 1,
+                select: {
+                  id: true,
+                  quantity: true,
+                  unitPrice: true,
+                  discount: true,
+                  total: true,
+                  date: true,
+                  service: {
+                    select: {
+                      id: true,
+                      name: true,
+                      category: true,
+                      defaultPrice: true,
+                    },
                   },
                 },
               },
             },
           },
         },
-      },
-    });
+      }),
+      prisma.patient.count({ where }),
+    ]);
 
     const patientIds = patients.map((patient) => patient.id);
     const patientPhotos =
@@ -151,7 +204,10 @@ export async function GET(request: NextRequest) {
         photoUrl: photoMap.get(patient.id) ?? null,
       })),
       meta: {
+        page,
         limit: take,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / take)),
         count: patients.length,
       },
     });
