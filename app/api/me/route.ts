@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { jsonUtf8 } from "@/lib/api-response";
 import { getAuthenticatedUser } from "@/lib/guards";
 import { buildSessionForUser } from "@/lib/session";
+import { getEffectivePermissionKeysForUser } from "@/lib/user-access";
 import type { AppSection } from "@/types/auth";
 
 export const runtime = "nodejs";
@@ -43,27 +44,24 @@ export async function GET(request: NextRequest) {
   });
 
   // Dynamically calculate allowedModules and flat permissions for external clients (like Flutter app)
-  const allowedModules = (user.permissions ?? [])
-    .filter(p => p.canRead)
-    .map(p => p.module);
-  
-  const flatPermissions: string[] = [];
-  (user.permissions ?? []).forEach(p => {
-    if (p.canRead) flatPermissions.push(`${p.module}.view`);
-    if (p.canCreate) flatPermissions.push(`${p.module}.create`);
-    if (p.canUpdate) flatPermissions.push(`${p.module}.edit`);
-    if (p.canDelete) flatPermissions.push(`${p.module}.delete`);
-    if (p.canApprove) flatPermissions.push(`${p.module}.approve`);
-    if (p.canExport) flatPermissions.push(`${p.module}.export`);
-    // Example for dispensing/distribute depending on module
-    if (p.module === 'pharmacy' && p.canCreate) flatPermissions.push('pharmacy.dispense');
+  const effectivePermissionKeys = await getEffectivePermissionKeysForUser({
+    id: user.id,
+    role: user.role,
   });
+  const allowedModules = Array.from(
+    new Set(
+      effectivePermissionKeys
+        .filter((key) => key.endsWith(".view"))
+        .map((key) => key.split(".")[0]),
+    ),
+  );
 
   // Attach them directly to the response object for Mobile App compatibility
   const responseData = {
     ...session,
     allowedModules,
-    mobilePermissions: flatPermissions, // Use mobilePermissions to not conflict with AuthSession.permissions array
+    mobilePermissions: effectivePermissionKeys,
+    permissionKeys: effectivePermissionKeys,
   };
 
   return jsonUtf8(responseData);

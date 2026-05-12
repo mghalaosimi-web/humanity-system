@@ -168,6 +168,84 @@ export async function fetchAuditLogEntries<T>(query?: Record<string, string | nu
   });
 }
 
+export async function fetchRoles<T>() {
+  const payload = await requestJson<{ data?: T } | T>("/api/roles", { method: "GET" });
+  if (payload && typeof payload === "object" && "data" in payload && payload.data) {
+    return payload.data;
+  }
+  return payload as T;
+}
+
+export async function createRole<T>(payload: Record<string, unknown>) {
+  const response = await requestJson<{ data?: T } | T>("/api/roles", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  if (response && typeof response === "object" && "data" in response && response.data) {
+    return response.data;
+  }
+  return response as T;
+}
+
+export async function updateRole<T>(id: string, payload: Record<string, unknown>) {
+  const response = await requestJson<{ data?: T } | T>(`/api/roles/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+  if (response && typeof response === "object" && "data" in response && response.data) {
+    return response.data;
+  }
+  return response as T;
+}
+
+export async function duplicateRole<T>(id: string, payload: Record<string, unknown>) {
+  const response = await requestJson<{ data?: T } | T>(`/api/roles/${id}/duplicate`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  if (response && typeof response === "object" && "data" in response && response.data) {
+    return response.data;
+  }
+  return response as T;
+}
+
+export async function disableRole<T>(id: string) {
+  const response = await requestJson<{ data?: T } | T>(`/api/roles/${id}`, {
+    method: "DELETE",
+  });
+  if (response && typeof response === "object" && "data" in response && response.data) {
+    return response.data;
+  }
+  return response as T;
+}
+
+export async function fetchPermissionCatalog<T>() {
+  const payload = await requestJson<{ data?: T } | T>("/api/permissions/catalog", { method: "GET" });
+  if (payload && typeof payload === "object" && "data" in payload && payload.data) {
+    return payload.data;
+  }
+  return payload as T;
+}
+
+export async function fetchPermissionTemplates<T>() {
+  const payload = await requestJson<{ data?: T } | T>("/api/permissions/templates", { method: "GET" });
+  if (payload && typeof payload === "object" && "data" in payload && payload.data) {
+    return payload.data;
+  }
+  return payload as T;
+}
+
+export async function patchUserPermissions<T>(id: number, payload: Record<string, unknown>) {
+  const response = await requestJson<{ data?: T } | T>(`/api/users/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+  if (response && typeof response === "object" && "data" in response && response.data) {
+    return response.data;
+  }
+  return response as T;
+}
+
 export async function deleteUser(id: number) {
   return requestJson<{ ok: boolean }>(`/api/users/${id}`, {
     method: "DELETE",

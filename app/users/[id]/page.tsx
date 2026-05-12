@@ -1,17 +1,42 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
 import ProtectedPage from "@/components/layout/protected-page";
-import { fetchUserDetails } from "@/lib/api-client";
-import { canUserPerform } from "@/lib/permissions";
+import PermissionCard from "@/components/users/permission-card";
+import {
+  fetchPermissionCatalog,
+  fetchPermissionTemplates,
+  fetchUserDetails,
+  patchUserPermissions,
+} from "@/lib/api-client";
+import { OWNER_ROLE, MANAGER_ROLE } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
 import type { AuditLogEntry } from "@/types/audit";
-import { USER_ROLES, type AppUser } from "@/types/auth";
+import type { AppUser } from "@/types/auth";
 
 type TabId = "overview" | "permissions" | "activity" | "allowances";
+
+type PermissionCatalogModule = {
+  key: string;
+  label: string;
+  description: string;
+  permissions: Array<{
+    key: string;
+    label: string;
+    description: string;
+    kind: "core" | "special";
+  }>;
+};
+
+type PermissionTemplate = {
+  id: string;
+  name: string;
+  description: string;
+  permissionKeys: string[];
+};
 
 type UserDetailPayload = AppUser & {
   permissionsSummary?: {
@@ -20,6 +45,20 @@ type UserDetailPayload = AppUser & {
     readableCount: number;
   };
   recentActivity?: AuditLogEntry[];
+  effectivePermissionKeys?: string[];
+  rolePermissionKeys?: string[];
+  roleDefinition?: {
+    id: string;
+    name: string;
+    description: string;
+    isProtected: boolean;
+    isActive: boolean;
+  } | null;
+  userOverride?: {
+    grants: string[];
+    revokes: string[];
+    updatedAt: string;
+  } | null;
 };
 
 const tabs: Array<{ id: TabId; label: string }> = [
@@ -29,24 +68,51 @@ const tabs: Array<{ id: TabId; label: string }> = [
   { id: "allowances", label: "مبالغ الموظف" },
 ];
 
-const elevatedRoles = new Set([USER_ROLES[0], USER_ROLES[1], USER_ROLES[2]]);
-
 export default function UserDetailsPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const resolvedParams = use(params);
+  const userId = Number(resolvedParams.id);
   const { user } = useCurrentUser();
   const [activeTab, setActiveTab] = useState<TabId>("overview");
   const [record, setRecord] = useState<UserDetailPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [catalog, setCatalog] = useState<PermissionCatalogModule[]>([]);
+  const [templates, setTemplates] = useState<PermissionTemplate[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState("");
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const [savingPermissions, setSavingPermissions] = useState(false);
+  const [permissionsNotice, setPermissionsNotice] = useState("");
 
-  const canViewUsers = !!user && (canUserPerform(user, "employees", "read") || canUserPerform(user, "employees", "update") || elevatedRoles.has(user.role));
+  const currentPermissionKeys = user?.permissionKeys ?? user?.mobilePermissions ?? [];
+  const canViewUsers =
+    !!user &&
+    (currentPermissionKeys.includes("users.view") ||
+      currentPermissionKeys.includes("users.managePermissions") ||
+      currentPermissionKeys.includes("roles.view") ||
+      user.role === OWNER_ROLE ||
+      user.role === MANAGER_ROLE);
+
+  const canManagePermissions =
+    !!user &&
+    (currentPermissionKeys.includes("users.managePermissions") ||
+      currentPermissionKeys.includes("roles.edit") ||
+      user.role === OWNER_ROLE ||
+      user.role === MANAGER_ROLE);
+
+  const isProtectedTarget =
+    record?.roleDefinition?.name === OWNER_ROLE || record?.roleDefinition?.name === MANAGER_ROLE;
+  const canEditTarget =
+    !!record &&
+    canManagePermissions &&
+    (record.roleDefinition?.name !== OWNER_ROLE || user?.role === OWNER_ROLE) &&
+    (record.roleDefinition?.name !== MANAGER_ROLE || user?.role === OWNER_ROLE || user?.role === MANAGER_ROLE);
 
   useEffect(() => {
-    if (!canViewUsers) {
+    if (!canViewUsers || !Number.isFinite(userId)) {
       return;
     }
 
@@ -54,18 +120,27 @@ export default function UserDetailsPage({
     setLoading(true);
     setError("");
 
-    void fetchUserDetails<UserDetailPayload>(Number(resolvedParams.id))
-      .then((payload) => {
+    Promise.all([
+      fetchUserDetails<UserDetailPayload>(userId),
+      fetchPermissionCatalog<PermissionCatalogModule[]>(),
+      fetchPermissionTemplates<PermissionTemplate[]>(),
+    ])
+      .then(([detail, modules, roleTemplates]) => {
         if (!active) {
           return;
         }
-        setRecord(payload);
+        setRecord(detail);
+        setCatalog(Array.isArray(modules) ? modules : []);
+        setTemplates(Array.isArray(roleTemplates) ? roleTemplates : []);
+        setSelectedKeys(detail.effectivePermissionKeys ?? []);
       })
       .catch((fetchError) => {
         if (!active) {
           return;
         }
-        setError(fetchError instanceof Error ? fetchError.message : "تعذر تحميل بيانات المستخدم.");
+        setError(
+          fetchError instanceof Error ? fetchError.message : "تعذر تحميل بيانات المستخدم.",
+        );
       })
       .finally(() => {
         if (active) {
@@ -76,7 +151,112 @@ export default function UserDetailsPage({
     return () => {
       active = false;
     };
-  }, [canViewUsers, resolvedParams.id]);
+  }, [canViewUsers, userId]);
+
+  const roleKeys = record?.rolePermissionKeys ?? [];
+  const selectedTemplate = useMemo(
+    () => templates.find((template) => template.id === selectedTemplateId) ?? null,
+    [selectedTemplateId, templates],
+  );
+
+  const handleTogglePermission = (key: string, checked: boolean) => {
+    setSelectedKeys((current) => {
+      const next = new Set(current);
+      if (checked) {
+        next.add(key);
+      } else {
+        next.delete(key);
+      }
+      return Array.from(next).sort();
+    });
+  };
+
+  const applyTemplate = () => {
+    if (!selectedTemplate) {
+      setPermissionsNotice("اختر قالبًا أولًا لتطبيقه.");
+      return;
+    }
+    setSelectedKeys(selectedTemplate.permissionKeys);
+    setPermissionsNotice(`تم تحميل قالب ${selectedTemplate.name} داخل المعاينة.`);
+  };
+
+  const resetToRole = async () => {
+    if (!record) {
+      return;
+    }
+    setSavingPermissions(true);
+    setPermissionsNotice("");
+
+    try {
+      const payload = await patchUserPermissions<{ effectiveKeys?: string[] }>(record.id, {
+        resetToRole: true,
+      });
+      const effectiveKeys = payload?.effectiveKeys ?? roleKeys;
+      setSelectedKeys(effectiveKeys);
+      setRecord((current) =>
+        current
+          ? {
+              ...current,
+              effectivePermissionKeys: effectiveKeys,
+              userOverride: null,
+            }
+          : current,
+      );
+      setPermissionsNotice("تمت إعادة الصلاحيات إلى صلاحيات الدور بنجاح.");
+    } catch (saveError) {
+      setPermissionsNotice(
+        saveError instanceof Error ? saveError.message : "تعذر إعادة الصلاحيات إلى الدور.",
+      );
+    } finally {
+      setSavingPermissions(false);
+    }
+  };
+
+  const savePermissions = async () => {
+    if (!record) {
+      return;
+    }
+    setSavingPermissions(true);
+    setPermissionsNotice("");
+
+    try {
+      const roleSet = new Set(roleKeys);
+      const selectedSet = new Set(selectedKeys);
+      const grants = Array.from(selectedSet).filter((key) => !roleSet.has(key));
+      const revokes = Array.from(roleSet).filter((key) => !selectedSet.has(key));
+
+      const payload = await patchUserPermissions<{
+        override?: { grants: string[]; revokes: string[]; updatedAt: string } | null;
+        effectiveKeys?: string[];
+      }>(record.id, {
+        grants,
+        revokes,
+      });
+
+      const effectiveKeys = payload?.effectiveKeys ?? selectedKeys;
+      setSelectedKeys(effectiveKeys);
+      setRecord((current) =>
+        current
+          ? {
+              ...current,
+              effectivePermissionKeys: effectiveKeys,
+              userOverride: payload?.override ?? {
+                grants,
+                revokes,
+                updatedAt: new Date().toISOString(),
+              },
+            }
+          : current,
+      );
+      setPermissionsNotice("تم حفظ تخصيص صلاحيات المستخدم بنجاح.");
+    } catch (saveError) {
+      setPermissionsNotice(
+        saveError instanceof Error ? saveError.message : "تعذر حفظ الصلاحيات.",
+      );
+    } finally {
+      setSavingPermissions(false);
+    }
+  };
 
   return (
     <ProtectedPage section="dashboard">
@@ -93,7 +273,8 @@ export default function UserDetailsPage({
                     {record?.name || "تفاصيل المستخدم"}
                   </h1>
                   <p className="mt-4 leading-8 text-[var(--muted)]">
-                    عرض منظم لبيانات الحساب، الدور، الحالة، آخر النشاط، وملخص الصلاحيات الحالية لهذا المستخدم.
+                    عرض منظم لبيانات الحساب والدور والحالة وآخر النشاط مع إدارة الصلاحيات
+                    على مستوى الدور والتخصيص الفردي.
                   </p>
                 </div>
                 <Link href="/users" className={backLinkClassName}>
@@ -124,7 +305,10 @@ export default function UserDetailsPage({
             {loading ? <LoadingBlock label="جار تحميل بيانات المستخدم..." /> : null}
             {error ? <ErrorBanner message={error} /> : null}
             {!loading && !error && !record ? (
-              <EmptyState title="المستخدم غير موجود" description="تعذر العثور على بيانات هذا المستخدم أو لم يعد متاحًا." />
+              <EmptyState
+                title="المستخدم غير موجود"
+                description="تعذر العثور على بيانات هذا المستخدم أو لم يعد متاحًا."
+              />
             ) : null}
 
             {!loading && !error && record ? (
@@ -151,22 +335,22 @@ export default function UserDetailsPage({
 
                     <div className="space-y-5">
                       <div className="glass-panel p-6">
-                        <h2 className="text-2xl font-black text-white">ملخص الصلاحيات</h2>
+                        <h2 className="text-2xl font-black text-white">ملخص الدور والتخصيص</h2>
                         <div className="mt-4 grid gap-4 md:grid-cols-2">
-                          <InfoCard label="عدد الوحدات" value={String(record.permissionsSummary?.modulesCount ?? 0)} />
-                          <InfoCard label="الوحدات المقروءة" value={String(record.permissionsSummary?.readableCount ?? 0)} />
+                          <InfoCard label="صلاحيات الدور" value={String(roleKeys.length)} />
+                          <InfoCard label="الصلاحيات الفعالة" value={String(selectedKeys.length)} />
+                          <InfoCard
+                            label="إضافات المستخدم"
+                            value={String(record.userOverride?.grants?.length ?? 0)}
+                          />
+                          <InfoCard
+                            label="عمليات السحب"
+                            value={String(record.userOverride?.revokes?.length ?? 0)}
+                          />
                         </div>
-                        {record.permissionsSummary?.readableModules?.length ? (
-                          <div className="mt-4 flex flex-wrap gap-2">
-                            {record.permissionsSummary.readableModules.map((module) => (
-                              <span key={module} className="rounded-full border border-cyan-400/20 bg-cyan-400/10 px-3 py-1 text-xs font-bold text-cyan-200">
-                                {module}
-                              </span>
-                            ))}
-                          </div>
-                        ) : (
-                          <p className="mt-4 text-sm text-[var(--muted)]">لا توجد وحدات مقروءة مسجلة لهذا الحساب.</p>
-                        )}
+                        <p className="mt-4 text-sm leading-7 text-[var(--muted)]">
+                          {record.roleDefinition?.description || "لا يوجد وصف محفوظ لهذا الدور."}
+                        </p>
                       </div>
 
                       <div className="glass-panel p-6">
@@ -176,10 +360,15 @@ export default function UserDetailsPage({
                         ) : (
                           <div className="mt-4 space-y-3">
                             {(record.recentActivity ?? []).slice(0, 5).map((entry) => (
-                              <div key={entry.id} className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+                              <div
+                                key={entry.id}
+                                className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4"
+                              >
                                 <p className="font-black text-white">{entry.action}</p>
                                 <p className="mt-1 text-sm text-[var(--muted)]">{entry.module}</p>
-                                <p className="mt-2 text-sm text-[var(--text-primary)]">{entry.details || "لا يوجد وصف إضافي"}</p>
+                                <p className="mt-2 text-sm text-[var(--text-primary)]">
+                                  {entry.details || "لا يوجد وصف إضافي"}
+                                </p>
                               </div>
                             ))}
                           </div>
@@ -190,41 +379,109 @@ export default function UserDetailsPage({
                 ) : null}
 
                 {activeTab === "permissions" ? (
-                  <section className="glass-panel p-6">
-                    <h2 className="text-2xl font-black text-white">الصلاحيات</h2>
-                    <p className="mt-3 leading-8 text-[var(--muted)]">
-                      تعديل الصلاحيات في المرحلة التالية. في هذه المرحلة يتم عرض الصلاحيات الحالية للقراءة فقط.
-                    </p>
-                    {(record.permissions ?? []).length === 0 ? (
-                      <EmptyState title="لا توجد صلاحيات مسجلة" description="لم يتم العثور على صلاحيات مخصصة لهذا الحساب." />
-                    ) : (
-                      <div className="mt-5 overflow-x-auto">
-                        <table className="w-full min-w-[900px] text-right">
-                          <thead>
-                            <tr className="border-b border-[var(--border-color)] text-xs text-[var(--muted)]">
-                              {["الوحدة", "عرض", "إضافة", "تعديل", "حذف", "اعتماد", "تصدير"].map((head) => (
-                                <th key={head} className="px-4 py-3 font-black">
-                                  {head}
-                                </th>
-                              ))}
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {(record.permissions ?? []).map((permission) => (
-                              <tr key={permission.id} className="border-b border-[var(--border-color)]/70">
-                                <td className="px-4 py-4 font-bold text-white">{permission.module}</td>
-                                <td className="px-4 py-4">{renderBooleanBadge(permission.canRead)}</td>
-                                <td className="px-4 py-4">{renderBooleanBadge(permission.canCreate)}</td>
-                                <td className="px-4 py-4">{renderBooleanBadge(permission.canUpdate)}</td>
-                                <td className="px-4 py-4">{renderBooleanBadge(permission.canDelete)}</td>
-                                <td className="px-4 py-4">{renderBooleanBadge(permission.canApprove)}</td>
-                                <td className="px-4 py-4">{renderBooleanBadge(permission.canExport)}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                  <section className="space-y-5">
+                    <div className="glass-panel p-6">
+                      <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+                        <div>
+                          <h2 className="text-2xl font-black text-white">بطاقات الصلاحيات حسب الوحدات</h2>
+                          <p className="mt-3 max-w-4xl leading-8 text-[var(--muted)]">
+                            صلاحيات الدور الأساسية تظهر كأساس، ويمكن إضافة أو سحب صلاحيات من نفس
+                            المستخدم دون تغيير الدور ذاته.
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {record.roleDefinition ? (
+                            <span className="rounded-full border border-cyan-400/20 bg-cyan-400/10 px-3 py-2 text-xs font-black text-cyan-100">
+                              الدور الحالي: {record.roleDefinition.name}
+                            </span>
+                          ) : null}
+                          {isProtectedTarget ? (
+                            <span className="rounded-full border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-xs font-black text-amber-100">
+                              حساب محمي
+                            </span>
+                          ) : null}
+                        </div>
                       </div>
-                    )}
+
+                      <div className="mt-6 grid gap-4 lg:grid-cols-[1fr_auto_auto_auto]">
+                        <select
+                          value={selectedTemplateId}
+                          onChange={(event) => setSelectedTemplateId(event.target.value)}
+                          className={fieldClassName}
+                          disabled={!canEditTarget}
+                        >
+                          <option value="">اختر قالب صلاحيات لتطبيقه</option>
+                          {templates.map((template) => (
+                            <option key={template.id} value={template.id}>
+                              {template.name}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={applyTemplate}
+                          disabled={!canEditTarget}
+                          className={primaryButtonClassName}
+                        >
+                          تطبيق قالب دور
+                        </button>
+                        <button
+                          type="button"
+                          onClick={resetToRole}
+                          disabled={!canEditTarget || savingPermissions}
+                          className={secondaryButtonClassName}
+                        >
+                          إعادة إلى صلاحيات الدور
+                        </button>
+                        <button
+                          type="button"
+                          onClick={savePermissions}
+                          disabled={!canEditTarget || savingPermissions}
+                          className={primaryButtonClassName}
+                        >
+                          {savingPermissions ? "جار الحفظ..." : "حفظ التغييرات"}
+                        </button>
+                      </div>
+
+                      {!canEditTarget ? (
+                        <p className="mt-4 text-sm text-amber-200">
+                          {isProtectedTarget
+                            ? "لا يمكن تعديل هذا الحساب المحمي إلا من جهة إدارية أعلى."
+                            : "ليس لديك صلاحية لتعديل صلاحيات هذا المستخدم."}
+                        </p>
+                      ) : null}
+
+                      {permissionsNotice ? (
+                        <div className="mt-4 rounded-[1.2rem] border border-cyan-400/20 bg-cyan-400/10 px-4 py-3 text-sm font-bold text-cyan-100">
+                          {permissionsNotice}
+                        </div>
+                      ) : null}
+                    </div>
+
+                    <div className="grid gap-5 xl:grid-cols-2">
+                      {catalog.map((module) => (
+                        <PermissionCard
+                          key={module.key}
+                          title={module.label}
+                          description={module.description}
+                          permissions={module.permissions}
+                          selectedKeys={selectedKeys}
+                          roleKeys={roleKeys}
+                          readOnly={!canEditTarget}
+                          onToggle={handleTogglePermission}
+                          onSelectAll={() =>
+                            setSelectedKeys((current) =>
+                              Array.from(new Set([...current, ...module.permissions.map((item) => item.key)])).sort(),
+                            )
+                          }
+                          onClearAll={() =>
+                            setSelectedKeys((current) =>
+                              current.filter((key) => !module.permissions.some((item) => item.key === key)),
+                            )
+                          }
+                        />
+                      ))}
+                    </div>
                   </section>
                 ) : null}
 
@@ -232,18 +489,28 @@ export default function UserDetailsPage({
                   <section className="glass-panel p-6">
                     <h2 className="text-2xl font-black text-white">آخر 20 نشاط</h2>
                     {(record.recentActivity ?? []).length === 0 ? (
-                      <EmptyState title="لا يوجد نشاط حديث" description="لم يتم العثور على عمليات حديثة لهذا المستخدم." />
+                      <EmptyState
+                        title="لا يوجد نشاط حديث"
+                        description="لم يتم العثور على عمليات حديثة لهذا المستخدم."
+                      />
                     ) : (
                       <div className="mt-5 space-y-3">
                         {(record.recentActivity ?? []).map((entry) => (
-                          <article key={entry.id} className="rounded-[1.3rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+                          <article
+                            key={entry.id}
+                            className="rounded-[1.3rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4"
+                          >
                             <div className="flex flex-wrap items-start justify-between gap-3">
                               <div>
                                 <p className="font-black text-white">{entry.action}</p>
                                 <p className="mt-1 text-sm text-[var(--muted)]">{entry.module}</p>
-                                <p className="mt-2 text-sm text-[var(--text-primary)]">{entry.details || "لا يوجد وصف إضافي"}</p>
+                                <p className="mt-2 text-sm text-[var(--text-primary)]">
+                                  {entry.details || "لا يوجد وصف إضافي"}
+                                </p>
                               </div>
-                              <div className="text-left text-xs text-[var(--muted)]">{formatDate(entry.createdAt)}</div>
+                              <div className="text-left text-xs text-[var(--muted)]">
+                                {formatDate(entry.createdAt)}
+                              </div>
                             </div>
                           </article>
                         ))}
@@ -256,7 +523,8 @@ export default function UserDetailsPage({
                   <section className="glass-panel p-8">
                     <h2 className="text-2xl font-black text-white">مبالغ الموظف</h2>
                     <p className="mt-4 max-w-3xl leading-8 text-[var(--muted)]">
-                      سيتم في المرحلة الرابعة تسجيل المبالغ التي يستلمها الموظفون من الإدارة مع الخصوصية والملخص الشهري.
+                      سيتم في المرحلة الرابعة تسجيل المبالغ التي يستلمها الموظفون من الإدارة مع
+                      الخصوصية والملخص الشهري.
                     </p>
                   </section>
                 ) : null}
@@ -272,10 +540,9 @@ export default function UserDetailsPage({
 function PermissionDeniedCard() {
   return (
     <section className="glass-panel p-8">
-      <p className="text-sm font-bold text-amber-300">وصول غير مسموح</p>
-      <h1 className="mt-3 text-3xl font-black text-white">ليس لديك صلاحية للوصول إلى إدارة المستخدمين.</h1>
-      <p className="mt-3 max-w-3xl leading-8 text-[var(--muted)]">
-        هذه الصفحة متاحة فقط للمخولين بإدارة المستخدمين أو متابعة الحسابات الإدارية داخل النظام.
+      <h1 className="text-3xl font-black text-white">إدارة المستخدمين والصلاحيات</h1>
+      <p className="mt-4 max-w-3xl leading-8 text-[var(--muted)]">
+        ليس لديك صلاحية للوصول إلى إدارة المستخدمين.
       </p>
     </section>
   );
@@ -285,14 +552,14 @@ function InfoCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-[1.3rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
       <p className="text-xs font-bold text-[var(--muted)]">{label}</p>
-      <p className="mt-2 font-black text-white">{value}</p>
+      <p className="mt-2 text-base font-black text-white">{value}</p>
     </div>
   );
 }
 
 function ErrorBanner({ message }: { message: string }) {
   return (
-    <div className="rounded-2xl border border-rose-500/20 bg-rose-500/10 px-4 py-4 text-sm text-rose-200">
+    <div className="rounded-[1.4rem] border border-rose-400/20 bg-rose-400/10 px-5 py-4 text-sm font-bold text-rose-100">
       {message}
     </div>
   );
@@ -308,26 +575,20 @@ function formatDate(value?: string | null) {
     return "غير محدد";
   }
 
-  return date.toLocaleDateString("ar-YE", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+  return new Intl.DateTimeFormat("ar-YE", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
 }
 
-function renderBooleanBadge(value?: boolean) {
-  return (
-    <span
-      className={`rounded-full px-3 py-1 text-xs font-bold ${
-        value
-          ? "border border-emerald-400/20 bg-emerald-400/10 text-emerald-200"
-          : "border border-white/10 bg-white/5 text-slate-400"
-      }`}
-    >
-      {value ? "نعم" : "لا"}
-    </span>
-  );
-}
+const fieldClassName =
+  "w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm font-bold text-[var(--text-primary)] outline-none transition placeholder:text-[var(--muted)] focus:border-[var(--accent)]/50";
+
+const primaryButtonClassName =
+  "rounded-full bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950 transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60";
+
+const secondaryButtonClassName =
+  "rounded-full border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-3 text-sm font-black text-[var(--text-primary)] transition hover:border-[var(--accent)]/35 disabled:cursor-not-allowed disabled:opacity-60";
 
 const backLinkClassName =
-  "inline-flex items-center justify-center rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-3 text-sm font-bold text-[var(--text-primary)]";
+  "inline-flex items-center justify-center rounded-full border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-3 text-sm font-black text-[var(--text-primary)] transition hover:border-[var(--accent)]/35";

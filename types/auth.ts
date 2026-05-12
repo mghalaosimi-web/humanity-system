@@ -100,6 +100,7 @@ export interface AppUser {
   permissions?: EmployeePermissionRecord[];
   allowedModules?: AppSection[];
   mobilePermissions?: string[];
+  permissionKeys?: string[];
 }
 
 export interface AuthSession {
@@ -120,6 +121,7 @@ export interface AuthSession {
   permissions?: EmployeePermissionRecord[];
   allowedModules?: AppSection[];
   mobilePermissions?: string[];
+  permissionKeys?: string[];
   token: string;
   issuedAt: string;
   expiresAt: string;

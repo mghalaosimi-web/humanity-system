@@ -4,6 +4,13 @@ import { getAuthenticatedUser, requireApiAccess } from "@/lib/guards";
 import { canUserPerform } from "@/lib/permissions";
 import { hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
+import {
+  actorHasAnyPermissionKey,
+  enrichUserPermissionsPayload,
+  resetUserPermissionsToRole,
+  saveUserPermissionOverride,
+  type PermissionKey,
+} from "@/lib/user-access";
 import { userUpdateSchema } from "@/lib/validators/user";
 
 export const runtime = "nodejs";
@@ -189,6 +196,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
     return jsonUtf8({
       data: {
         ...mapUser(user),
+        ...(await enrichUserPermissionsPayload({ id: user.id, role: user.role, name: user.name })),
         recentActivity: recentActivity.map((entry) => ({
           ...entry,
           createdAt: entry.createdAt.toISOString(),
@@ -393,6 +401,56 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     return jsonUtf8(
       { message: "حدث خطأ أثناء حذف المستخدم من قاعدة البيانات." },
       { status: 500 },
+    );
+  }
+}
+
+export async function PATCH(request: NextRequest, context: RouteContext) {
+  const actor = await getAuthenticatedUser(request, { allowPending: true });
+  if (actor instanceof NextResponse) {
+    return actor;
+  }
+
+  const canManage = await actorHasAnyPermissionKey(actor, [
+    "users.managePermissions",
+    "roles.edit",
+  ]);
+  if (!canManage) {
+    return jsonUtf8({ error: "ليس لديك صلاحية لتعديل صلاحيات المستخدم." }, { status: 403 });
+  }
+
+  const { id } = await context.params;
+  const numericId = Number(id);
+  if (!Number.isFinite(numericId)) {
+    return jsonUtf8({ error: "معرف المستخدم غير صالح." }, { status: 400 });
+  }
+
+  try {
+    const body = (await request.json()) as {
+      grants?: PermissionKey[];
+      revokes?: PermissionKey[];
+      resetToRole?: boolean;
+    };
+
+    if (body.resetToRole) {
+      const result = await resetUserPermissionsToRole(numericId, actor);
+      return jsonUtf8({ data: result });
+    }
+
+    const result = await saveUserPermissionOverride(
+      {
+        userId: numericId,
+        grants: Array.isArray(body.grants) ? body.grants : [],
+        revokes: Array.isArray(body.revokes) ? body.revokes : [],
+      },
+      actor,
+    );
+
+    return jsonUtf8({ data: result });
+  } catch (error) {
+    return jsonUtf8(
+      { error: error instanceof Error ? error.message : "تعذر حفظ صلاحيات المستخدم." },
+      { status: 400 },
     );
   }
 }

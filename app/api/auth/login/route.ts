@@ -6,6 +6,7 @@ import { buildPermissionOverrides } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { buildSessionForUser, applySessionCookie } from "@/lib/session";
 import { isEmergencyModeActiveForOwner } from "@/lib/system-settings-server";
+import { getEffectivePermissionKeysForUser } from "@/lib/user-access";
 import { loginSchema } from "@/lib/validators/auth";
 import type { AppSection } from "@/types/auth";
 
@@ -184,7 +185,18 @@ export async function POST(request: NextRequest) {
       permissions: effectivePermissions,
     });
 
-    const response = jsonUtf8(session);
+    const permissionKeys = await getEffectivePermissionKeysForUser({
+      id: updatedUser.id,
+      role: updatedUser.role,
+    });
+    const response = jsonUtf8({
+      ...session,
+      permissionKeys,
+      mobilePermissions: permissionKeys,
+      allowedModules: Array.from(
+        new Set(permissionKeys.filter((key) => key.endsWith(".view")).map((key) => key.split(".")[0])),
+      ),
+    });
     applySessionCookie(response, cookieValue, expiresAt);
     return response;
   } catch (error) {
