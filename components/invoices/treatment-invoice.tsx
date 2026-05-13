@@ -100,6 +100,12 @@ const TreatmentInvoice = forwardRef<HTMLElement, {
   invoiceDate: string;
   currency?: string;
   actionSlot?: ReactNode;
+  // Branding props (all optional, safe fallbacks to hardcoded values)
+  organizationName?: string;
+  logoUrl?: string;
+  stampUrl?: string;
+  signatureUrl?: string;
+  contactPhone?: string;
 } & HTMLAttributes<HTMLElement>>(function TreatmentInvoice({
   patient,
   patientCase,
@@ -113,6 +119,11 @@ const TreatmentInvoice = forwardRef<HTMLElement, {
   invoiceDate,
   currency = "YER",
   actionSlot,
+  organizationName,
+  logoUrl,
+  stampUrl,
+  signatureUrl,
+  contactPhone,
   className = "",
   ...articleProps
 }, ref) {
@@ -128,6 +139,9 @@ const TreatmentInvoice = forwardRef<HTMLElement, {
     remainingAmount > 0 ? "bg-[#0c2444] text-white" : overrunAmount > 0 ? "bg-[#b78a16] text-white" : "bg-[#f3f4f6] text-[#0c2444]";
   const openedAt = formatDate(patientCase.createdAt || undefined);
   const footerUrl = "www.M_GH_AL_ERP humanity-system";
+  // Resolved branding (props override hardcoded fallbacks)
+  const resolvedOrgName = organizationName || "نظام المؤسسة الإنسانية الطبية";
+  const resolvedPhone = contactPhone || "+967 776 778 675";
 
   return (
     <div className="invoice-preview-shell">
@@ -202,16 +216,26 @@ const TreatmentInvoice = forwardRef<HTMLElement, {
           <header className="invoice-avoid-break border-b border-[#d4af37]/55 pb-5">
             <div className="grid gap-5 lg:grid-cols-[0.95fr_1.2fr_0.95fr] lg:items-start">
               <div className="flex items-center gap-4 lg:justify-start">
-                <div className="relative grid h-28 w-28 place-items-center rounded-full border-[3px] border-[#d4af37] bg-[radial-gradient(circle_at_top,#17335f_0%,#0c2444_58%,#071427_100%)] text-center shadow-[0_18px_45px_rgba(12,36,68,0.2)]">
-                  <div className="absolute inset-[9px] rounded-full border border-dashed border-[#f1d982]/60" />
-                  <div className="relative flex flex-col items-center">
-                    <span className="text-4xl font-black tracking-[0.26em] text-[#f8ebaf]">M</span>
-                    <span className="mt-1 text-[10px] font-black tracking-[0.34em] text-[#d4af37]">M.GH.AL ERP</span>
+                {logoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={logoUrl}
+                    alt={resolvedOrgName}
+                    className="h-20 w-20 rounded-full object-contain border-[3px] border-[#d4af37] bg-white p-1"
+                    onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                  />
+                ) : (
+                  <div className="relative grid h-28 w-28 place-items-center rounded-full border-[3px] border-[#d4af37] bg-[radial-gradient(circle_at_top,#17335f_0%,#0c2444_58%,#071427_100%)] text-center shadow-[0_18px_45px_rgba(12,36,68,0.2)]">
+                    <div className="absolute inset-[9px] rounded-full border border-dashed border-[#f1d982]/60" />
+                    <div className="relative flex flex-col items-center">
+                      <span className="text-4xl font-black tracking-[0.26em] text-[#f8ebaf]">M</span>
+                      <span className="mt-1 text-[10px] font-black tracking-[0.34em] text-[#d4af37]">M.GH.AL ERP</span>
+                    </div>
                   </div>
-                </div>
+                )}
                 <div className="space-y-2 text-right">
                   <p className="text-xs font-black tracking-[0.4em] text-[#b78a16]">M.GH.AL ERP</p>
-                  <p className="text-sm font-semibold text-[#0c2444]">نظام المؤسسة الإنسانية الطبية</p>
+                  <p className="text-sm font-semibold text-[#0c2444]">{resolvedOrgName}</p>
                 </div>
               </div>
 
@@ -370,13 +394,33 @@ const TreatmentInvoice = forwardRef<HTMLElement, {
                 </div>
 
                 <div className="flex flex-col items-center justify-between gap-4">
-                  <SystemSeal />
-                  <div className="w-full rounded-[1.4rem] border border-[#d4af37]/50 bg-[#0c2444] p-4 text-center text-white">
-                    <p className="text-sm font-bold text-[#f5e7a8]">المدير</p>
-                    <p className="mt-2 text-lg font-black">عثمان العصيمي</p>
-                    <p className="mt-4 text-2xl italic tracking-[0.16em] text-[#f3d978]">Othman Alosaimi</p>
-                    <p className="mt-2 text-xs text-slate-300">عثمان عبدالله العصيمي</p>
-                  </div>
+                  {stampUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={stampUrl}
+                      alt="ختم"
+                      className="h-40 w-40 object-contain"
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                    />
+                  ) : (
+                    <SystemSeal />
+                  )}
+                  {signatureUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={signatureUrl}
+                      alt="توقيع"
+                      className="h-16 w-auto object-contain"
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                    />
+                  ) : (
+                    <div className="w-full rounded-[1.4rem] border border-[#d4af37]/50 bg-[#0c2444] p-4 text-center text-white">
+                      <p className="text-sm font-bold text-[#f5e7a8]">المدير</p>
+                      <p className="mt-2 text-lg font-black">عثمان العصيمي</p>
+                      <p className="mt-4 text-2xl italic tracking-[0.16em] text-[#f3d978]">Othman Alosaimi</p>
+                      <p className="mt-2 text-xs text-slate-300">عثمان عبدالله العصيمي</p>
+                    </div>
+                  )}
                 </div>
               </div>
             </InvoicePanel>
@@ -384,10 +428,10 @@ const TreatmentInvoice = forwardRef<HTMLElement, {
 
           <footer className="invoice-avoid-break mt-5 overflow-hidden rounded-[1.7rem] bg-[linear-gradient(135deg,#071427_0%,#0c2444_52%,#15345f_100%)] text-white">
             <div className="grid gap-3 px-5 py-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
-              <FooterCell value="+967 776 778 675" />
+              <FooterCell value={resolvedPhone} />
               <FooterCell value="m.gh.alaosimi@gmail.com" />
               <FooterCell value={footerUrl} />
-              <FooterCell value="M.GH.AL ERP نظام المؤسسة الإنسانية الطبية" />
+              <FooterCell value={`${resolvedOrgName} M.GH.AL ERP`} />
             </div>
           </footer>
         </div>

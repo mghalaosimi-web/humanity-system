@@ -15,6 +15,7 @@ import SmartSelectWithCreate, {
 import { fetchAttachments, fetchPatientById } from "@/lib/api-client";
 import { canUserPerform } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
+import { usePrintSettings } from "@/hooks/use-print-settings";
 import type { AttachmentRecord } from "@/types/attachment";
 import type { ReferenceOptionRecord, ReferenceOptionType } from "@/types/reference-option";
 
@@ -310,6 +311,7 @@ export default function PatientDetailsPage({
   const [pendingInvoiceAction, setPendingInvoiceAction] = useState<"print" | "pdf" | null>(null);
   const [invoiceAutoOpenHandled, setInvoiceAutoOpenHandled] = useState(false);
   const invoiceRef = useRef<HTMLElement | null>(null);
+  const { settings: printSettings } = usePrintSettings();
 
   const canCreateCases =
     !!user &&
@@ -2465,6 +2467,11 @@ export default function PatientDetailsPage({
             summary={financialSummary}
             invoiceNumber={invoiceNumber}
             invoiceDate={invoiceDate}
+            organizationName={printSettings.organizationName || undefined}
+            logoUrl={printSettings.logoUrl || undefined}
+            stampUrl={printSettings.stampUrl || undefined}
+            signatureUrl={printSettings.signatureUrl || undefined}
+            contactPhone={printSettings.contactPhone || undefined}
             actionSlot={
               <>
                 {canExportInvoice ? (

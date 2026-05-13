@@ -7,6 +7,8 @@ import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
 import ProtectedPage from "@/components/layout/protected-page";
 import PaginationControls from "@/components/shared/pagination-controls";
+import DataTable from "@/components/shared/data-table";
+import MobileListCard from "@/components/shared/mobile-list-card";
 import { canUserPerform } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
 
@@ -277,10 +279,7 @@ export default function FinancePage() {
                 ) : (
                   <div className="space-y-3">
                     {summary.patients.recentExpenses.map((expense) => (
-                      <div
-                        key={expense.id}
-                        className="rounded-[1.3rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4"
-                      >
+                      <MobileListCard key={expense.id}>
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
                             <p className="font-black">{expense.patientName}</p>
@@ -289,7 +288,7 @@ export default function FinancePage() {
                             </p>
                           </div>
                           <div className="text-left">
-                            <p className="font-black">{formatCurrency(expense.total)}</p>
+                            <p className="font-black text-[var(--accent-strong)]">{formatCurrency(expense.total)}</p>
                             <p className="mt-1 text-xs text-[var(--muted)]">{formatDate(expense.createdAt)}</p>
                           </div>
                         </div>
@@ -301,7 +300,7 @@ export default function FinancePage() {
                             فتح الفاتورة
                           </Link>
                         </div>
-                      </div>
+                      </MobileListCard>
                     ))}
                   </div>
                 )}
@@ -313,10 +312,7 @@ export default function FinancePage() {
                 ) : (
                   <div className="space-y-3">
                     {summary.patients.recentCases.map((patientCase) => (
-                      <div
-                        key={patientCase.id}
-                        className="rounded-[1.3rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4"
-                      >
+                      <MobileListCard key={patientCase.id}>
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
                             <p className="font-black">{patientCase.patientName}</p>
@@ -336,7 +332,7 @@ export default function FinancePage() {
                             فتح الفاتورة
                           </Link>
                         </div>
-                      </div>
+                      </MobileListCard>
                     ))}
                   </div>
                 )}
@@ -356,7 +352,7 @@ export default function FinancePage() {
                     </div>
                     <div className="space-y-3">
                       {summary.prisoners.recent.map((prisoner) => (
-                        <div key={prisoner.id} className="rounded-[1.3rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+                        <MobileListCard key={prisoner.id}>
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
                               <p className="font-black">{prisoner.name}</p>
@@ -373,7 +369,7 @@ export default function FinancePage() {
                               فتح السجل
                             </Link>
                           </div>
-                        </div>
+                        </MobileListCard>
                       ))}
                     </div>
                   </div>
@@ -425,49 +421,106 @@ export default function FinancePage() {
                 <EmptyState title="لا توجد حركات" description="لم يتم العثور على حركات مالية ضمن هذا الفلتر." />
               ) : (
                 <>
-                  <div className="space-y-3">
-                    {summary.recentTransactions.map((transaction) => {
-                      const patientHref = transaction.patientId ? `/patients/${transaction.patientId}` : null;
-                      const prisonerHref =
-                        transaction.section === "general" && transaction.entityType?.toLowerCase() === "prisoner"
-                          ? `/prisoners/${transaction.entityId}`
-                          : null;
-                      const href = patientHref || prisonerHref;
+                  <>
+                    <div className="hidden lg:block">
+                      <DataTable
+                        columns={[
+                          { key: "details", label: "التفاصيل", align: "right" },
+                          { key: "account", label: "الحساب", align: "right" },
+                          { key: "amount", label: "المبلغ", align: "right" },
+                          { key: "actions", label: "الإجراءات", align: "right" },
+                        ]}
+                      >
+                        {summary.recentTransactions.map((transaction) => {
+                          const patientHref = transaction.patientId ? `/patients/${transaction.patientId}` : null;
+                          const prisonerHref =
+                            transaction.section === "general" && transaction.entityType?.toLowerCase() === "prisoner"
+                              ? `/prisoners/${transaction.entityId}`
+                              : null;
+                          const href = patientHref || prisonerHref;
 
-                      return (
-                        <div key={transaction.id} className="rounded-[1.3rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
-                          <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
-                            <div>
-                              <p className="font-black">{transaction.label || transaction.notes || "حركة مالية"}</p>
-                              <p className="mt-1 text-sm text-[var(--muted)]">
-                                {transaction.patientName || "حركة عامة"} · {sectionLabel(transaction.section)}
-                              </p>
-                              <p className="mt-2 text-sm text-[var(--muted)]">
-                                {transaction.account.name} - {transaction.account.code}
-                                {transaction.costCenter ? ` · ${transaction.costCenter.name}` : ""}
-                              </p>
+                          return (
+                            <tr key={transaction.id} className="border-b border-[var(--border-color)]/70 align-top last:border-b-0 hover:bg-white/5 transition-colors">
+                              <td className="px-4 py-4">
+                                <p className="font-black text-[var(--text-primary)]">{transaction.label || transaction.notes || "حركة مالية"}</p>
+                                <p className="mt-1 text-xs text-[var(--muted)]">
+                                  {transaction.patientName || "حركة عامة"} · {sectionLabel(transaction.section)}
+                                </p>
+                              </td>
+                              <td className="px-4 py-4">
+                                <p className="font-bold text-[var(--text-primary)]">{transaction.account.name}</p>
+                                <p className="mt-1 text-xs text-[var(--muted)]">
+                                  {transaction.account.code}
+                                  {transaction.costCenter ? ` · ${transaction.costCenter.name}` : ""}
+                                </p>
+                              </td>
+                              <td className="px-4 py-4 text-left">
+                                <p className="font-black text-[var(--accent-strong)]">{formatCurrency(transaction.amount)}</p>
+                                <p className="mt-1 text-xs text-[var(--muted)]">{formatDate(transaction.date)}</p>
+                              </td>
+                              <td className="px-4 py-4">
+                                {href ? (
+                                  <div className="flex flex-wrap gap-2">
+                                    <Link href={href} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-2 text-xs font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-4)]">
+                                      {patientHref ? "فتح الملف" : "فتح السجل"}
+                                    </Link>
+                                    {patientHref ? (
+                                      <Link href={`${patientHref}?tab=report&invoice=1`} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-2 text-xs font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-4)]">
+                                        فتح الفاتورة
+                                      </Link>
+                                    ) : null}
+                                  </div>
+                                ) : null}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </DataTable>
+                    </div>
+                    <div className="grid gap-4 lg:hidden">
+                      {summary.recentTransactions.map((transaction) => {
+                        const patientHref = transaction.patientId ? `/patients/${transaction.patientId}` : null;
+                        const prisonerHref =
+                          transaction.section === "general" && transaction.entityType?.toLowerCase() === "prisoner"
+                            ? `/prisoners/${transaction.entityId}`
+                            : null;
+                        const href = patientHref || prisonerHref;
+
+                        return (
+                          <MobileListCard key={transaction.id}>
+                            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                              <div>
+                                <p className="font-black">{transaction.label || transaction.notes || "حركة مالية"}</p>
+                                <p className="mt-1 text-sm text-[var(--muted)]">
+                                  {transaction.patientName || "حركة عامة"} · {sectionLabel(transaction.section)}
+                                </p>
+                                <p className="mt-2 text-sm text-[var(--muted)]">
+                                  {transaction.account.name} - {transaction.account.code}
+                                  {transaction.costCenter ? ` · ${transaction.costCenter.name}` : ""}
+                                </p>
+                              </div>
+                              <div className="sm:text-left">
+                                <p className="font-black text-[var(--accent-strong)]">{formatCurrency(transaction.amount)}</p>
+                                <p className="mt-1 text-xs text-[var(--muted)]">{formatDate(transaction.date)}</p>
+                              </div>
                             </div>
-                            <div className="text-left">
-                              <p className="font-black">{formatCurrency(transaction.amount)}</p>
-                              <p className="mt-1 text-xs text-[var(--muted)]">{formatDate(transaction.date)}</p>
-                            </div>
-                          </div>
-                          {href ? (
-                            <div className="mt-3 flex flex-wrap gap-3">
-                              <Link href={href} className="text-sm font-bold text-[var(--accent-strong)]">
-                                {patientHref ? "فتح الملف" : "فتح السجل"}
-                              </Link>
-                              {patientHref ? (
-                                <Link href={`${patientHref}?tab=report&invoice=1`} className="text-sm font-bold text-[var(--accent)]">
-                                  فتح الفاتورة
+                            {href ? (
+                              <div className="mt-4 flex flex-wrap gap-2">
+                                <Link href={href} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-4 py-2 text-sm font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-4)]">
+                                  {patientHref ? "فتح الملف" : "فتح السجل"}
                                 </Link>
-                              ) : null}
-                            </div>
-                          ) : null}
-                        </div>
-                      );
-                    })}
-                  </div>
+                                {patientHref ? (
+                                  <Link href={`${patientHref}?tab=report&invoice=1`} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-4 py-2 text-sm font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-4)]">
+                                    فتح الفاتورة
+                                  </Link>
+                                ) : null}
+                              </div>
+                            ) : null}
+                          </MobileListCard>
+                        );
+                      })}
+                    </div>
+                  </>
                   <PaginationControls
                     page={transactionMeta.page}
                     totalPages={transactionMeta.totalPages}

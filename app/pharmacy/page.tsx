@@ -259,6 +259,23 @@ export default function PharmacyPage() {
     [selectedPatient, registeredForm.caseId],
   );
 
+  // --- Budget tracking for registered dispense ---
+  const draftTotal = useMemo(
+    () =>
+      Object.values(selectedRegisteredMedicines).reduce((sum, draft) => {
+        const qty = Number(draft.quantity || 0);
+        const price = Number(draft.unitPrice || 0);
+        return sum + qty * price;
+      }, 0),
+    [selectedRegisteredMedicines],
+  );
+
+  const budgetExceeded = useMemo(() => {
+    if (!selectedCase) return false;
+    const remaining = Number(selectedCase.remainingAmount || 0);
+    return remaining > 0 && draftTotal > remaining;
+  }, [selectedCase, draftTotal]);
+
   const medicineOptions = useMemo<SmartSelectOption[]>(
     () =>
       medicineCatalog
@@ -1123,6 +1140,17 @@ export default function PharmacyPage() {
                       )
                     ) : null}
 
+                    {/* ── Budget Panel: shows when a case is selected ───── */}
+                    {selectedCase ? (
+                      <CaseBudgetPanel
+                        approvedAmount={Number(selectedCase.approvedAmount || 0)}
+                        spentAmount={Number(selectedCase.spentAmount || 0)}
+                        remainingAmount={Number(selectedCase.remainingAmount || 0)}
+                        draftTotal={draftTotal}
+                        exceeded={budgetExceeded}
+                      />
+                    ) : null}
+
                     <SmartSelectWithCreate
                       label="إضافة دواء إلى الوصفة"
                       value=""
@@ -1155,11 +1183,11 @@ export default function PharmacyPage() {
 
                     <button
                       type="button"
-                      disabled={saving || !canDispense}
+                      disabled={saving || !canDispense || budgetExceeded}
                       onClick={() => void handleRegisteredDispense()}
                       className="w-full rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950 disabled:opacity-60"
                     >
-                      {saving ? "جارٍ الصرف..." : "حفظ صرف العلاج"}
+                      {saving ? "جارٍ الصرف..." : budgetExceeded ? "تجاوز سقف الاعتماد — لا يمكن الصرف" : "حفظ صرف العلاج"}
                     </button>
                   </div>
                 ) : null}
@@ -1793,4 +1821,122 @@ function isExpired(value?: string | null) {
   }
 
   return new Date(value).getTime() < new Date().setHours(0, 0, 0, 0);
+}
+
+// ── CaseBudgetPanel ──────────────────────────────────────────────────────────
+// Displays the treatment approval budget for the selected patient case.
+// Pure display — no API calls, no schema changes, no financial logic touched.
+function CaseBudgetPanel({
+  approvedAmount,
+  spentAmount,
+  remainingAmount,
+  draftTotal,
+  exceeded,
+}: {
+  approvedAmount: number;
+  spentAmount: number;
+  remainingAmount: number;
+  draftTotal: number;
+  exceeded: boolean;
+}) {
+  const fmt = (v: number) =>
+    new Intl.NumberFormat("ar-YE", {
+      style: "currency",
+      currency: "YER",
+      maximumFractionDigits: 0,
+    }).format(Number(v || 0));
+
+  const spendRatio =
+    approvedAmount > 0
+      ? Math.min(100, Math.round((spentAmount / approvedAmount) * 100))
+      : 0;
+
+  const afterDraft = remainingAmount - draftTotal;
+
+  return (
+    <div
+      className={`rounded-2xl border p-4 space-y-3 text-sm ${
+        exceeded
+          ? "border-red-500/40 bg-red-500/10"
+          : remainingAmount === 0
+            ? "border-amber-400/30 bg-amber-400/10"
+            : "border-[var(--border-color)] bg-[var(--surface-2)]"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-black text-[var(--text)]">رصيد الاعتماد العلاجي</p>
+        <span
+          className={`rounded-full px-3 py-1 text-xs font-black ${
+            exceeded
+              ? "bg-red-500/20 text-red-300"
+              : remainingAmount <= 0
+                ? "bg-amber-400/20 text-amber-300"
+                : "bg-emerald-500/20 text-emerald-300"
+          }`}
+        >
+          {exceeded ? "تجاوز السقف" : remainingAmount <= 0 ? "مستنفد" : "ضمن الحد"}
+        </span>
+      </div>
+
+      {/* Progress bar */}
+      <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--surface-3)]">
+        <div
+          className={`h-full rounded-full transition-all ${exceeded ? "bg-red-500" : "bg-[var(--accent)]"}`}
+          style={{ width: `${spendRatio}%` }}
+        />
+      </div>
+
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-2 py-2">
+          <p className="text-[10px] text-[var(--muted)]">الاعتماد</p>
+          <p className="mt-1 font-black text-[var(--text)]">{fmt(approvedAmount)}</p>
+        </div>
+        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-2 py-2">
+          <p className="text-[10px] text-[var(--muted)]">المصروف</p>
+          <p className="mt-1 font-black text-amber-300">{fmt(spentAmount)}</p>
+        </div>
+        <div
+          className={`rounded-xl border px-2 py-2 ${
+            remainingAmount <= 0
+              ? "border-red-500/30 bg-red-500/10"
+              : "border-emerald-500/30 bg-emerald-500/10"
+          }`}
+        >
+          <p className="text-[10px] text-[var(--muted)]">المتبقي</p>
+          <p
+            className={`mt-1 font-black ${
+              remainingAmount <= 0 ? "text-red-300" : "text-emerald-300"
+            }`}
+          >
+            {fmt(remainingAmount)}
+          </p>
+        </div>
+      </div>
+
+      {/* Draft total row */}
+      {draftTotal > 0 ? (
+        <div
+          className={`flex items-center justify-between rounded-xl border px-3 py-2 ${
+            exceeded
+              ? "border-red-500/40 bg-red-500/10 text-red-300"
+              : "border-[var(--border-color)] bg-[var(--surface-3)] text-[var(--muted)]"
+          }`}
+        >
+          <span>إجمالي الوصفة الحالية</span>
+          <span className="font-black">{fmt(draftTotal)}</span>
+        </div>
+      ) : null}
+
+      {exceeded ? (
+        <p className="text-xs font-bold text-red-300">
+          ⚠ الوصفة الحالية ({fmt(draftTotal)}) تتجاوز الرصيد المتبقي ({fmt(remainingAmount)}) بمقدار {fmt(draftTotal - remainingAmount)}.
+          يُمنع الصرف حتى تراجع الكمية أو تحصل على اعتماد إضافي.
+        </p>
+      ) : draftTotal > 0 && afterDraft >= 0 ? (
+        <p className="text-xs text-[var(--muted)]">
+          الرصيد بعد هذا الصرف: <span className="font-black text-emerald-300">{fmt(afterDraft)}</span>
+        </p>
+      ) : null}
+    </div>
+  );
 }

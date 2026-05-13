@@ -10,13 +10,16 @@ import { canUserPerform } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
 
 const SETTING_GROUPS = [
-  { id: "general", label: "عام" },
+  { id: "general", label: "بيانات المؤسسة" },
+  { id: "identity", label: "الهوية والشعار" },
+  { id: "print", label: "الطباعة والفواتير" },
+  { id: "reports", label: "التقارير" },
   { id: "finance", label: "المالية" },
   { id: "pharmacy", label: "الصيدلية" },
-  { id: "services", label: "الخدمات" },
+  { id: "private", label: "الحالات الخاصة" },
+  { id: "security", label: "الأمان والجلسات" },
   { id: "notifications", label: "الإشعارات" },
-  { id: "ui", label: "الواجهة" },
-  { id: "system", label: "النظام" },
+  { id: "system", label: "النسخ الاحتياطي" },
 ];
 
 type SettingSchema = {
@@ -31,6 +34,22 @@ const DEFAULT_SETTINGS_MAP: Record<string, SettingSchema[]> = {
     { key: "system_name", label: "اسم النظام", description: "الاسم الظاهر داخل النظام.", type: "string" },
     { key: "organization_name", label: "اسم المؤسسة", description: "الاسم الرسمي للمؤسسة.", type: "string" },
     { key: "contact_phone", label: "هاتف التواصل", description: "الرقم المعتمد في التواصل.", type: "string" },
+    { key: "address", label: "العنوان الرئيسي", description: "العنوان الفعلي للمقر الرئيسي.", type: "string" },
+  ],
+  identity: [
+    { key: "logo_url", label: "مسار الشعار (URL)", description: "رابط لصورة الشعار لعرضه في النظام.", type: "string" },
+    { key: "theme", label: "الوضع", description: "ثيم النظام الحالي (فاتح/مظلم).", type: "string" },
+    { key: "primary_color", label: "اللون الرئيسي", description: "لون الهوية الأساسية (Hex code).", type: "string" },
+  ],
+  print: [
+    { key: "print_header_text", label: "ترويسة الطباعة", description: "النص الذي يظهر في أعلى التقارير.", type: "string" },
+    { key: "stamp_url", label: "مسار الختم (URL)", description: "رابط لصورة الختم الرسمي للطباعة.", type: "string" },
+    { key: "signature_url", label: "مسار التوقيع (URL)", description: "رابط لصورة التوقيع الافتراضي.", type: "string" },
+    { key: "reference_format", label: "تنسيق الرقم المرجعي", description: "مثال: REP-YYYY-MM-DD", type: "string" },
+  ],
+  reports: [
+    { key: "default_report_period", label: "الفترة الافتراضية", description: "الفترة الزمنية الافتراضية عند فتح التقارير.", type: "string" },
+    { key: "hide_empty_sections", label: "إخفاء الأقسام الفارغة", description: "عدم طباعة الأقسام التي لا تحتوي على بيانات.", type: "boolean" },
   ],
   finance: [
     { key: "default_currency", label: "العملة الافتراضية", description: "عملة التقارير والسجلات المالية.", type: "string" },
@@ -42,22 +61,21 @@ const DEFAULT_SETTINGS_MAP: Record<string, SettingSchema[]> = {
     { key: "expiry_alert_days", label: "أيام التنبيه", description: "عدد الأيام قبل انتهاء الصلاحية.", type: "number" },
     { key: "enable_low_stock_alert", label: "تنبيه المخزون", description: "تنبيه عند انخفاض المخزون.", type: "boolean" },
   ],
-  services: [
-    { key: "enable_custom_services", label: "خدمات مخصصة", description: "السماح بإدخال خدمات مخصصة.", type: "boolean" },
-    { key: "require_service_price", label: "إجبار السعر", description: "عدم حفظ خدمة بدون سعر.", type: "boolean" },
+  private: [
+    { key: "enable_private_dispense", label: "تفعيل الحالات الخاصة", description: "إظهار قسم الحالات الخاصة للمالك.", type: "boolean" },
+    { key: "hide_private_from_reports", label: "عزل عن التقارير", description: "إخفاء مالية الحالات الخاصة من التقارير العامة.", type: "boolean" },
+  ],
+  security: [
+    { key: "maintenance_mode", label: "وضع الصيانة", description: "إيقاف الاستخدام العام للموظفين أثناء التحديثات.", type: "boolean" },
+    { key: "enable_audit_log", label: "تفعيل سجل النشاط", description: "تسجيل جميع الحركات لغرض التدقيق.", type: "boolean" },
+    { key: "session_timeout_minutes", label: "مهلة الجلسة (دقائق)", description: "إغلاق الجلسة تلقائياً بعد مدة من الخمول.", type: "number" },
   ],
   notifications: [
-    { key: "enable_notifications", label: "تفعيل الإشعارات", description: "تشغيل التنبيهات العامة.", type: "boolean" },
-    { key: "enable_email_notifications", label: "إشعارات البريد", description: "إرسال ملخصات عبر البريد.", type: "boolean" },
-  ],
-  ui: [
-    { key: "theme", label: "الوضع", description: "ثيم النظام الحالي.", type: "string" },
-    { key: "primary_color", label: "اللون الرئيسي", description: "لون الهوية الأساسية.", type: "string" },
+    { key: "enable_notifications", label: "تفعيل الإشعارات", description: "تشغيل التنبيهات العامة للنظام.", type: "boolean" },
+    { key: "enable_email_notifications", label: "إشعارات البريد", description: "إرسال ملخصات وتقارير عبر البريد.", type: "boolean" },
   ],
   system: [
-    { key: "maintenance_mode", label: "وضع الصيانة", description: "إيقاف الاستخدام العام أثناء الصيانة.", type: "boolean" },
-    { key: "enable_audit_log", label: "تفعيل سجل النشاط", description: "تسجيل الحركات المهمة.", type: "boolean" },
-    { key: "enable_backup", label: "النسخ الاحتياطي التلقائي", description: "إدارة النسخ الاحتياطي.", type: "boolean" },
+    { key: "enable_backup", label: "النسخ التلقائي", description: "إدارة النسخ الاحتياطي التلقائي.", type: "boolean" },
   ],
 };
 

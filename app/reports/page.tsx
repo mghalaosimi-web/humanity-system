@@ -8,6 +8,7 @@ import LoadingBlock from "@/components/feedback/loading-block";
 import ProtectedPage from "@/components/layout/protected-page";
 import { canUserPerform } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
+import { usePrintSettings } from "@/hooks/use-print-settings";
 
 type ReportTab = "overview" | "patients" | "services" | "pharmacy" | "finance" | "search";
 type ReportPeriod = "today" | "week" | "month" | "year" | "custom";
@@ -186,6 +187,8 @@ export default function ReportsPage() {
   const canViewPharmacy = !!user && canUserPerform(user, "pharmacy", "read");
   const canViewFinance = !!user && canUserPerform(user, "finance", "read");
   const canExport = !!user && canUserPerform(user, "reports", "export");
+  // Printing is a privileged action (same permission level as export)
+  const canPrint = canExport;
 
   const visibleTabs = useMemo(() => {
     const tabs: Array<{ id: ReportTab; label: string; visible: boolean }> = [
@@ -278,6 +281,7 @@ export default function ReportsPage() {
   };
 
   const handlePrint = () => {
+    if (!canPrint) return;
     window.print();
   };
 
@@ -316,13 +320,15 @@ export default function ReportsPage() {
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={handlePrint}
-                className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-3 text-sm font-bold transition-colors hover:bg-[var(--surface)]"
-              >
-                طباعة التقرير
-              </button>
+              {canPrint ? (
+                <button
+                  type="button"
+                  onClick={handlePrint}
+                  className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-3 text-sm font-bold transition-colors hover:bg-[var(--surface)]"
+                >
+                  طباعة التقرير
+                </button>
+              ) : null}
               {canExport ? (
                 <button
                   type="button"
@@ -1024,6 +1030,8 @@ function formatDate(value: string) {
 }
 
 function PrintHeader() {
+  const { settings } = usePrintSettings();
+
   const printId = useMemo(() => {
     const now = new Date();
     const yyyy = now.getFullYear();
@@ -1032,7 +1040,9 @@ function PrintHeader() {
     const hh = String(now.getHours()).padStart(2, "0");
     const min = String(now.getMinutes()).padStart(2, "0");
     const ss = String(now.getSeconds()).padStart(2, "0");
-    return `REP-${yyyy}${mm}${dd}-${hh}${min}${ss}`;
+    const prefix = settings.reportPrefix || "REP";
+    return `${prefix}-${yyyy}${mm}${dd}-${hh}${min}${ss}`;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const printDate = useMemo(() => formatDate(new Date().toISOString()), []);
@@ -1040,9 +1050,20 @@ function PrintHeader() {
   return (
     <div className="hidden print-only print-header flex-col gap-4">
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-black">M.GH.AL ERP</h1>
-          <p className="mt-1 text-sm text-[var(--accent)] font-bold">الإنسانية تجمعنا</p>
+        <div className="flex items-center gap-4">
+          {settings.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={settings.logoUrl}
+              alt={settings.organizationName}
+              className="h-14 w-auto object-contain"
+              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+            />
+          ) : null}
+          <div>
+            <h1 className="text-2xl font-black">{settings.organizationName}</h1>
+            <p className="mt-1 text-sm text-[var(--accent)] font-bold">{settings.headerText}</p>
+          </div>
         </div>
         <div className="text-left text-sm">
           <p><span className="text-[var(--muted)]">رقم المرجع:</span> {printId}</p>
@@ -1054,22 +1075,47 @@ function PrintHeader() {
 }
 
 function PrintFooter() {
+  const { settings } = usePrintSettings();
+
   return (
     <div className="hidden print-only print-footer flex-col gap-4">
       <div className="flex items-center justify-between text-sm">
         <div className="text-center">
-          <p className="font-bold text-[var(--muted)] mb-8">توقيع المستلم</p>
-          <p>___________________</p>
+          <p className="font-bold text-[var(--muted)] mb-4">توقيع المستلم</p>
+          {settings.signatureUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={settings.signatureUrl}
+              alt="توقيع"
+              className="h-14 w-auto object-contain mx-auto"
+              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+            />
+          ) : (
+            <p>___________________</p>
+          )}
         </div>
         <div className="text-center">
-          <p className="font-bold text-[var(--muted)] mb-8">الختم الرسمي</p>
-          <p>___________________</p>
+          <p className="font-bold text-[var(--muted)] mb-4">الختم الرسمي</p>
+          {settings.stampUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={settings.stampUrl}
+              alt="ختم"
+              className="h-14 w-auto object-contain mx-auto"
+              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+            />
+          ) : (
+            <p>___________________</p>
+          )}
         </div>
         <div className="text-center">
-          <p className="font-bold text-[var(--muted)] mb-8">توقيع المحاسب</p>
+          <p className="font-bold text-[var(--muted)] mb-4">توقيع المحاسب</p>
           <p>___________________</p>
         </div>
       </div>
+      {settings.contactPhone ? (
+        <p className="text-center text-xs text-[var(--muted)]">{settings.organizationName} · {settings.contactPhone}</p>
+      ) : null}
     </div>
   );
 }
