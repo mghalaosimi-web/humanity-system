@@ -14,16 +14,8 @@ function resolveNextRoute(session: {
   firstLoginCompleted: boolean;
   mustChangePassword: boolean;
 }) {
-  if (session.mustChangePassword) {
-    return "/change-password";
-  }
-  if (
-    session.accountStatus !== "نشط" ||
-    !session.phoneVerified ||
-    !session.firstLoginCompleted
-  ) {
-    return "/onboarding";
-  }
+  if (session.mustChangePassword) return "/change-password";
+  if (session.accountStatus !== "نشط" || !session.phoneVerified || !session.firstLoginCompleted) return "/onboarding";
   return "/";
 }
 
@@ -67,18 +59,13 @@ export default function LoginPage() {
       const nextRoute = resolveNextRoute(session);
       toast.success(
         "تم تسجيل الدخول",
-        nextRoute === "/"
-          ? `مرحبًا ${session.name}، تم التحقق من الجلسة بنجاح.`
-          : `مرحبًا ${session.name}، أكمل التفعيل المطلوب قبل الدخول الكامل للنظام.`,
+        nextRoute === "/" ? `مرحبًا ${session.name}، تم التحقق من الجلسة بنجاح.` : `مرحبًا ${session.name}، أكمل التفعيل.`,
       );
       router.push(nextRoute);
       setIsSubmitting(false);
       return;
     } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : "بيانات الدخول غير صحيحة. تحقق من اسم المستخدم وكلمة المرور.";
+      const message = error instanceof Error ? error.message : "بيانات الدخول غير صحيحة.";
       addAuditEntry({
         action: "رفض وصول",
         module: "تسجيل الدخول",
@@ -93,56 +80,56 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-2rem)] max-w-7xl items-center px-4 py-10 sm:px-6 lg:px-8">
-      <div className="grid w-full gap-8 lg:grid-cols-[1.15fr_0.85fr]">
-        <section className="rounded-[2rem] border border-emerald-500/10 bg-[linear-gradient(145deg,rgba(15,23,42,0.98),rgba(6,10,20,0.96))] p-8 shadow-2xl shadow-slate-950/40">
-          <MgBrand subtitle="هوية تقنية فاخرة للنظام الإداري الإنساني" />
-          <div className="inline-flex rounded-full border border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-300">
-            بوابة النظام
-          </div>
-          <h1 className="mt-6 text-4xl font-black leading-tight text-white">
-            نظام المؤسسة الإنسانية
-          </h1>
-          <p className="mt-4 max-w-2xl text-base leading-8 text-slate-300">
-            منصة داخلية لإدارة الحالات المرضية والإنسانية، ومتابعة الاعتمادات والمالية
-            والصيدلية والتقارير التشغيلية.
+    <div className="relative flex min-h-[100dvh] flex-col items-center justify-center bg-[#020617] p-4 pb-safe overflow-hidden">
+      {/* Background Glow */}
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[30vh] w-[30vh] rounded-full bg-[var(--accent)] opacity-20 blur-[80px] pointer-events-none" />
+      <div className="absolute bottom-0 left-0 w-full h-[50vh] bg-gradient-to-t from-[var(--surface-1)] to-transparent pointer-events-none" />
+
+      <div className="relative z-10 w-full max-w-[340px] md:max-w-md">
+        <div className="mb-8 flex flex-col items-center text-center">
+          <MgBrand subtitle="الإنسانية تجمعنا" />
+          <p className="mt-3 text-[11px] font-black uppercase tracking-[0.2em] text-[var(--text-muted)]">
+            M.GH.AL ERP System
           </p>
-        </section>
+        </div>
 
-        <section className="rounded-[2rem] border border-white/10 bg-slate-950/80 p-8 shadow-2xl shadow-slate-950/50">
-          <h2 className="text-2xl font-bold text-white">تسجيل الدخول</h2>
-          <p className="mt-2 text-sm leading-7 text-slate-400">
-            أدخل بيانات المستخدم المحلية للوصول إلى الصفحات حسب الصلاحيات الممنوحة.
-          </p>
+        <div className="rounded-[1.75rem] border border-[var(--border-color)] bg-[color-mix(in_srgb,var(--surface-2)_96%,transparent)] p-6 shadow-[0_20px_60px_rgba(0,0,0,0.5)] backdrop-blur-3xl">
+          <h2 className="mb-6 text-center text-xl font-black text-[var(--text-primary)]">
+            تسجيل الدخول
+          </h2>
 
-          <form className="mt-8 space-y-5" onSubmit={handleLogin}>
-            <FieldLabel htmlFor="username" label="اسم المستخدم" />
-            <input
-              id="username"
-              value={username}
-              onChange={(event) => {
-                setUsername(event.target.value);
-                if (errorMessage) setErrorMessage("");
-              }}
-              placeholder="مثال: othman"
-              className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-white outline-none transition placeholder:text-slate-500 focus:border-emerald-400/50 focus:bg-white/8"
-            />
+          <form className="space-y-4" onSubmit={handleLogin}>
+            <div>
+              <input
+                id="username"
+                value={username}
+                onChange={(event) => {
+                  setUsername(event.target.value);
+                  if (errorMessage) setErrorMessage("");
+                }}
+                placeholder="اسم المستخدم"
+                className="field-control h-12 w-full rounded-xl bg-[var(--surface-1)] px-4 text-center text-sm font-bold shadow-inner"
+                dir="ltr"
+              />
+            </div>
 
-            <FieldLabel htmlFor="password" label="كلمة المرور" />
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(event) => {
-                setPassword(event.target.value);
-                if (errorMessage) setErrorMessage("");
-              }}
-              placeholder="******"
-              className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-white outline-none transition placeholder:text-slate-500 focus:border-emerald-400/50 focus:bg-white/8"
-            />
+            <div>
+              <input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  if (errorMessage) setErrorMessage("");
+                }}
+                placeholder="كلمة المرور"
+                className="field-control h-12 w-full rounded-xl bg-[var(--surface-1)] px-4 text-center text-sm font-bold shadow-inner tracking-widest"
+                dir="ltr"
+              />
+            </div>
 
             {errorMessage ? (
-              <div className="rounded-2xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+              <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-center text-xs font-bold text-rose-300">
                 {errorMessage}
               </div>
             ) : null}
@@ -150,21 +137,17 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full rounded-2xl bg-emerald-400 px-5 py-3 font-bold text-slate-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-2 w-full rounded-xl bg-gradient-to-l from-[var(--accent)] to-[var(--accent-strong)] px-4 py-3 text-sm font-black text-[#020617] shadow-[0_8px_20px_var(--accent-ring)] transition hover:brightness-110 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isSubmitting ? "جار التحقق..." : "دخول إلى النظام"}
+              {isSubmitting ? "جاري التحقق..." : "دخول مباشر"}
             </button>
           </form>
-        </section>
+        </div>
+        
+        <p className="mt-8 text-center text-[10px] text-[var(--text-muted)] opacity-70">
+          تطبيق الهاتف الداخلي © {new Date().getFullYear()} M.GH.AL
+        </p>
       </div>
     </div>
-  );
-}
-
-function FieldLabel({ htmlFor, label }: { htmlFor: string; label: string }) {
-  return (
-    <label htmlFor={htmlFor} className="mb-2 block text-sm font-semibold text-slate-200">
-      {label}
-    </label>
   );
 }

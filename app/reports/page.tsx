@@ -155,11 +155,11 @@ const defaultAsyncState = <T,>(): AsyncState<T> => ({
 });
 
 const periodOptions: Array<{ id: ReportPeriod; label: string }> = [
-  { id: "today", label: "اليوم" },
-  { id: "week", label: "هذا الأسبوع" },
-  { id: "month", label: "هذا الشهر" },
-  { id: "year", label: "هذه السنة" },
-  { id: "custom", label: "نطاق مخصص" },
+  { id: "today", label: "�����" },
+  { id: "week", label: "��� �������" },
+  { id: "month", label: "��� �����" },
+  { id: "year", label: "��� �����" },
+  { id: "custom", label: "���� ����" },
 ];
 
 export default function ReportsPage() {
@@ -367,51 +367,38 @@ export default function ReportsPage() {
 
   return (
     <ProtectedPage section="reports">
-      <div className="page-shell space-y-5" dir="rtl">
+      <div className="page-shell space-y-3" dir="rtl">
         <PrintHeader />
-        <section className="hero-panel p-4 lg:p-6 no-print">
-          <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
-            <div>
-              <p className="text-sm font-bold text-[var(--accent-strong)]">لوحة التقارير والتحليلات</p>
-              <h1 className="mt-3 text-3xl font-black md:text-5xl">تقارير حقيقية من المرضى والصيدلية والمالية</h1>
-              <p className="mt-4 max-w-4xl leading-8 text-[var(--muted)]">
-                التقارير هنا تقرأ من ملفات المرضى، الخدمات، الوصفات، الصرف المباشر، الحركات المالية، الحسابات، ومراكز التكلفة بدون أرقام شكلية.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              {canPrint ? (
-                <button
-                  type="button"
-                  onClick={handlePrint}
-                  className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-3 text-sm font-bold transition-colors hover:bg-[var(--surface)]"
-                >
-                  طباعة التقرير
-                </button>
-              ) : null}
-              {canExport ? (
-                <button
-                  type="button"
-                  onClick={handleExportCsv}
-                  className="rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950 transition-colors hover:bg-[var(--accent)]/90 shadow-lg shadow-[var(--accent)]/20"
-                >
-                  تصدير CSV
-                </button>
-              ) : null}
-            </div>
+        <section className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between no-print">
+          <div>
+            <h1 className="text-xl font-black md:text-3xl">������ ������</h1>
+            <p className="mt-1 text-xs text-[var(--text-muted)] compact-clamp-1">������ ������ ������� �� ������.</p>
+          </div>
+          <div className="flex gap-2 shrink-0">
+            {canPrint && (
+              <button onClick={handlePrint} className="flex-1 lg:flex-none justify-center rounded-xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2 text-xs font-black active:scale-95">
+                �����
+              </button>
+            )}
+            {canExport && (
+              <button onClick={handleExportCsv} className="flex-1 lg:flex-none justify-center rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-black text-slate-950 active:scale-95">
+                ����� CSV
+              </button>
+            )}
           </div>
         </section>
 
-        <section className="glass-panel p-4 sm:p-5 lg:p-6 space-y-4 no-print">
-          <div className="flex flex-wrap gap-3 xl:justify-start">
+        <section className="space-y-3 no-print">
+          <div className="flex overflow-x-auto no-scrollbar gap-2 pb-1">
             {visibleTabs.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`rounded-full px-4 py-2 text-sm font-bold transition ${
+                className={`shrink-0 rounded-[1rem] px-4 py-1.5 text-[10px] font-black transition ${
                   activeTab === tab.id
-                    ? "bg-[var(--accent)] text-slate-950 shadow-lg shadow-[var(--accent)]/20"
-                    : "border border-[var(--border-color)] bg-[var(--surface-2)] hover:bg-[var(--surface)] text-[var(--muted)] hover:text-white"
+                    ? "bg-[var(--accent)] text-slate-950"
+                    : "border border-[var(--border-color)] bg-[var(--surface-2)] hover:bg-[var(--surface-3)]"
                 }`}
               >
                 {tab.label}
@@ -419,56 +406,52 @@ export default function ReportsPage() {
             ))}
           </div>
 
-          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 rounded-2xl border border-[var(--border-color)] bg-black/20 p-4">
-            <Field label="بحث عام (بالاسم أو التشخيص)">
-              <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="ابحث..." className={fieldClass} />
-            </Field>
-            <Field label="القسم">
-              <select value={searchSection} onChange={(event) => setSearchSection(event.target.value)} className={fieldClass}>
-                <option value="">الكل</option>
-                <option value="patients">مرضى</option>
-                <option value="pharmacy">صيدلية</option>
-                <option value="finance">مالية</option>
-                <option value="services">خدمات</option>
-              </select>
-            </Field>
-            <Field label="النوع">
-              <input value={searchType} onChange={(event) => setSearchType(event.target.value)} placeholder="مثال: عملية، كشف..." className={fieldClass} />
-            </Field>
-            <Field label="من تاريخ">
-              <input type="date" value={searchFrom} onChange={(event) => setSearchFrom(event.target.value)} className={fieldClass} />
-            </Field>
-            <Field label="إلى تاريخ">
-              <input type="date" value={searchTo} onChange={(event) => setSearchTo(event.target.value)} className={fieldClass} />
-            </Field>
-            <div className="flex items-end gap-2">
-              <button type="button" onClick={handleSearch} className="flex-1 rounded-2xl bg-[var(--accent)] px-3 py-3 text-sm font-black text-slate-950 hover:bg-[var(--accent)]/90 transition">
-                بحث
-              </button>
-              <button type="button" onClick={handleReset} className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm font-bold hover:bg-[var(--surface)] transition text-[var(--muted)]">
-                تهيئة
-              </button>
+          <details className="group rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] shadow-sm">
+            <summary className="flex cursor-pointer items-center justify-between p-3 marker:hidden">
+              <span className="text-xs font-black">������ ������� ��������</span>
+              <svg viewBox="0 0 24 24" className="h-4.5 w-4.5 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+            </summary>
+            <div className="border-t border-[var(--border-color)] bg-[var(--surface-1)] p-3">
+              <div className="grid gap-2 grid-cols-2 md:grid-cols-4 xl:grid-cols-6">
+                <Field label="���">
+                  <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="���..." className={fieldClass} />
+                </Field>
+                <Field label="�����">
+                  <select value={searchSection} onChange={(event) => setSearchSection(event.target.value)} className={fieldClass}>
+                    <option value="">����</option>
+                    <option value="patients">����</option>
+                    <option value="pharmacy">������</option>
+                    <option value="finance">�����</option>
+                    <option value="services">�����</option>
+                  </select>
+                </Field>
+                <Field label="�����">
+                  <input value={searchType} onChange={(event) => setSearchType(event.target.value)} placeholder="�����..." className={fieldClass} />
+                </Field>
+                <Field label="�� �����">
+                  <input type="date" value={searchFrom} onChange={(event) => setSearchFrom(event.target.value)} className={fieldClass} />
+                </Field>
+                <Field label="��� �����">
+                  <input type="date" value={searchTo} onChange={(event) => setSearchTo(event.target.value)} className={fieldClass} />
+                </Field>
+                <div className="flex gap-2 items-end col-span-2 md:col-span-1">
+                  <button onClick={handleSearch} className="flex-1 rounded-xl bg-[var(--accent)] py-2 text-xs font-black text-slate-950 active:scale-95">���</button>
+                  <button onClick={handleReset} className="flex-1 rounded-xl border border-[var(--border-color)] bg-[var(--surface-2)] py-2 text-xs font-black active:scale-95">�����</button>
+                </div>
+              </div>
             </div>
-          </div>
+          </details>
           {activeTab !== "search" && (
-            <div className="flex flex-wrap gap-3 items-end rounded-2xl border border-[var(--border-color)] bg-black/20 p-4">
-              <Field label="فترة التقرير الحالي">
-                <select value={period} onChange={(event) => setPeriod(event.target.value as ReportPeriod)} className={`${fieldClass} w-48`}>
-                  {periodOptions.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.label}
-                    </option>
-                  ))}
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
+              <Field label="������">
+                <select value={period} onChange={(event) => setPeriod(event.target.value as ReportPeriod)} className={fieldClass}>
+                  {periodOptions.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
                 </select>
               </Field>
               {period === "custom" && (
                 <>
-                  <Field label="من">
-                    <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} className={fieldClass} />
-                  </Field>
-                  <Field label="إلى">
-                    <input type="date" value={to} onChange={(event) => setTo(event.target.value)} className={fieldClass} />
-                  </Field>
+                  <Field label="��"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={fieldClass} /></Field>
+                  <Field label="���"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={fieldClass} /></Field>
                 </>
               )}
             </div>
@@ -526,7 +509,7 @@ export default function ReportsPage() {
             <SectionState state={search}>
               <div className="flex items-center justify-between rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-4">
                 <p className="text-sm text-[var(--muted)]">
-                  إجمالي النتائج: <span className="font-black text-[var(--text-primary)]">{search.data?.meta?.total ?? 0}</span>
+                  ������ �������: <span className="font-black text-[var(--text-primary)]">{search.data?.meta?.total ?? 0}</span>
                 </p>
                 {search.data?.meta && search.data.meta.totalPages > 1 && (
                   <div className="flex items-center gap-3">
@@ -536,7 +519,7 @@ export default function ReportsPage() {
                       onClick={() => fetchSearch(searchPage - 1)}
                       className="rounded-lg border border-[var(--border-color)] px-3 py-1 text-sm disabled:opacity-50 hover:bg-[var(--surface)] transition"
                     >
-                      السابق
+                      ������
                     </button>
                     <span className="text-sm font-bold">{searchPage} / {search.data.meta.totalPages}</span>
                     <button
@@ -545,7 +528,7 @@ export default function ReportsPage() {
                       onClick={() => fetchSearch(searchPage + 1)}
                       className="rounded-lg border border-[var(--border-color)] px-3 py-1 text-sm disabled:opacity-50 hover:bg-[var(--surface)] transition"
                     >
-                      التالي
+                      ������
                     </button>
                   </div>
                 )}
@@ -565,7 +548,7 @@ export default function ReportsPage() {
 
 function SectionState<T>({ state, children }: { state: AsyncState<T>; children: ReactNode }) {
   if (state.loading) {
-    return <LoadingBlock label="جارٍ تحميل التقرير..." />;
+    return <LoadingBlock label="���� ����� �������..." />;
   }
 
   if (state.error) {
@@ -578,7 +561,7 @@ function SectionState<T>({ state, children }: { state: AsyncState<T>; children: 
 function PermissionState() {
   return (
     <div className="rounded-[1.4rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-4 text-sm text-[var(--muted)]">
-      ليس لديك صلاحية لعرض هذا القسم.
+      ��� ���� ������ ���� ��� �����.
     </div>
   );
 }
@@ -587,38 +570,38 @@ function OverviewSection({ data }: { data: OverviewData }) {
   return (
     <div className="space-y-5">
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-7">
-        <MetricCard title="إجمالي المرضى" value={data.overview.totalPatients} />
-        <MetricCard title="الملفات العلاجية" value={data.overview.totalCases} />
-        <MetricCard title="إجمالي الاعتمادات" value={formatCurrency(data.overview.totalApprovals)} />
-        <MetricCard title="إجمالي المصروفات" value={formatCurrency(data.overview.totalExpenses)} />
-        <MetricCard title="إجمالي المتبقي" value={formatCurrency(data.overview.totalRemaining)} />
-        <MetricCard title="إجمالي الخدمات" value={data.overview.totalServices} />
-        <MetricCard title="العلاجات المصروفة" value={data.overview.totalDispensedTreatments} />
+        <MetricCard title="������ ������" value={data.overview.totalPatients} />
+        <MetricCard title="������� ��������" value={data.overview.totalCases} />
+        <MetricCard title="������ ����������" value={formatCurrency(data.overview.totalApprovals)} />
+        <MetricCard title="������ ���������" value={formatCurrency(data.overview.totalExpenses)} />
+        <MetricCard title="������ �������" value={formatCurrency(data.overview.totalRemaining)} />
+        <MetricCard title="������ �������" value={data.overview.totalServices} />
+        <MetricCard title="�������� ��������" value={data.overview.totalDispensedTreatments} />
       </section>
       <section className="grid gap-5 xl:grid-cols-3">
-        <Card title="تقارير المرضى" description="قسم منفصل يعرض الأرقام الخاصة بالمرضى فقط.">
+        <Card title="������ ������" description="��� ����� ���� ������� ������ ������� ���.">
           <SimpleList
             rows={[
-              { label: "إجمالي الاعتمادات", value: formatCurrency(data.separation.patients.approvals) },
-              { label: "إجمالي المصروفات", value: formatCurrency(data.separation.patients.expenses) },
+              { label: "������ ����������", value: formatCurrency(data.separation.patients.approvals) },
+              { label: "������ ���������", value: formatCurrency(data.separation.patients.expenses) },
             ]}
           />
         </Card>
-        <Card title="تقارير الصيدلية" description="قسم مستقل للعلاجات والصرف المباشر.">
+        <Card title="������ ��������" description="��� ����� �������� ������ �������.">
           <SimpleList
             rows={[
-              { label: "العلاجات المصروفة", value: String(data.separation.pharmacy.dispensedTreatments) },
-              { label: "إجمالي الصرف المباشر", value: formatCurrency(data.separation.pharmacy.directDispenseTotal) },
-              { label: "عدد الصرف المباشر", value: String(data.separation.pharmacy.directDispenseCount) },
+              { label: "�������� ��������", value: String(data.separation.pharmacy.dispensedTreatments) },
+              { label: "������ ����� �������", value: formatCurrency(data.separation.pharmacy.directDispenseTotal) },
+              { label: "��� ����� �������", value: String(data.separation.pharmacy.directDispenseCount) },
             ]}
           />
         </Card>
-        <Card title="تقارير مفصولة" description="السجناء يظهرون منفصلين فقط عند وجود بيانات.">
+        <Card title="������ ������" description="������� ������ ������� ��� ��� ���� ������.">
           <SimpleList
             rows={[
-              { label: "المرضى", value: "مفصول" },
-              { label: "الصيدلية", value: "مفصول" },
-              { label: "السجناء", value: data.separation.prisoners ? "موجودون" : "لا توجد بيانات" },
+              { label: "������", value: "�����" },
+              { label: "��������", value: "�����" },
+              { label: "�������", value: data.separation.prisoners ? "�������" : "�� ���� ������" },
             ]}
           />
         </Card>
@@ -631,18 +614,18 @@ function PatientsSection({ data }: { data: PatientsData }) {
   return (
     <div className="space-y-5">
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-7">
-        <MetricCard title="عدد المرضى" value={data.totals.patients} />
-        <MetricCard title="عدد الحالات" value={data.totals.cases} />
-        <MetricCard title="الحالات المفتوحة" value={data.totals.openCases} />
-        <MetricCard title="الحالات المنتهية" value={data.totals.closedCases} />
-        <MetricCard title="تحت العلاج" value={data.totals.underTreatment} />
-        <MetricCard title="قاربت على انتهاء الاعتماد" value={data.totals.nearLimit} />
-        <MetricCard title="تجاوزت السقف" value={data.totals.overLimit} />
+        <MetricCard title="��� ������" value={data.totals.patients} />
+        <MetricCard title="��� �������" value={data.totals.cases} />
+        <MetricCard title="������� ��������" value={data.totals.openCases} />
+        <MetricCard title="������� ��������" value={data.totals.closedCases} />
+        <MetricCard title="��� ������" value={data.totals.underTreatment} />
+        <MetricCard title="����� ��� ������ ��������" value={data.totals.nearLimit} />
+        <MetricCard title="������ �����" value={data.totals.overLimit} />
       </section>
       <section className="grid gap-5 xl:grid-cols-3">
-        <CaseListCard title="أعلى الحالات تكلفة" rows={data.topCostCases} />
-        <CaseListCard title="حالات قاربت على انتهاء الاعتماد" rows={data.nearLimitCases} />
-        <CaseListCard title="حالات تجاوزت السقف" rows={data.overLimitCases} />
+        <CaseListCard title="���� ������� �����" rows={data.topCostCases} />
+        <CaseListCard title="����� ����� ��� ������ ��������" rows={data.nearLimitCases} />
+        <CaseListCard title="����� ������ �����" rows={data.overLimitCases} />
       </section>
     </div>
   );
@@ -652,19 +635,19 @@ function ServicesSection({ data }: { data: ServicesData }) {
   return (
     <div className="space-y-5">
       <section className="grid gap-4 md:grid-cols-3">
-        <MetricCard title="عدد الخدمات" value={data.totals.totalServices} />
-        <MetricCard title="إجمالي التكلفة" value={formatCurrency(data.totals.totalCost)} />
-        <MetricCard title="متوسط تكلفة الخدمة" value={formatCurrency(data.totals.averageCost)} />
+        <MetricCard title="��� �������" value={data.totals.totalServices} />
+        <MetricCard title="������ �������" value={formatCurrency(data.totals.totalCost)} />
+        <MetricCard title="����� ����� ������" value={formatCurrency(data.totals.averageCost)} />
       </section>
       <section className="grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
-        <Card title="الخدمات حسب التصنيف" description="عدد الخدمات وتكلفتها حسب كل تصنيف طبي.">
+        <Card title="������� ��� �������" description="��� ������� �������� ��� �� ����� ���.">
           <div className="space-y-3">
             {data.categories.map((row) => (
               <ProgressRow key={row.category} label={row.category} value={row.count} secondary={formatCurrency(row.totalCost)} max={Math.max(...data.categories.map((item) => item.count), 1)} />
             ))}
           </div>
         </Card>
-        <Card title="أكثر الخدمات استخدامًا" description="أكثر الخدمات تكرارًا وتكلفة خلال الفترة المحددة.">
+        <Card title="���� ������� ���������" description="���� ������� ������� ������ ���� ������ �������.">
           <div className="space-y-3">
             {data.topServices.map((row) => (
               <div key={row.serviceId} className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
@@ -691,22 +674,22 @@ function PharmacySection({ data }: { data: PharmacyData }) {
   return (
     <div className="space-y-5">
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
-        <MetricCard title="إجمالي الأدوية" value={data.totals.totalMedicines} />
-        <MetricCard title="منخفضة المخزون" value={data.totals.lowStockMedicines} />
-        <MetricCard title="قرب الانتهاء" value={data.totals.nearExpiryMedicines} />
-        <MetricCard title="تكلفة العلاج" value={formatCurrency(data.totals.dispensedTreatmentCost)} />
-        <MetricCard title="الصرف المباشر" value={data.totals.directDispenseCount} />
-        <MetricCard title="إجمالي الصرف المباشر" value={formatCurrency(data.totals.directDispenseTotal)} />
+        <MetricCard title="������ �������" value={data.totals.totalMedicines} />
+        <MetricCard title="������ �������" value={data.totals.lowStockMedicines} />
+        <MetricCard title="��� ��������" value={data.totals.nearExpiryMedicines} />
+        <MetricCard title="����� ������" value={formatCurrency(data.totals.dispensedTreatmentCost)} />
+        <MetricCard title="����� �������" value={data.totals.directDispenseCount} />
+        <MetricCard title="������ ����� �������" value={formatCurrency(data.totals.directDispenseTotal)} />
       </section>
       <section className="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
-        <Card title="أكثر الأدوية صرفًا" description="الأدوية الأعلى صرفًا خلال الفترة المحددة.">
+        <Card title="���� ������� �����" description="������� ������ ����� ���� ������ �������.">
           <div className="space-y-3">
             {data.topMedicines.map((row) => (
               <ProgressRow key={`${row.medicineId ?? row.medicineName}`} label={row.medicineName} value={row.quantity} secondary={formatCurrency(row.totalCost)} max={Math.max(...data.topMedicines.map((item) => item.quantity), 1)} />
             ))}
           </div>
         </Card>
-        <Card title="حركة المخزون" description="آخر الحركات المرتبطة بالصيدلية خلال الفترة المحددة.">
+        <Card title="���� �������" description="��� ������� �������� ��������� ���� ������ �������.">
           <div className="space-y-3">
             {data.stockMovements.map((row) => (
               <div key={row.id} className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
@@ -716,7 +699,7 @@ function PharmacySection({ data }: { data: PharmacyData }) {
                     <p className="mt-1 text-sm text-[var(--muted)]">{row.reason || row.type}</p>
                     {row.patientId ? (
                       <Link href={`/patients/${row.patientId}`} className="mt-2 inline-block text-sm font-bold text-[var(--accent-strong)]">
-                        {row.patientName || "فتح ملف المريض"}
+                        {row.patientName || "��� ��� ������"}
                       </Link>
                     ) : null}
                   </div>
@@ -738,42 +721,42 @@ function FinanceSection({ data }: { data: FinanceData }) {
   return (
     <div className="space-y-5">
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
-        <MetricCard title="إجمالي الاعتمادات" value={formatCurrency(data.totals.totalApproved)} />
-        <MetricCard title="إجمالي المصروفات" value={formatCurrency(data.totals.totalSpent)} />
-        <MetricCard title="المتبقي" value={formatCurrency(data.totals.totalRemaining)} />
-        <MetricCard title="الفائض" value={formatCurrency(data.totals.totalSurplus)} />
-        <MetricCard title="عدد الاعتمادات" value={data.totals.approvalCount} />
-        <MetricCard title="عدد المصروفات" value={data.totals.expenseCount} />
+        <MetricCard title="������ ����������" value={formatCurrency(data.totals.totalApproved)} />
+        <MetricCard title="������ ���������" value={formatCurrency(data.totals.totalSpent)} />
+        <MetricCard title="�������" value={formatCurrency(data.totals.totalRemaining)} />
+        <MetricCard title="������" value={formatCurrency(data.totals.totalSurplus)} />
+        <MetricCard title="��� ����������" value={data.totals.approvalCount} />
+        <MetricCard title="��� ���������" value={data.totals.expenseCount} />
       </section>
       <section className="grid gap-5 xl:grid-cols-3">
-        <Card title="توزيع المصروفات حسب الحساب" description="التكلفة موزعة على الحسابات المحاسبية الحقيقية.">
+        <Card title="����� ��������� ��� ������" description="������� ����� ��� �������� ��������� ��������.">
           <div className="space-y-3">
             {data.accountDistribution.map((row) => (
               <ProgressRow key={row.accountId} label={`${row.name} - ${row.code}`} value={row.total} secondary={formatCurrency(row.total)} max={Math.max(...data.accountDistribution.map((item) => item.total), 1)} currencyScale />
             ))}
           </div>
         </Card>
-        <Card title="توزيع المصروفات حسب مركز التكلفة" description="ربط فعلي مع مراكز التكلفة دون خلط مالي.">
+        <Card title="����� ��������� ��� ���� �������" description="��� ���� �� ����� ������� ��� ��� ����.">
           <div className="space-y-3">
             {data.costCenterDistribution.map((row) => (
               <ProgressRow key={row.costCenterId} label={`${row.name} - ${row.code}`} value={row.total} secondary={formatCurrency(row.total)} max={Math.max(...data.costCenterDistribution.map((item) => item.total), 1)} currencyScale />
             ))}
           </div>
         </Card>
-        <CaseListCard title="أعلى 10 ملفات علاجية تكلفة" rows={data.topCases.map((row) => ({ ...row, financialStatus: row.caseType }))} />
+        <CaseListCard title="���� 10 ����� ������ �����" rows={data.topCases.map((row) => ({ ...row, financialStatus: row.caseType }))} />
       </section>
-      <Card title="آخر الحركات المالية" description="أحدث الحركات المالية المرتبطة بملفات المرضى فقط.">
+      <Card title="��� ������� �������" description="���� ������� ������� �������� ������ ������ ���.">
         <div className="space-y-3">
           {data.recentTransactions.map((row) => (
             <div key={row.id} className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="font-black">{row.patientName || "حركة مالية"}</p>
+                  <p className="font-black">{row.patientName || "���� �����"}</p>
                   <p className="mt-1 text-sm text-[var(--muted)]">{row.account.name} - {row.account.code}</p>
-                  <p className="mt-1 text-sm text-[var(--muted)]">{row.costCenter?.name || "بدون مركز تكلفة"}</p>
+                  <p className="mt-1 text-sm text-[var(--muted)]">{row.costCenter?.name || "���� ���� �����"}</p>
                   {row.patientId ? (
                     <Link href={`/patients/${row.patientId}`} className="mt-2 inline-block text-sm font-bold text-[var(--accent-strong)]">
-                      فتح ملف المريض
+                      ��� ��� ������
                     </Link>
                   ) : null}
                 </div>
@@ -792,11 +775,11 @@ function FinanceSection({ data }: { data: FinanceData }) {
 
 function SearchSection({ results }: { results: SearchResult[] }) {
   if (!results.length) {
-    return <EmptyState title="لا توجد نتائج" description="جرّب البحث باسم المريض أو الهاتف أو المستشفى أو التشخيص أو الخدمة أو الدواء." />;
+    return <EmptyState title="�� ���� �����" description="���� ����� ���� ������ �� ������ �� �������� �� ������� �� ������ �� ������." />;
   }
 
   return (
-    <Card title="نتائج البحث" description="نتائج مباشرة من ملفات المرضى العلاجية.">
+    <Card title="����� �����" description="����� ������ �� ����� ������ ��������.">
       <div className="hidden space-y-3 lg:block">
         {results.map((row) => (
           <Link key={`${row.patientId}-${row.caseId}`} href={row.patientUrl} className="block rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4 transition-all hover:bg-[var(--surface)] hover:border-[var(--accent)]/50 hover:shadow-lg hover:shadow-[var(--accent)]/5">
@@ -807,9 +790,9 @@ function SearchSection({ results }: { results: SearchResult[] }) {
                 <p className="mt-1 text-sm text-[var(--muted)]">{row.hospital || row.phone || "-"}</p>
               </div>
               <div className="grid gap-2 sm:grid-cols-3">
-                <MiniStat title="الاعتماد" value={formatCurrency(row.totalApproved)} />
-                <MiniStat title="المصروف" value={formatCurrency(row.totalSpent)} />
-                <MiniStat title="المتبقي" value={formatCurrency(row.remaining)} />
+                <MiniStat title="��������" value={formatCurrency(row.totalApproved)} />
+                <MiniStat title="�������" value={formatCurrency(row.totalSpent)} />
+                <MiniStat title="�������" value={formatCurrency(row.remaining)} />
               </div>
             </div>
           </Link>
@@ -825,14 +808,14 @@ function SearchSection({ results }: { results: SearchResult[] }) {
             statusBadge={<span className="rounded-full bg-emerald-500/12 px-2 py-1 text-[10px] font-black text-emerald-300">{formatCurrency(row.remaining)}</span>}
             primaryAction={
               <Link href={row.patientUrl} className="rounded-xl bg-[var(--accent)] px-2.5 py-1.5 text-[10px] font-black text-slate-950">
-                فتح
+                ���
               </Link>
             }
             details={
               <div className="grid gap-2 sm:grid-cols-3">
-                <MiniStat title="الاعتماد" value={formatCurrency(row.totalApproved)} />
-                <MiniStat title="المصروف" value={formatCurrency(row.totalSpent)} />
-                <MiniStat title="المتبقي" value={formatCurrency(row.remaining)} />
+                <MiniStat title="��������" value={formatCurrency(row.totalApproved)} />
+                <MiniStat title="�������" value={formatCurrency(row.totalSpent)} />
+                <MiniStat title="�������" value={formatCurrency(row.remaining)} />
               </div>
             }
           />
@@ -930,9 +913,9 @@ function CaseListCard({
   rows: Array<{ id: number; patientId: number; patientName: string; caseType: string; approvedAmount: number; spentAmount: number; remainingAmount: number; financialStatus: string; hospital?: string | null }>;
 }) {
   return (
-    <Card title={title} description="مرتبطة بملف المريض مباشرة وقابلة للفتح.">
+    <Card title={title} description="������ ���� ������ ������ ������ �����.">
       {rows.length === 0 ? (
-        <EmptyState title="لا توجد نتائج" description="لا توجد حالات مطابقة لهذا القسم خلال الفترة الحالية." />
+        <EmptyState title="�� ���� �����" description="�� ���� ����� ������ ���� ����� ���� ������ �������." />
       ) : (
         <div className="space-y-3">
           {rows.map((row) => (
@@ -973,7 +956,7 @@ async function fetchSection<T>(url: string, signal?: AbortSignal): Promise<Async
       return {
         data: null,
         loading: false,
-        error: payload.error || "تعذر تحميل البيانات.",
+        error: payload.error || "���� ����� ��������.",
       };
     }
 
@@ -990,7 +973,7 @@ async function fetchSection<T>(url: string, signal?: AbortSignal): Promise<Async
     return {
       data: null,
       loading: false,
-      error: error instanceof Error ? error.message : "تعذر تحميل البيانات.",
+      error: error instanceof Error ? error.message : "���� ����� ��������.",
     };
   }
 }
@@ -1148,8 +1131,8 @@ function PrintHeader() {
           </div>
         </div>
         <div className="text-left text-sm">
-          <p><span className="text-[var(--muted)]">رقم المرجع:</span> {printId}</p>
-          <p className="mt-1"><span className="text-[var(--muted)]">تاريخ الطباعة:</span> {printDate}</p>
+          <p><span className="text-[var(--muted)]">��� ������:</span> {printId}</p>
+          <p className="mt-1"><span className="text-[var(--muted)]">����� �������:</span> {printDate}</p>
         </div>
       </div>
     </div>
@@ -1163,12 +1146,12 @@ function PrintFooter() {
     <div className="hidden print-only print-footer flex-col gap-4">
       <div className="flex items-center justify-between text-sm">
         <div className="text-center">
-          <p className="font-bold text-[var(--muted)] mb-4">توقيع المستلم</p>
+          <p className="font-bold text-[var(--muted)] mb-4">����� �������</p>
           {settings.signatureUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={settings.signatureUrl}
-              alt="توقيع"
+              alt="�����"
               className="h-14 w-auto object-contain mx-auto"
               onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
             />
@@ -1177,12 +1160,12 @@ function PrintFooter() {
           )}
         </div>
         <div className="text-center">
-          <p className="font-bold text-[var(--muted)] mb-4">الختم الرسمي</p>
+          <p className="font-bold text-[var(--muted)] mb-4">����� ������</p>
           {settings.stampUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={settings.stampUrl}
-              alt="ختم"
+              alt="���"
               className="h-14 w-auto object-contain mx-auto"
               onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
             />
@@ -1191,12 +1174,12 @@ function PrintFooter() {
           )}
         </div>
         <div className="text-center">
-          <p className="font-bold text-[var(--muted)] mb-4">توقيع المحاسب</p>
+          <p className="font-bold text-[var(--muted)] mb-4">����� �������</p>
           <p>___________________</p>
         </div>
       </div>
       {settings.contactPhone ? (
-        <p className="text-center text-xs text-[var(--muted)]">{settings.organizationName} · {settings.contactPhone}</p>
+        <p className="text-center text-xs text-[var(--muted)]">{settings.organizationName} � {settings.contactPhone}</p>
       ) : null}
     </div>
   );

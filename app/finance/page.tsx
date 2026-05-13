@@ -41,10 +41,7 @@ type FinanceSummaryPayload = {
       source: string;
       createdAt: string;
     }>;
-    distribution: Array<{
-      category: string;
-      total: number;
-    }>;
+    distribution: Array<{ category: string; total: number }>;
     alerts: Array<{
       id: number;
       caseId: number;
@@ -108,7 +105,7 @@ type FinanceSummaryResponse = {
 };
 
 const sectionFilters = [
-  { id: "all", label: "كل الحركات" },
+  { id: "all", label: "الكل" },
   { id: "patients", label: "المرضى" },
   { id: "pharmacy", label: "الصيدلية" },
   { id: "services", label: "الخدمات" },
@@ -120,18 +117,10 @@ export default function FinancePage() {
   const [summary, setSummary] = useState<FinanceSummaryPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [transactionFilter, setTransactionFilter] =
-    useState<(typeof sectionFilters)[number]["id"]>("all");
+  const [transactionFilter, setTransactionFilter] = useState<(typeof sectionFilters)[number]["id"]>("all");
   const [transactionPage, setTransactionPage] = useState(1);
-  const [transactionMeta, setTransactionMeta] = useState({
-    page: 1,
-    take: 8,
-    total: 0,
-    totalPages: 1,
-  });
-  const summaryCacheRef = useRef(
-    new Map<string, { data: FinanceSummaryPayload; meta: typeof transactionMeta }>(),
-  );
+  const [transactionMeta, setTransactionMeta] = useState({ page: 1, take: 8, total: 0, totalPages: 1 });
+  const summaryCacheRef = useRef(new Map<string, { data: FinanceSummaryPayload; meta: typeof transactionMeta }>());
 
   const canExport = !!user && canUserPerform(user, "finance", "export");
 
@@ -161,15 +150,10 @@ export default function FinancePage() {
         method: "GET",
         cache: "no-store",
         credentials: "same-origin",
-        headers: {
-          Accept: "application/json; charset=utf-8",
-        },
       });
 
       const payload = (await response.json()) as FinanceSummaryResponse;
-      if (!response.ok || !payload.data) {
-        throw new Error(payload.error || "تعذر تحميل لوحة المالية.");
-      }
+      if (!response.ok || !payload.data) throw new Error(payload.error || "تعذر تحميل لوحة المالية.");
 
       setSummary(payload.data);
       const nextMeta = {
@@ -193,174 +177,86 @@ export default function FinancePage() {
 
   return (
     <ProtectedPage section="finance">
-      <div className="page-shell space-y-5">
-        <section className="hero-panel p-4 lg:p-6">
-          <p className="text-sm font-bold text-[var(--accent-strong)]">الإدارة المالية</p>
-          <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <h1 className="text-2xl font-black md:text-4xl">لوحة مالية مترابطة مع المرضى والخدمات والصيدلية</h1>
-              <p className="mt-3 max-w-4xl text-sm leading-6 text-[var(--muted)] compact-clamp-2">
-                متابعة الإيرادات والمصروفات والحركات المالية حسب الصلاحيات
-                دون خلط بين المرضى والصيدلية والخدمات والسجناء.
-              </p>
-            </div>
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={() => void loadSummary(transactionFilter, transactionPage, true)}
-                className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2.5 text-sm font-bold text-[var(--text-primary)]"
+      <div className="page-shell space-y-3">
+        {/* COMPACT HEADER */}
+        <section className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <h1 className="text-xl font-black md:text-3xl">المالية المترابطة</h1>
+            <p className="mt-1 text-xs text-[var(--text-muted)] compact-clamp-1">إدارة مالية شاملة وسريعة.</p>
+          </div>
+          <div className="flex gap-2 shrink-0">
+            <button
+              onClick={() => void loadSummary(transactionFilter, transactionPage, true)}
+              className="flex-1 lg:flex-none justify-center rounded-xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2 text-xs font-black transition hover:border-[var(--accent)]/40 active:scale-95"
+            >
+              تحديث
+            </button>
+            {canExport && (
+              <Link
+                href="/reports"
+                className="flex-1 lg:flex-none flex items-center justify-center rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-black text-slate-950 shadow-[0_4px_12px_var(--accent-ring)] transition hover:brightness-110 active:scale-95"
               >
-                تحديث البيانات
-              </button>
-              {canExport ? (
-                <Link
-                  href="/reports"
-                  className="rounded-2xl bg-[var(--accent)] px-4 py-2.5 text-sm font-black text-slate-950"
-                >
-                  التقارير المالية
-                </Link>
-              ) : null}
-            </div>
+                التقارير
+              </Link>
+            )}
           </div>
         </section>
 
-        {loading ? <LoadingBlock label="جارٍ تحميل لوحة المالية..." /> : null}
-        {error ? (
-          <div className="rounded-[1.6rem] border border-red-500/25 bg-red-500/10 px-5 py-4 text-sm text-red-200">
-            {error}
-          </div>
-        ) : null}
+        {loading ? <LoadingBlock label="جارٍ التحميل..." /> : null}
+        {error ? <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-3 text-xs font-bold text-rose-300">{error}</div> : null}
 
         {summary ? (
           <>
-            <section className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-2xl font-black">مالية المرضى</h2>
-              </div>
-              <div className="grid grid-cols-2 gap-2 md:grid-cols-2 xl:grid-cols-6">
-                <MetricCard title="إجمالي الاعتمادات" value={formatCurrency(summary.patients.approved)} />
-                <MetricCard title="إجمالي المصروفات" value={formatCurrency(summary.patients.spent)} />
-                <MetricCard title="المتبقي" value={formatCurrency(summary.patients.remaining)} />
+            {/* PATIENTS FINANCE ACCORDION */}
+            <details className="group rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] shadow-sm" open>
+              <summary className="flex cursor-pointer items-center justify-between p-3.5 marker:hidden">
+                <span className="text-xs font-black text-[var(--text-primary)]">ملخص مالية المرضى</span>
+                <svg viewBox="0 0 24 24" className="h-4.5 w-4.5 text-[var(--text-muted)] transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+              </summary>
+              <div className="border-t border-[var(--border-color)] bg-[var(--surface-1)] p-3 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+                <MetricCard title="الاعتمادات" value={formatCurrency(summary.patients.approved)} accent="sky" />
+                <MetricCard title="المصروفات" value={formatCurrency(summary.patients.spent)} accent="rose" />
+                <MetricCard title="المتبقي" value={formatCurrency(summary.patients.remaining)} accent="emerald" />
                 <MetricCard title="تجاوز السقف" value={String(summary.patients.casesOverLimit)} />
-                <MetricCard title="قريبة من الانتهاء" value={String(summary.patients.casesNearLimit)} />
+                <MetricCard title="قاربت على الانتهاء" value={String(summary.patients.casesNearLimit)} />
                 <MetricCard title="عدد الاعتمادات" value={String(summary.patients.approvalCount)} />
               </div>
-            </section>
+            </details>
 
-            <section className="grid gap-5 xl:grid-cols-[1.05fr_0.95fr]">
-              <Card title="طھظ†ط¨ظٹظ‡ط§طھ ط§ظ„ظ…ط±ط¶ظ‰" description="ط§ظ„ط­ط§ظ„ط§طھ ط§ظ„طھظٹ طھط¬ط§ظˆط²طھ ط§ظ„ط³ظ‚ظپ ط£ظˆ ظ‚ط§ط±ط¨طھ ط¹ظ„ظ‰ ط§ظ†طھظ‡ط§ط، ط§ظ„ط§ط¹طھظ…ط§ط¯.">
+            {/* ALERTS & RECENT COMPACT */}
+            <section className="grid gap-3 lg:grid-cols-2">
+              <Card title="تنبيهات حرجة">
                 {summary.patients.alerts.length === 0 ? (
-                  <EmptyState title="ظ„ط§ طھظˆط¬ط¯ طھظ†ط¨ظٹظ‡ط§طھ ط­ط±ط¬ط©" description="ظƒظ„ ط§ظ„ط­ط§ظ„ط§طھ ط§ظ„ظ…ط§ظ„ظٹط© ط¶ظ…ظ† ط§ظ„ظˆط¶ط¹ ط§ظ„ط·ط¨ظٹط¹ظٹ ط­ط§ظ„ظٹظ‹ط§." />
+                  <EmptyState title="لا توجد تنبيهات" description="كل شيء على ما يرام." />
                 ) : (
-                  <div className="space-y-3">
+                  <div className="grid gap-2">
                     {summary.patients.alerts.map((alert) => (
-                      <Link
-                        key={`${alert.caseId}-${alert.type}`}
-                        href={`/patients/${alert.id}`}
-                        className={`block rounded-[1.3rem] border px-4 py-4 ${
-                          alert.type === "danger"
-                            ? "border-red-500/25 bg-red-500/10 text-red-100"
-                            : "border-amber-400/25 bg-amber-400/10 text-amber-100"
-                        }`}
-                      >
-                        <p className="font-black">{alert.patientName}</p>
-                        <p className="mt-1 text-sm">{alert.caseLabel}</p>
-                        <p className="mt-2 text-sm">{alert.message}</p>
+                      <Link key={`${alert.caseId}-${alert.type}`} href={`/patients/${alert.id}`} className={`flex items-center justify-between rounded-xl border p-2.5 ${alert.type === "danger" ? "border-rose-500/30 bg-rose-500/10" : "border-amber-400/30 bg-amber-400/10"}`}>
+                        <div className="min-w-0">
+                          <p className={`truncate text-xs font-black ${alert.type === "danger" ? "text-rose-400" : "text-amber-400"}`}>{alert.patientName}</p>
+                          <p className="truncate text-[9px] opacity-80">{alert.message}</p>
+                        </div>
+                        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 opacity-50 rtl:rotate-180" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
                       </Link>
                     ))}
                   </div>
                 )}
               </Card>
 
-              <Card title="طھظˆط²ظٹط¹ ط§ظ„ظ…طµط±ظˆظپط§طھ" description="ط¥ط¬ظ…ط§ظ„ظٹ ظ…طµط±ظˆظپط§طھ ط§ظ„ظ…ط±ط¶ظ‰ ط­ط³ط¨ ط§ظ„طھطµظ†ظٹظپ ط§ظ„ظ…ط§ظ„ظٹ.">
-                {summary.patients.distribution.length === 0 ? (
-                  <EmptyState title="ظ„ط§ ظٹظˆط¬ط¯ طھظˆط²ظٹط¹ ط¨ط¹ط¯" description="ط³ظٹط¸ظ‡ط± ط§ظ„طھظˆط²ظٹط¹ ط¨ط¹ط¯ ط¥ظ†ط´ط§ط، ظ…طµط±ظˆظپط§طھ ظˆط®ط¯ظ…ط§طھ ظ…ط±طھط¨ط·ط© ط¨ط§ظ„ط­ط§ظ„ط§طھ." />
-                ) : (
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {summary.patients.distribution.map((row) => (
-                      <div key={row.category} className="rounded-[1.3rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
-                        <p className="text-sm text-[var(--muted)]">{translateCategory(row.category)}</p>
-                        <p className="mt-2 text-xl font-black">{formatCurrency(row.total)}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </Card>
-            </section>
-
-            <section className="grid gap-5 xl:grid-cols-[1fr_1fr]">
-              <Card title="ط¢ط®ط± ظ…طµط±ظˆظپط§طھ ط§ظ„ظ…ط±ط¶ظ‰" description="ظƒظ„ ظ…طµط±ظˆظپ ظ‚ط§ط¨ظ„ ظ„ظ„ظˆطµظˆظ„ ط¥ظ„ظ‰ ظ…ظ„ظپ ط§ظ„ظ…ط±ظٹط¶ ظ…ط¨ط§ط´ط±ط©.">
+              <Card title="آخر المصروفات">
                 {summary.patients.recentExpenses.length === 0 ? (
-                  <EmptyState title="ظ„ط§ طھظˆط¬ط¯ ظ…طµط±ظˆظپط§طھ" description="ط³طھط¸ظ‡ط± ظ‡ظ†ط§ ط¢ط®ط± ط§ظ„ظ…طµط±ظˆظپط§طھ ط§ظ„ظ…ط±طھط¨ط·ط© ط¨ظ…ظ„ظپط§طھ ط§ظ„ظ…ط±ط¶ظ‰." />
+                   <EmptyState title="لا يوجد" description="" />
                 ) : (
-                  <div className="space-y-3">
-                    {summary.patients.recentExpenses.map((expense) => (
+                  <div className="grid gap-2">
+                    {summary.patients.recentExpenses.slice(0, 4).map((expense) => (
                       <MobileListCard
                         key={expense.id}
                         title={expense.patientName}
-                        subtitle={`${expense.description} ï؟½ ${translateCategory(expense.category)}`}
-                        meta={`${formatDate(expense.createdAt)} ï؟½ ${expense.source}`}
-                        statusBadge={<span className="rounded-full bg-sky-500/12 px-2 py-1 text-[10px] font-black text-sky-300">{formatCurrency(expense.total)}</span>}
+                        subtitle={expense.description}
+                        meta={formatDate(expense.createdAt)}
+                        statusBadge={<span className="text-[10px] font-black text-rose-400">{formatCurrency(expense.total)}</span>}
                         primaryAction={
-                          <Link href={`/patients/${expense.patientId}`} className="rounded-xl bg-[var(--accent)] px-2.5 py-1.5 text-[10px] font-black text-slate-950">
-                            ï؟½ï؟½ï؟½
-                          </Link>
-                        }
-                        details={
-                          <div className="space-y-3">
-                            <div className="grid grid-cols-2 gap-2">
-                              <InfoBlock label="ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½" value={String(expense.quantity)} />
-                              <InfoBlock label="ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½" value={formatCurrency(expense.total)} />
-                            </div>
-                            <div className="flex flex-wrap gap-2">
-                              <Link href={`/patients/${expense.patientId}`} className="text-xs font-bold text-[var(--accent-strong)]">
-                                ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½
-                              </Link>
-                              <Link href={`/patients/${expense.patientId}?tab=report&invoice=1`} className="text-xs font-bold text-[var(--accent)]">
-                                ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½
-                              </Link>
-                            </div>
-                          </div>
-                        }
-                      />
-                    ))}
-                  </div>
-                )}
-              </Card>
-
-              <Card title="ط§ظ„ط­ط§ظ„ط§طھ ط§ظ„ط£ط­ط¯ط«" description="ظ…ظ„ط®طµ ط³ط±ظٹط¹ ظ„ط¢ط®ط± ط§ظ„ط­ط§ظ„ط§طھ ط§ظ„ط¹ظ„ط§ط¬ظٹط© ظˆط­ط±ظƒطھظ‡ط§ ط§ظ„ظ…ط§ظ„ظٹط©.">
-                {summary.patients.recentCases.length === 0 ? (
-                  <EmptyState title="ظ„ط§ طھظˆط¬ط¯ ط­ط§ظ„ط§طھ" description="ط³ظٹط¸ظ‡ط± ظ‡ظ†ط§ ط¢ط®ط± ظ…ظ„ظپط§طھ ط§ظ„ظ…ط±ط¶ظ‰ ط§ظ„ظ…ط±طھط¨ط·ط© ط¨ظ…ط§ظ„ظٹط© ظپط¹ظ„ظٹط©." />
-                ) : (
-                  <div className="space-y-3">
-                    {summary.patients.recentCases.map((patientCase) => (
-                      <MobileListCard
-                        key={patientCase.id}
-                        title={patientCase.patientName}
-                        subtitle={patientCase.caseType}
-                        meta={`ï؟½ï؟½ï؟½ï؟½ï؟½ ${formatCurrency(patientCase.spent)}`}
-                        statusBadge={<span className="rounded-full bg-emerald-500/12 px-2 py-1 text-[10px] font-black text-emerald-300">{formatCurrency(patientCase.remaining)}</span>}
-                        primaryAction={
-                          <Link href={`/patients/${patientCase.patientId}`} className="rounded-xl bg-[var(--accent)] px-2.5 py-1.5 text-[10px] font-black text-slate-950">
-                            ï؟½ï؟½ï؟½
-                          </Link>
-                        }
-                        details={
-                          <div className="space-y-3">
-                            <div className="grid grid-cols-3 gap-2">
-                              <InfoBlock label="ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½" value={formatCurrency(patientCase.approved)} />
-                              <InfoBlock label="ï؟½ï؟½ï؟½ï؟½ï؟½" value={formatCurrency(patientCase.spent)} />
-                              <InfoBlock label="ï؟½ï؟½ï؟½ï؟½ï؟½" value={formatCurrency(patientCase.remaining)} />
-                            </div>
-                            <div className="flex flex-wrap gap-2">
-                              <Link href={`/patients/${patientCase.patientId}`} className="text-xs font-bold text-[var(--accent-strong)]">
-                                ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½
-                              </Link>
-                              <Link href={`/patients/${patientCase.patientId}?tab=report&invoice=1`} className="text-xs font-bold text-[var(--accent)]">
-                                ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½
-                              </Link>
-                            </div>
-                          </div>
+                           <Link href={`/patients/${expense.patientId}`} className="rounded-[0.85rem] bg-[var(--surface-3)] px-2.5 py-1 text-[9px] font-bold text-[var(--text-primary)]">عرض</Link>
                         }
                       />
                     ))}
@@ -369,204 +265,58 @@ export default function FinancePage() {
               </Card>
             </section>
 
-            <section className="grid gap-5 xl:grid-cols-[0.8fr_1.2fr]">
-              <Card title="ظ…ط§ظ„ظٹط© ط§ظ„ط³ط¬ظ†ط§ط،" description="طھط¸ظ‡ط± ظ…ظ†ظپطµظ„ط© طھظ…ط§ظ…ظ‹ط§ ط¹ظ† ظ…ط§ظ„ظٹط© ط§ظ„ظ…ط±ط¶ظ‰ ط¹ظ†ط¯ ظˆط¬ظˆط¯ ط¨ظٹط§ظ†ط§طھ.">
-                {!summary.prisoners ? (
-                  <EmptyState title="ظ„ط§ طھظˆط¬ط¯ ط¨ظٹط§ظ†ط§طھ ط³ط¬ظˆظ†" description="ظ„ظ… ظٹطھظ… ط§ظ„ط¹ط«ظˆط± ط¹ظ„ظ‰ ط¨ظٹط§ظ†ط§طھ ظ…ط§ظ„ظٹط© ظ…ط±طھط¨ط·ط© ط¨ط§ظ„ط³ط¬ظ†ط§ط، ط­ط§ظ„ظٹظ‹ط§." />
-                ) : (
-                  <div className="space-y-4">
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <MetricCard title="ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ط§ط¹طھظ…ط§ط¯" value={formatCurrency(summary.prisoners.approved)} compact />
-                      <MetricCard title="ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ظ…طµط±ظˆظپ" value={formatCurrency(summary.prisoners.spent)} compact />
-                      <MetricCard title="ط§ظ„ظ…طھط¨ظ‚ظٹ" value={formatCurrency(summary.prisoners.remaining)} compact />
-                    </div>
-                    <div className="space-y-3">
-                      {summary.prisoners.recent.map((prisoner) => (
-                        <MobileListCard
-                          key={prisoner.id}
-                          title={prisoner.name}
-                          subtitle="ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½"
-                          meta={`ï؟½ï؟½ï؟½ï؟½ï؟½ ${formatCurrency(prisoner.spent)}`}
-                          statusBadge={<span className="rounded-full bg-emerald-500/12 px-2 py-1 text-[10px] font-black text-emerald-300">{formatCurrency(prisoner.remaining)}</span>}
-                          primaryAction={
-                            <Link href={`/prisoners/${prisoner.id}`} className="rounded-xl bg-[var(--accent)] px-2.5 py-1.5 text-[10px] font-black text-slate-950">
-                              ï؟½ï؟½ï؟½
-                            </Link>
-                          }
-                          details={
-                            <div className="grid grid-cols-3 gap-2">
-                              <InfoBlock label="ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½" value={formatCurrency(prisoner.approved)} />
-                              <InfoBlock label="ï؟½ï؟½ï؟½ï؟½ï؟½" value={formatCurrency(prisoner.spent)} />
-                              <InfoBlock label="ï؟½ï؟½ï؟½ï؟½ï؟½" value={formatCurrency(prisoner.remaining)} />
-                            </div>
-                          }
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </Card>
-
-              <Card title="ط§ظ„ظ…ط§ظ„ظٹط© ط§ظ„ط¹ط§ظ…ط©" description="ظ…ظ„ط®طµ ط§ظ„ط¥ظ†ظپط§ظ‚ ط§ظ„ط¹ط§ظ… ط؛ظٹط± ط§ظ„ظ…ط±طھط¨ط· ظ…ط¨ط§ط´ط±ط© ط¨ظ…ظ„ظپ ظ…ط±ظٹط¶.">
-                {!summary.general.hasData ? (
-                  <EmptyState title="ظ„ط§ طھظˆط¬ط¯ ط¨ظٹط§ظ†ط§طھ ط¹ط§ظ…ط©" description="ظ„ط§ طھظˆط¬ط¯ ط­ط±ظƒط§طھ ظ…ط§ظ„ظٹط© ط¹ط§ظ…ط© ظƒط§ظپظٹط© ظ„ط¹ط±ط¶ ظ…ظ„ط®طµ ظ…ظ†ظپطµظ„ ط­ط§ظ„ظٹظ‹ط§." />
-                ) : (
-                  <div className="grid gap-4 md:grid-cols-3">
-                    <MetricCard title="ط§ظ„طµط±ظپ ط§ظ„ظ…ط¨ط§ط´ط± ظ…ظ† ط§ظ„طµظٹط¯ظ„ظٹط©" value={formatCurrency(summary.general.pharmacyDirectSpent)} compact />
-                    <MetricCard title="ط§ظ„ط¹ظ„ط§ط¬ ط§ظ„ط®ط§ط±ط¬ظٹ" value={formatCurrency(summary.general.externalTreatmentSpent)} compact />
-                    <MetricCard title="ط§ظ„ظ…ط³طھظ„ط²ظ…ط§طھ" value={formatCurrency(summary.general.suppliesSpent)} compact />
-                  </div>
-                )}
-              </Card>
-            </section>
-
-            <Card title="ط¢ط®ط± ط§ظ„ط­ط±ظƒط§طھ ط§ظ„ظ…ط§ظ„ظٹط©" description="ظپظ„طھط±ط© ط³ط±ظٹط¹ط© ط¨ظٹظ† ط§ظ„ظ…ط±ط¶ظ‰ ظˆط§ظ„طµظٹط¯ظ„ظٹط© ظˆط§ظ„ط®ط¯ظ…ط§طھ ظˆط§ظ„ط¹ط§ظ… ظ…ط¹ pagination ظˆط§ط¶ط­.">
-              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap gap-3">
-                  {sectionFilters.map((filter) => (
-                    <button
-                      key={filter.id}
-                      type="button"
-                      onClick={() => {
-                        setTransactionFilter(filter.id);
-                        setTransactionPage(1);
-                      }}
-                      className={`rounded-full px-4 py-2 text-sm font-bold ${
-                        transactionFilter === filter.id
-                          ? "bg-[var(--accent)] text-slate-950"
-                          : "border border-[var(--border-color)] bg-[var(--surface-2)] text-[var(--text-primary)]"
-                      }`}
-                    >
-                      {filter.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="text-sm text-[var(--muted)]">
-                  ط§ظ„ط¥ط¬ظ…ط§ظ„ظٹ: <span className="font-black text-[var(--text-primary)]">{transactionMeta.total}</span>
-                  {" آ· "}
-                  ط§ظ„طµظپط­ط©: <span className="font-black text-[var(--text-primary)]">{transactionMeta.page}/{transactionMeta.totalPages}</span>
-                </div>
+            {/* TRANSACTIONS FILTER */}
+            <Card title="حركة الحسابات">
+              <div className="mb-3 flex overflow-x-auto no-scrollbar gap-2 pb-1">
+                {sectionFilters.map((filter) => (
+                  <button
+                    key={filter.id}
+                    onClick={() => { setTransactionFilter(filter.id); setTransactionPage(1); }}
+                    className={`shrink-0 rounded-[1rem] px-3.5 py-1.5 text-[10px] font-black transition-colors ${
+                      transactionFilter === filter.id ? "bg-[var(--accent)] text-slate-950" : "border border-[var(--border-color)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:bg-[var(--surface-3)]"
+                    }`}
+                  >
+                    {filter.label}
+                  </button>
+                ))}
               </div>
 
               {summary.recentTransactions.length === 0 ? (
-                <EmptyState title="ظ„ط§ طھظˆط¬ط¯ ط­ط±ظƒط§طھ" description="ظ„ظ… ظٹطھظ… ط§ظ„ط¹ط«ظˆط± ط¹ظ„ظ‰ ط­ط±ظƒط§طھ ظ…ط§ظ„ظٹط© ط¶ظ…ظ† ظ‡ط°ط§ ط§ظ„ظپظ„طھط±." />
+                <EmptyState title="لا يوجد حركات مالية" description="" />
               ) : (
-                <>
-                  <>
-                    <div className="hidden lg:block">
-                      <DataTable
-                        columns={[
-                          { key: "details", label: "ط§ظ„طھظپط§طµظٹظ„", align: "right" },
-                          { key: "account", label: "ط§ظ„ط­ط³ط§ط¨", align: "right" },
-                          { key: "amount", label: "ط§ظ„ظ…ط¨ظ„ط؛", align: "right" },
-                          { key: "actions", label: "ط§ظ„ط¥ط¬ط±ط§ط،ط§طھ", align: "right" },
-                        ]}
-                      >
-                        {summary.recentTransactions.map((transaction) => {
-                          const patientHref = transaction.patientId ? `/patients/${transaction.patientId}` : null;
-                          const prisonerHref =
-                            transaction.section === "general" && transaction.entityType?.toLowerCase() === "prisoner"
-                              ? `/prisoners/${transaction.entityId}`
-                              : null;
-                          const href = patientHref || prisonerHref;
+                <div className="grid gap-2">
+                  {summary.recentTransactions.map((transaction) => {
+                     const patientHref = transaction.patientId ? `/patients/${transaction.patientId}` : null;
+                     const prisonerHref = transaction.section === "general" && transaction.entityType?.toLowerCase() === "prisoner" ? `/prisoners/${transaction.entityId}` : null;
+                     const href = patientHref || prisonerHref;
 
-                          return (
-                            <tr key={transaction.id} className="border-b border-[var(--border-color)]/70 align-top last:border-b-0 hover:bg-white/5 transition-colors">
-                              <td className="px-4 py-4">
-                                <p className="font-black text-[var(--text-primary)]">{transaction.label || transaction.notes || "ط­ط±ظƒط© ظ…ط§ظ„ظٹط©"}</p>
-                                <p className="mt-1 text-xs text-[var(--muted)]">
-                                  {transaction.patientName || "ط­ط±ظƒط© ط¹ط§ظ…ط©"} آ· {sectionLabel(transaction.section)}
-                                </p>
-                              </td>
-                              <td className="px-4 py-4">
-                                <p className="font-bold text-[var(--text-primary)]">{transaction.account.name}</p>
-                                <p className="mt-1 text-xs text-[var(--muted)]">
-                                  {transaction.account.code}
-                                  {transaction.costCenter ? ` آ· ${transaction.costCenter.name}` : ""}
-                                </p>
-                              </td>
-                              <td className="px-4 py-4 text-left">
-                                <p className="font-black text-[var(--accent-strong)]">{formatCurrency(transaction.amount)}</p>
-                                <p className="mt-1 text-xs text-[var(--muted)]">{formatDate(transaction.date)}</p>
-                              </td>
-                              <td className="px-4 py-4">
-                                {href ? (
-                                  <div className="flex flex-wrap gap-2">
-                                    <Link href={href} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-2 text-xs font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-4)]">
-                                      {patientHref ? "ظپطھط­ ط§ظ„ظ…ظ„ظپ" : "ظپطھط­ ط§ظ„ط³ط¬ظ„"}
-                                    </Link>
-                                    {patientHref ? (
-                                      <Link href={`${patientHref}?tab=report&invoice=1`} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-2 text-xs font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-4)]">
-                                        ظپطھط­ ط§ظ„ظپط§طھظˆط±ط©
-                                      </Link>
-                                    ) : null}
-                                  </div>
-                                ) : null}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </DataTable>
-                    </div>
-                    <div className="grid gap-4 lg:hidden">
-                      {summary.recentTransactions.map((transaction) => {
-                        const patientHref = transaction.patientId ? `/patients/${transaction.patientId}` : null;
-                        const prisonerHref =
-                          transaction.section === "general" && transaction.entityType?.toLowerCase() === "prisoner"
-                            ? `/prisoners/${transaction.entityId}`
-                            : null;
-                        const href = patientHref || prisonerHref;
-
-                        return (
-                          <MobileListCard
-                            key={transaction.id}
-                            title={transaction.label || transaction.notes || "ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½"}
-                            subtitle={`${transaction.patientName || "ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½"} ï؟½ ${sectionLabel(transaction.section)}`}
-                            meta={`${transaction.account.name} ï؟½ ${transaction.account.code}`}
-                            statusBadge={<span className="rounded-full bg-sky-500/12 px-2 py-1 text-[10px] font-black text-sky-300">{formatCurrency(transaction.amount)}</span>}
-                            primaryAction={
-                              href ? (
-                                <Link href={href} className="rounded-xl bg-[var(--accent)] px-2.5 py-1.5 text-[10px] font-black text-slate-950">
-                                  {patientHref ? "ï؟½ï؟½ï؟½" : "ï؟½ï؟½ï؟½"}
-                                </Link>
-                              ) : undefined
-                            }
-                            details={
-                              <div className="space-y-3">
-                                <InfoBlock label="ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½" value={formatDate(transaction.date)} />
-                                {transaction.costCenter ? (
-                                  <InfoBlock label="ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½" value={transaction.costCenter.name} />
-                                ) : null}
-                                {href ? (
-                                  <div className="flex flex-wrap gap-2">
-                                    <Link href={href} className="text-xs font-bold text-[var(--accent-strong)]">
-                                      {patientHref ? "ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½" : "ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½"}
-                                    </Link>
-                                    {patientHref ? (
-                                      <Link href={`${patientHref}?tab=report&invoice=1`} className="text-xs font-bold text-[var(--accent)]">
-                                        ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½
-                                      </Link>
-                                    ) : null}
-                                  </div>
-                                ) : null}
-                              </div>
-                            }
-                          />
-                        );
-                      })}
-                    </div>
-                  </>
-                  <PaginationControls
-                    page={transactionMeta.page}
-                    totalPages={transactionMeta.totalPages}
-                    totalItems={transactionMeta.total}
-                    rangeStart={transactionMeta.total === 0 ? 0 : (transactionMeta.page - 1) * transactionMeta.take + 1}
-                    rangeEnd={Math.min(transactionMeta.page * transactionMeta.take, transactionMeta.total)}
-                    onPageChange={setTransactionPage}
-                    onNext={() => setTransactionPage((current) => Math.min(current + 1, transactionMeta.totalPages))}
-                    onPrevious={() => setTransactionPage((current) => Math.max(current - 1, 1))}
-                  />
-                </>
+                    return (
+                      <MobileListCard
+                        key={transaction.id}
+                        title={transaction.label || transaction.notes || "حركة مالية"}
+                        subtitle={`${transaction.patientName || "عام"} • ${transaction.account.name}`}
+                        meta={formatDate(transaction.date)}
+                        statusBadge={<span className="text-[10px] font-black text-sky-400">{formatCurrency(transaction.amount)}</span>}
+                        primaryAction={
+                          href ? <Link href={href} className="rounded-[0.85rem] bg-[var(--surface-3)] px-2.5 py-1 text-[9px] font-bold">السجل</Link> : undefined
+                        }
+                      />
+                    );
+                  })}
+                  
+                  <div className="pt-2">
+                    <PaginationControls
+                      page={transactionMeta.page}
+                      totalPages={transactionMeta.totalPages}
+                      totalItems={transactionMeta.total}
+                      rangeStart={transactionMeta.total === 0 ? 0 : (transactionMeta.page - 1) * transactionMeta.take + 1}
+                      rangeEnd={Math.min(transactionMeta.page * transactionMeta.take, transactionMeta.total)}
+                      onPageChange={setTransactionPage}
+                      onNext={() => setTransactionPage((current) => Math.min(current + 1, transactionMeta.totalPages))}
+                      onPrevious={() => setTransactionPage((current) => Math.max(current - 1, 1))}
+                    />
+                  </div>
+                </div>
               )}
             </Card>
           </>
@@ -576,87 +326,49 @@ export default function FinancePage() {
   );
 }
 
-function Card({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description: string;
-  children: ReactNode;
-}) {
+function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="glass-panel p-4 sm:p-5 lg:p-6">
-      <div className="mb-5">
-        <h2 className="text-lg font-black sm:text-2xl">{title}</h2>
-        <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{description}</p>
-      </div>
-      <div className="space-y-4">{children}</div>
-    </section>
-  );
-}
-
-function MetricCard({
-  title,
-  value,
-  compact = false,
-}: {
-  title: string;
-  value: string;
-  compact?: boolean;
-}) {
-  return (
-    <div className={`glass-panel ${compact ? "p-3.5" : "p-4"}`}>
-      <p className="text-[11px] text-[var(--muted)] compact-clamp-2">{title}</p>
-      <h3 className={`mt-2 font-black ${compact ? "text-base sm:text-lg" : "text-lg sm:text-2xl"}`}>{value}</h3>
+    <div className="rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-1)] p-3 shadow-sm">
+      <h2 className="mb-3 text-xs font-black text-[var(--text-primary)]">{title}</h2>
+      {children}
     </div>
   );
 }
 
-function InfoBlock({ label, value }: { label: string; value: string }) {
+function MetricCard({ title, value, accent }: { title: string; value: string; accent?: "emerald" | "rose" | "sky" | "violet" }) {
+  const colorMap: Record<string, string> = {
+    emerald: "text-emerald-400",
+    rose: "text-rose-400",
+    sky: "text-sky-400",
+    violet: "text-violet-400",
+  };
+  const colorClass = accent ? colorMap[accent] : "text-[var(--text-primary)]";
+  
   return (
-    <div className="rounded-[1rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-3 py-2.5">
-      <p className="text-[11px] text-[var(--muted)]">{label}</p>
-      <p className="mt-1 compact-clamp-2 text-sm font-black">{value}</p>
+    <div className="rounded-xl bg-[var(--surface-2)] p-2">
+      <p className="text-[8px] text-[var(--text-muted)] compact-clamp-1">{title}</p>
+      <h3 className={`mt-0.5 text-xs font-black sm:text-sm ${colorClass}`}>{value}</h3>
     </div>
   );
 }
 
 function translateCategory(category: string) {
   const normalized = category.trim().toLowerCase();
-  if (normalized.includes("lab")) return "ظپط­ظˆطµط§طھ";
-  if (normalized.includes("radio")) return "ط£ط´ط¹ط©";
-  if (normalized.includes("medic")) return "ط£ط¯ظˆظٹط©";
-  if (normalized.includes("surg")) return "ط¹ظ…ظ„ظٹط§طھ";
-  if (normalized.includes("emer")) return "ط·ظˆط§ط±ط¦";
-  if (normalized.includes("compan")) return "ظ…ط±ط§ظپظ‚";
-  if (normalized.includes("admin")) return "ط¥ط¯ط§ط±ظٹ";
-  if (normalized.includes("trans")) return "ظ†ظ‚ظ„";
-  return "ظ…طµط±ظˆظپط§طھ ط£ط®ط±ظ‰";
-}
-
-function sectionLabel(section: FinanceSummaryPayload["recentTransactions"][number]["section"]) {
-  if (section === "patients") return "ط§ظ„ظ…ط±ط¶ظ‰";
-  if (section === "pharmacy") return "ط§ظ„طµظٹط¯ظ„ظٹط©";
-  if (section === "services") return "ط§ظ„ط®ط¯ظ…ط§طھ";
-  return "ط¹ط§ظ…";
+  if (normalized.includes("lab")) return "فحوصات";
+  if (normalized.includes("radio")) return "أشعة";
+  if (normalized.includes("medic")) return "أدوية";
+  if (normalized.includes("surg")) return "عمليات";
+  if (normalized.includes("emer")) return "طوارئ";
+  if (normalized.includes("compan")) return "مرافق";
+  if (normalized.includes("admin")) return "إداري";
+  if (normalized.includes("trans")) return "نقل";
+  return "أخرى";
 }
 
 function formatCurrency(value: number) {
-  return new Intl.NumberFormat("ar-YE", {
-    style: "currency",
-    currency: "YER",
-    maximumFractionDigits: 0,
-  }).format(value || 0);
+  return new Intl.NumberFormat("ar-YE", { style: "currency", currency: "YER", maximumFractionDigits: 0 }).format(value || 0);
 }
 
 function formatDate(value: string) {
-  return new Date(value).toLocaleString("ar-YE", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return new Date(value).toLocaleString("ar-YE", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
-

@@ -27,7 +27,6 @@ export default function Home() {
 
   useEffect(() => {
     let active = true;
-
     const loadPatients = async () => {
       try {
         const records = await fetchPatients();
@@ -37,17 +36,11 @@ export default function Home() {
         if (!active) return;
         setPatients([]);
       } finally {
-        if (active) {
-          setPatientsReady(true);
-        }
+        if (active) setPatientsReady(true);
       }
     };
-
     void loadPatients();
-
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, []);
 
   const quickSections: AppSection[] = user
@@ -77,191 +70,195 @@ export default function Home() {
 
   return (
     <ProtectedPage section="dashboard">
-      <div className="page-shell space-y-4 sm:space-y-6">
-        <section className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
-          <div className="hero-panel p-4 sm:p-5 lg:p-6">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[11px] font-black uppercase tracking-[0.24em] text-[var(--accent-strong)]">
-                  M.GH.AL ERP
-                </p>
-                <h1 className="mt-2 text-xl font-black sm:text-2xl lg:text-4xl">لوحة التحكم التنفيذية</h1>
-                <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted)] compact-clamp-2">
-                  ملخص يومي سريع للمرضى والسجناء والمالية والصيدلية مع وصول مباشر للأقسام الأكثر استخدامًا.
-                </p>
-              </div>
-              <UserAvatar
-                name={user?.name || "مستخدم النظام"}
-                imageUrl={user?.profileImageUrl ?? null}
-                size="md"
-                className="shrink-0 shadow-none"
-              />
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
-              <DashboardCard title="المرضى" value={String(dashboardStats.totalPatients)} hint="حالات نشطة" href="/patients" />
-              <DashboardCard title="الحالات" value={String(dashboardStats.totalCases)} hint="ملفات علاجية" href="/patients" />
-              <DashboardCard title="السجناء" value={String(dashboardStats.totalPrisoners)} hint="سجلات" href="/prisoners" />
-              <DashboardCard title="الإشعارات" value={String(unreadCount)} hint="غير مقروء" href="/notifications" />
-              <DashboardCard title="اعتماد المرضى" value={formatCurrency(dashboardStats.patientFinanceApproved)} hint="مالية" href="/finance" />
-              <DashboardCard title="مصروف المرضى" value={formatCurrency(dashboardStats.patientFinanceUsed)} hint="مالية" href="/finance" />
-              <DashboardCard title="اعتماد السجناء" value={formatCurrency(dashboardStats.prisonerFinanceApproved)} hint="سجون" href="/finance" />
-              <DashboardCard title="مصروف السجناء" value={formatCurrency(dashboardStats.prisonerFinanceUsed)} hint="سجون" href="/finance" />
-            </div>
-          </div>
-
-          <div className="glass-panel p-4 sm:p-5">
-            <p className="text-[11px] font-black uppercase tracking-[0.24em] text-[var(--accent-strong)]">الحساب الحالي</p>
-            <h2 className="mt-2 text-lg font-black sm:text-xl">{user?.name || "مستخدم النظام"}</h2>
-            <p className="mt-1 text-xs text-[var(--muted)]">{user?.role || "-"}</p>
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <PanelRow label="الحالة" value={user?.accountStatus || "-"} />
-              <PanelRow label="القسم" value={user?.department || "-"} />
-              <PanelRow label="إشعارات" value={String(unreadCount)} />
-              <PanelRow label="الصيدلية" value={String(dashboardStats.pharmacyRecords)} />
-              <PanelRow label="المستلزمات" value={String(dashboardStats.suppliesRecords)} />
-              <PanelRow label="تنبيهات" value={String(dashboardStats.lowStock)} />
-            </div>
-          </div>
+      <div className="page-shell space-y-4">
+        
+        {/* EXECUTIVE KPI GRID */}
+        <section className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          <DashboardCard title="المرضى" value={String(dashboardStats.totalPatients)} icon="users" accent="orange" href="/patients" status="إجمالي مسجل" />
+          <DashboardCard title="السجناء" value={String(dashboardStats.totalPrisoners)} icon="shield" accent="green" href="/prisoners" status="سجين مسجل" />
+          <DashboardCard title="ملفات نشطة" value={String(dashboardStats.totalCases)} icon="folder" accent="purple" href="/patients" status="حالة قيد العلاج" />
+          <DashboardCard title="المصروفات" value={formatCurrency(dashboardStats.patientFinanceUsed + dashboardStats.prisonerFinanceUsed)} icon="trending-down" accent="red" href="/finance" status="إجمالي الصرف" />
+          <DashboardCard title="الإيرادات" value={formatCurrency(dashboardStats.patientFinanceApproved + dashboardStats.prisonerFinanceApproved)} icon="trending-up" accent="blue" href="/finance" status="إجمالي الاعتماد" />
+          <DashboardCard title="ملفات علاجية" value={String(dashboardStats.pharmacyRecords)} icon="pill" accent="turquoise" href="/patients/pharmacy" status="صرف أدوية" />
         </section>
 
-        {!isReady ? <LoadingBlock label="جارٍ تحميل لوحة التحكم..." /> : null}
-
-        <section className="glass-panel p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-black uppercase tracking-[0.24em] text-[var(--accent-strong)]">الوصول السريع</p>
-              <h2 className="mt-1 text-lg font-black sm:text-xl">أقسامك الأساسية</h2>
-            </div>
+        {/* QUICK ACTIONS */}
+        <section className="mb-2">
+          <div className="mb-2 flex items-center justify-between px-1">
+            <h2 className="text-[11px] font-black uppercase tracking-wider text-[var(--text-muted)]">وصول سريع</h2>
           </div>
-
-          <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-5">
-            {quickSections.filter((section) => section !== "cases").map((section) => (
+          <div className="grid grid-cols-5 gap-2 sm:grid-cols-5">
+            {[
+              { section: "patients", icon: "users", color: "text-orange-400 bg-orange-400/10" },
+              { section: "finance", icon: "credit-card", color: "text-emerald-400 bg-emerald-400/10" },
+              { section: "pharmacy", icon: "pill", color: "text-violet-400 bg-violet-400/10" },
+              { section: "prisoners", icon: "shield", color: "text-sky-400 bg-sky-400/10" },
+              { section: "reports", icon: "file-text", color: "text-rose-400 bg-rose-400/10" },
+            ].map((item) => (
               <Link
-                key={section}
-                href={SECTION_PATHS[section]}
-                className="flex min-h-[5.4rem] flex-col justify-between rounded-[1.15rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-3 transition hover:border-[var(--accent)]/40 hover:bg-[var(--surface-1)]"
+                key={item.section}
+                href={SECTION_PATHS[item.section as AppSection] || "/"}
+                className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] p-2 transition hover:border-[var(--accent)]/40 hover:bg-[var(--surface-3)] active:scale-95"
               >
-                <span className="text-[11px] text-[var(--muted)]">قسم</span>
-                <h3 className="compact-clamp-2 text-sm font-black">{SECTION_LABELS[section]}</h3>
+                <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${item.color}`}>
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    {item.icon === "users" && <><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>}
+                    {item.icon === "credit-card" && <><rect x="1" y="4" width="22" height="16" rx="2" ry="2" /><line x1="1" y1="10" x2="23" y2="10" /></>}
+                    {item.icon === "pill" && <path d="M10.5 20.5l10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z" />}
+                    {item.icon === "shield" && <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />}
+                    {item.icon === "file-text" && <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /><polyline points="10 9 9 9 8 9" /></>}
+                  </svg>
+                </div>
+                <span className="compact-clamp-1 text-[9px] font-black">{SECTION_LABELS[item.section as AppSection]}</span>
               </Link>
             ))}
           </div>
         </section>
 
-        <section className="grid gap-4 xl:grid-cols-3">
-          <SimpleList
-            title="آخر المرضى"
-            items={patients.slice(0, 5).map((item) => ({
-              key: item.id,
-              title: item.fullName,
-              subtitle: `${item.city || "مريض"} • ${item.phone || "بدون هاتف"}`,
-              meta: "اليوم",
-              href: `/patients/${item.id}`,
-            }))}
-            emptyTitle="لا توجد سجلات مرضى بعد."
-          />
-          <SimpleList
-            title="آخر السجناء"
-            items={prisoners.slice(0, 5).map((item) => ({
-              key: item.id,
-              title: item.name,
-              subtitle: `${item.prisonName} • ${item.hospital}`,
-              meta: item.prisonCity || "سجين",
-              href: `/prisoners/${item.id}`,
-            }))}
-            emptyTitle="لا توجد سجلات سجناء بعد."
-          />
-          <SimpleList
-            title="آخر الإشعارات"
-            items={notifications.slice(0, 5).map((item) => ({
-              key: item.id,
-              title: item.title,
-              subtitle: item.description,
-              meta: unreadCount ? "جديد" : "مقروء",
-              href: item.href || "/notifications",
-            }))}
-            emptyTitle="لا توجد إشعارات حالية."
-          />
+        {!isReady ? <LoadingBlock label="جاري تحميل البيانات..." /> : null}
+
+        {/* COMPACT FINANCE SUMMARIES */}
+        <section className="grid gap-2 sm:grid-cols-2">
+          <details className="group rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] shadow-sm" open>
+            <summary className="flex cursor-pointer items-center justify-between p-3 marker:hidden">
+              <span className="text-[11px] font-black uppercase tracking-wider text-[var(--text-primary)]">مالية المرضى</span>
+              <svg viewBox="0 0 24 24" className="h-4 w-4 text-[var(--text-muted)] transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+            </summary>
+            <div className="border-t border-[var(--border-color)] bg-[var(--surface-1)] p-3 grid grid-cols-2 gap-2">
+              <PanelRow label="الاعتمادات" value={formatCurrency(dashboardStats.patientFinanceApproved)} />
+              <PanelRow label="المصروفات" value={formatCurrency(dashboardStats.patientFinanceUsed)} />
+            </div>
+          </details>
+
+          <details className="group rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] shadow-sm" open>
+            <summary className="flex cursor-pointer items-center justify-between p-3 marker:hidden">
+              <span className="text-[11px] font-black uppercase tracking-wider text-[var(--text-primary)]">مالية السجناء</span>
+              <svg viewBox="0 0 24 24" className="h-4 w-4 text-[var(--text-muted)] transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+            </summary>
+            <div className="border-t border-[var(--border-color)] bg-[var(--surface-1)] p-3 grid grid-cols-2 gap-2">
+              <PanelRow label="الاعتمادات" value={formatCurrency(dashboardStats.prisonerFinanceApproved)} />
+              <PanelRow label="المصروفات" value={formatCurrency(dashboardStats.prisonerFinanceUsed)} />
+            </div>
+          </details>
+        </section>
+
+        {/* LISTS - COMPACT CARDS */}
+        <section className="space-y-3">
+          <div className="rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] shadow-sm">
+            <div className="flex items-center justify-between border-b border-[var(--border-color)] p-3">
+              <span className="text-xs font-black text-[var(--text-primary)]">آخر المرضى المضافين</span>
+            </div>
+            <div className="p-2 space-y-1.5">
+              {patients.slice(0, 4).map((item) => (
+                <Link key={item.id} href={`/patients/${item.id}`} className="flex items-center justify-between rounded-xl p-2 transition hover:bg-[var(--surface-1)] active:scale-95">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)]/20 font-black text-[var(--accent)] text-xs">
+                      {item.fullName.charAt(0) || "م"}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-black text-[var(--text-primary)]">{item.fullName}</p>
+                      <p className="truncate text-[9px] text-[var(--text-muted)]">مريض • {item.city || "-"} • {new Date(item.createdAt).toLocaleDateString("ar-YE")}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[8px] font-bold text-emerald-500">مكتمل</span>
+                    <svg viewBox="0 0 24 24" className="h-4 w-4 text-[var(--text-soft)] rtl:rotate-180" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] shadow-sm">
+            <div className="flex items-center justify-between border-b border-[var(--border-color)] p-3">
+              <span className="text-xs font-black text-[var(--text-primary)]">أحدث الإشعارات</span>
+            </div>
+            <div className="p-2 space-y-1.5">
+              {notifications.slice(0, 4).map((item) => (
+                <div key={item.id} className="flex items-start gap-2 rounded-xl p-2 transition hover:bg-[var(--surface-1)]">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-400">
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></svg>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="compact-clamp-1 text-xs font-black text-[var(--text-primary)]">{item.title}</p>
+                    <p className="compact-clamp-1 text-[9px] text-[var(--text-muted)] mt-0.5">{item.description}</p>
+                  </div>
+                  <span className="text-[8px] text-[var(--text-soft)] shrink-0">{new Date(item.createdAt).toLocaleTimeString("ar-YE", { hour: "2-digit", minute: "2-digit" })}</span>
+                </div>
+              ))}
+            </div>
+          </div>
         </section>
       </div>
     </ProtectedPage>
   );
 }
 
-function DashboardCard({
-  title,
-  value,
-  hint,
-  href,
-}: {
-  title: string;
-  value: string;
-  hint: string;
-  href: string;
-}) {
+function DashboardCard({ title, value, href, accent, icon, status }: { title: string; value: string; href: string; accent: string; icon: string; status: string }) {
+  const colorMap: Record<string, string> = {
+    orange: "text-orange-400 bg-orange-400/10",
+    green: "text-emerald-400 bg-emerald-400/10",
+    purple: "text-violet-400 bg-violet-400/10",
+    red: "text-rose-400 bg-rose-400/10",
+    blue: "text-blue-400 bg-blue-400/10",
+    turquoise: "text-cyan-400 bg-cyan-400/10",
+  };
+  
   return (
-    <Link
-      href={href}
-      className="rounded-[1.1rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-3 transition hover:border-[var(--accent)]/40 hover:bg-[var(--surface-1)]"
-    >
-      <p className="compact-clamp-1 text-[11px] text-[var(--muted)]">{title}</p>
-      <h2 className="mt-1.5 compact-clamp-1 text-sm font-black sm:text-base">{value}</h2>
-      <p className="mt-1 text-[10px] text-[var(--accent-strong)]">{hint}</p>
+    <Link href={href} className="relative flex flex-col justify-between overflow-hidden rounded-[1rem] border border-[var(--border-color)] bg-[var(--surface-1)] p-2 transition hover:border-[var(--accent)] hover:bg-[var(--surface-2)] active:scale-95">
+      <div className="flex items-start justify-between">
+        <div className={`flex h-6 w-6 items-center justify-center rounded-lg ${colorMap[accent]}`}>
+          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            {icon === "users" && <><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>}
+            {icon === "shield" && <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />}
+            {icon === "folder" && <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />}
+            {icon === "trending-down" && <><polyline points="23 18 13.5 8.5 8.5 13.5 1 6" /><polyline points="17 18 23 18 23 12" /></>}
+            {icon === "trending-up" && <><polyline points="23 6 13.5 15.5 8.5 10.5 1 18" /><polyline points="17 6 23 6 23 12" /></>}
+            {icon === "pill" && <path d="M10.5 20.5l10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z" />}
+          </svg>
+        </div>
+      </div>
+      <div className="mt-2">
+        <h2 className="text-sm font-black text-[var(--text-primary)]">{value}</h2>
+        <p className="text-[9px] font-bold text-[var(--text-muted)] truncate">{title}</p>
+        <p className="mt-0.5 text-[8px] text-[var(--text-soft)] truncate">{status}</p>
+      </div>
     </Link>
   );
 }
 
 function PanelRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[1rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-3 py-3">
-      <p className="text-[11px] text-[var(--muted)]">{label}</p>
-      <p className="mt-1 compact-clamp-2 text-sm font-black">{value}</p>
+    <div className="flex flex-col justify-center rounded-xl bg-[var(--surface-2)] p-2">
+      <p className="text-[9px] font-bold text-[var(--text-muted)]">{label}</p>
+      <p className="mt-0.5 text-xs font-black text-[var(--text-primary)] truncate">{value}</p>
     </div>
   );
 }
 
-function SimpleList({
-  title,
-  items,
-  emptyTitle,
-}: {
-  title: string;
-  items: Array<{ key: number | string; title: string; subtitle: string; meta: string; href: string }>;
-  emptyTitle: string;
-}) {
+function SimpleListAccordion({ title, items, emptyTitle, defaultOpen = false }: { title: string; items: any[]; emptyTitle: string; defaultOpen?: boolean }) {
   return (
-    <div className="glass-panel p-4 sm:p-5">
-      <h2 className="text-lg font-black sm:text-xl">{title}</h2>
-      <div className="mt-4 space-y-2.5">
+    <details className="group rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] shadow-sm" open={defaultOpen}>
+      <summary className="flex cursor-pointer items-center justify-between p-3.5 marker:hidden">
+        <span className="text-xs font-black text-[var(--text-primary)]">{title}</span>
+        <svg viewBox="0 0 24 24" className="h-4.5 w-4.5 text-[var(--text-muted)] transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+      </summary>
+      <div className="border-t border-[var(--border-color)] bg-[var(--surface-1)] p-2 space-y-1.5">
         {items.length === 0 ? (
-          <EmptyState title={emptyTitle} description="" />
+          <div className="py-4 text-center text-xs text-[var(--text-muted)]">{emptyTitle}</div>
         ) : (
           items.map((item) => (
-            <MobileListCard
-              key={item.key}
-              leading={<UserAvatar name={item.title} size="sm" rounded="full" className="shadow-none" />}
-              title={item.title}
-              subtitle={item.subtitle}
-              meta={item.meta}
-              primaryAction={
-                <Link href={item.href} className="rounded-xl bg-[var(--accent)] px-2.5 py-1.5 text-[10px] font-black text-slate-950">
-                  فتح
-                </Link>
-              }
-              details={
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-xs text-[var(--text-muted)] compact-clamp-2">{item.subtitle}</p>
-                  <Link href={item.href} className="text-xs font-bold text-[var(--accent)]">
-                    الانتقال إلى السجل
-                  </Link>
-                </div>
-              }
-            />
+            <Link key={item.key} href={item.href} className="flex items-center justify-between rounded-xl p-2.5 transition hover:bg-[var(--surface-2)] active:scale-95">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-black text-[var(--text-primary)]">{item.title}</p>
+                <p className="mt-0.5 truncate text-[10px] text-[var(--text-muted)]">{item.subtitle}</p>
+              </div>
+              <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-[var(--text-soft)] rtl:rotate-180" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+            </Link>
           ))
         )}
       </div>
-    </div>
+    </details>
   );
 }
 

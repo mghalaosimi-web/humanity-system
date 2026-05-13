@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
@@ -254,7 +254,7 @@ export default function PharmacyPage() {
         label: patient.fullName,
         description: [
           patient.phone || "",
-          (patient.cases?.length ?? 0) > 0 ? `ظ…ظ„ظپط§طھ ط¹ظ„ط§ط¬ظٹط©: ${patient.cases?.length ?? 0}` : "ط¨ط¯ظˆظ† ظ…ظ„ظپ ط¹ظ„ط§ط¬ظٹ",
+          (patient.cases?.length ?? 0) > 0 ? `ملفات علاجية: ${patient.cases?.length ?? 0}` : "بدون ملف علاجي",
         ]
           .filter(Boolean)
           .join(" - "),
@@ -297,7 +297,7 @@ export default function PharmacyPage() {
         .map((item) => ({
           value: String(item.id),
           label: item.name,
-          description: `${item.unit || "ظˆط­ط¯ط©"} - ظ…طھط§ط­ ${item.stockQuantity}`,
+          description: `${item.unit || "وحدة"} - متاح ${item.stockQuantity}`,
           metadata: {
             defaultPrice: item.defaultPrice,
             stockQuantity: item.stockQuantity,
@@ -422,7 +422,7 @@ export default function PharmacyPage() {
         setDirectDispenses(directPayload.data ?? []);
       }
     } catch (loadFailure) {
-      setError(loadFailure instanceof Error ? loadFailure.message : "طھط¹ط°ط± طھط­ظ…ظٹظ„ ظˆط­ط¯ط© ط§ظ„طµظٹط¯ظ„ظٹط©.");
+      setError(loadFailure instanceof Error ? loadFailure.message : "تعذر تحميل وحدة الصيدلية.");
     } finally {
       setLoading(false);
     }
@@ -521,7 +521,7 @@ export default function PharmacyPage() {
     return {
       value: String(medicine.id),
       label: medicine.name,
-      description: `${medicine.unit || "ظˆط­ط¯ط©"} - ظ…طھط§ط­ ${medicine.stockQuantity}`,
+      description: `${medicine.unit || "وحدة"} - متاح ${medicine.stockQuantity}`,
       metadata: {
         defaultPrice: medicine.defaultPrice,
         stockQuantity: medicine.stockQuantity,
@@ -534,7 +534,7 @@ export default function PharmacyPage() {
 
   async function handleSaveMedicine() {
     if (!medicineForm.name.trim()) {
-      toast.error("ط¨ظٹط§ظ†ط§طھ ط§ظ„ط¯ظˆط§ط، ظ†ط§ظ‚طµط©", "ط§ط³ظ… ط§ظ„ط¯ظˆط§ط، ظ…ط·ظ„ظˆط¨.");
+      toast.error("بيانات الدواء ناقصة", "اسم الدواء مطلوب.");
       return;
     }
 
@@ -552,7 +552,7 @@ export default function PharmacyPage() {
           notes: medicineForm.notes,
           active: medicineForm.active,
         });
-        toast.success("طھظ… طھط­ط¯ظٹط« ط§ظ„ط¯ظˆط§ط،", "طھظ… ط­ظپط¸ ط§ظ„طھط¹ط¯ظٹظ„ط§طھ ط¹ظ„ظ‰ ط¨ظٹط§ظ†ط§طھ ط§ظ„ط¯ظˆط§ط،.");
+        toast.success("تم تحديث الدواء", "تم حفظ التعديلات على بيانات الدواء.");
       } else {
         await postJson("/api/pharmacy/medicines", {
           name: medicineForm.name,
@@ -565,15 +565,15 @@ export default function PharmacyPage() {
           supplier: medicineForm.supplier,
           notes: medicineForm.notes,
         });
-        toast.success("طھظ…طھ ط¥ط¶ط§ظپط© ط¯ظˆط§ط،", "طھظ…طھ ط¥ط¶ط§ظپط© ط§ظ„ط¯ظˆط§ط، ط¥ظ„ظ‰ ظ…ط®ط²ظˆظ† ط§ظ„طµظٹط¯ظ„ظٹط©.");
+        toast.success("تمت إضافة دواء", "تمت إضافة الدواء إلى مخزون الصيدلية.");
       }
 
       resetMedicineForm();
       await loadWorkspace({ includeCatalog: true, includeRecords: true, includeMovements: true, includeMedicines: true });
     } catch (submitError) {
       toast.error(
-        "طھط¹ط°ط± ط­ظپط¸ ط§ظ„ط¯ظˆط§ط،",
-        submitError instanceof Error ? submitError.message : "طھط¹ط°ط± ط­ظپط¸ ط¨ظٹط§ظ†ط§طھ ط§ظ„ط¯ظˆط§ط،.",
+        "تعذر حفظ الدواء",
+        submitError instanceof Error ? submitError.message : "تعذر حفظ بيانات الدواء.",
       );
     } finally {
       setSaving(false);
@@ -582,7 +582,7 @@ export default function PharmacyPage() {
 
   async function handleStockAdjustment() {
     if (!stockForm.medicineId || !stockForm.quantity) {
-      toast.error("ط¨ظٹط§ظ†ط§طھ ط§ظ„ظ…ط®ط²ظˆظ† ظ†ط§ظ‚طµط©", "ط§ط®طھط± ط§ظ„ط¯ظˆط§ط، ظˆط­ط¯ط¯ ط§ظ„ظƒظ…ظٹط©.");
+      toast.error("بيانات المخزون ناقصة", "اختر الدواء وحدد الكمية.");
       return;
     }
 
@@ -595,12 +595,12 @@ export default function PharmacyPage() {
         reason: stockForm.reason,
       });
       setStockForm(defaultStockForm);
-      toast.success("طھظ… طھط­ط¯ظٹط« ط§ظ„ظ…ط®ط²ظˆظ†", "طھظ… طھط³ط¬ظٹظ„ ط­ط±ظƒط© ط§ظ„ظ…ط®ط²ظˆظ† ط¨ظ†ط¬ط§ط­.");
+      toast.success("تم تحديث المخزون", "تم تسجيل حركة المخزون بنجاح.");
       await loadWorkspace({ includeCatalog: true, includeRecords: true, includeMovements: true, includeMedicines: true });
     } catch (submitError) {
       toast.error(
-        "طھط¹ط°ط± طھط­ط¯ظٹط« ط§ظ„ظ…ط®ط²ظˆظ†",
-        submitError instanceof Error ? submitError.message : "طھط¹ط°ط± طھط³ط¬ظٹظ„ ط­ط±ظƒط© ط§ظ„ظ…ط®ط²ظˆظ†.",
+        "تعذر تحديث المخزون",
+        submitError instanceof Error ? submitError.message : "تعذر تسجيل حركة المخزون.",
       );
     } finally {
       setSaving(false);
@@ -609,26 +609,26 @@ export default function PharmacyPage() {
 
   async function handleRegisteredDispense() {
     if (!selectedPatient) {
-      toast.error("ط¨ظٹط§ظ†ط§طھ ط§ظ„ظ…ط±ظٹط¶ ظ†ط§ظ‚طµط©", "ظٹط¬ط¨ ط§ط®طھظٹط§ط± ط§ظ„ظ…ط±ظٹط¶ ط£ظˆظ„ظ‹ط§.");
+      toast.error("بيانات المريض ناقصة", "يجب اختيار المريض أولًا.");
       return;
     }
 
     if (!selectedPatient.cases || selectedPatient.cases.length === 0) {
       toast.error(
-        "ظ„ط§ ظٹظˆط¬ط¯ ظ…ظ„ظپ ط¹ظ„ط§ط¬ظٹ",
-        "ظٹط¬ط¨ ظپطھط­ ظ…ظ„ظپ ط¹ظ„ط§ط¬ظٹ ظ„ظ„ظ…ط±ظٹط¶ ظ‚ط¨ظ„ طµط±ظپ ط§ظ„ط¹ظ„ط§ط¬",
+        "لا يوجد ملف علاجي",
+        "يجب فتح ملف علاجي للمريض قبل صرف العلاج",
       );
       return;
     }
 
     if (!selectedCase) {
-      toast.error("ط¨ظٹط§ظ†ط§طھ ط§ظ„ط­ط§ظ„ط© ظ†ط§ظ‚طµط©", "ط§ط®طھط± ط§ظ„ظ…ظ„ظپ ط§ظ„ط¹ظ„ط§ط¬ظٹ ط§ظ„ظ…ط·ظ„ظˆط¨.");
+      toast.error("بيانات الحالة ناقصة", "اختر الملف العلاجي المطلوب.");
       return;
     }
 
     const rows = Object.values(selectedRegisteredMedicines);
     if (rows.length === 0) {
-      toast.error("ظ„ط§ طھظˆط¬ط¯ ط£ط¯ظˆظٹط© ظ…ط­ط¯ط¯ط©", "ط§ط®طھط± ط¯ظˆط§ط، ظˆط§ط­ط¯ظ‹ط§ ط¹ظ„ظ‰ ط§ظ„ط£ظ‚ظ„.");
+      toast.error("لا توجد أدوية محددة", "اختر دواء واحدًا على الأقل.");
       return;
     }
 
@@ -639,14 +639,14 @@ export default function PharmacyPage() {
         patientId: selectedPatient.id,
         doctorName: selectedCase.doctor || null,
         diagnosis: selectedCase.disease?.name || selectedCase.caseType || null,
-        notes: `طµط±ظپ ط¹ظ„ط§ط¬ ظ…ظ† ظ…ط±ظƒط² ط§ظ„طµظٹط¯ظ„ظٹط© ظ„ظ„ظ…ط±ظٹط¶ ${selectedPatient.fullName}`,
+        notes: `صرف علاج من مركز الصيدلية للمريض ${selectedPatient.fullName}`,
         items: rows.map((row) => {
           const medicine = medicines.find((item) => item.id === row.medicineId);
           const quantity = Number(row.quantity || 1);
           const unitPrice = Number(row.unitPrice || 0);
           return {
             medicineId: row.medicineId,
-            medicineName: medicine?.name || `ط¯ظˆط§ط، #${row.medicineId}`,
+            medicineName: medicine?.name || `دواء #${row.medicineId}`,
             quantity,
             unitPrice,
             total: quantity * unitPrice,
@@ -657,13 +657,13 @@ export default function PharmacyPage() {
         }),
       });
 
-      toast.success("طھظ… طµط±ظپ ط§ظ„ط¹ظ„ط§ط¬", "طھظ… ط±ط¨ط· ط§ظ„ط¹ظ„ط§ط¬ ط¨ط§ظ„ط­ط§ظ„ط© ظˆطھط­ط¯ظٹط« ط§ظ„ظ…ط®ط²ظˆظ† ظˆط§ظ„ظ…ط§ظ„ظٹط©.");
+      toast.success("تم صرف العلاج", "تم ربط العلاج بالحالة وتحديث المخزون والمالية.");
       resetDispenseForms();
       await loadWorkspace({ includeCatalog: true, includeRecords: true, includeMovements: true, includeMedicines: true });
     } catch (submitError) {
       toast.error(
-        "طھط¹ط°ط± طµط±ظپ ط§ظ„ط¹ظ„ط§ط¬",
-        submitError instanceof Error ? submitError.message : "طھط¹ط°ط± طµط±ظپ ط§ظ„ط¹ظ„ط§ط¬ ظ„ظ„ظ…ط±ظٹط¶.",
+        "تعذر صرف العلاج",
+        submitError instanceof Error ? submitError.message : "تعذر صرف العلاج للمريض.",
       );
     } finally {
       setSaving(false);
@@ -672,13 +672,13 @@ export default function PharmacyPage() {
 
   async function handleDirectDispense() {
     if (!directForm.patientName.trim()) {
-      toast.error("ط¨ظٹط§ظ†ط§طھ ط§ظ„طµط±ظپ ظ†ط§ظ‚طµط©", "ط§ط³ظ… ط§ظ„ظ…ط±ظٹط¶ ظ…ط·ظ„ظˆط¨.");
+      toast.error("بيانات الصرف ناقصة", "اسم المريض مطلوب.");
       return;
     }
 
     const rows = Object.values(selectedDirectMedicines);
     if (rows.length === 0) {
-      toast.error("ظ„ط§ طھظˆط¬ط¯ ط£ط¯ظˆظٹط© ظ…ط­ط¯ط¯ط©", "ط§ط®طھط± ط¯ظˆط§ط، ظˆط§ط­ط¯ظ‹ط§ ط¹ظ„ظ‰ ط§ظ„ط£ظ‚ظ„.");
+      toast.error("لا توجد أدوية محددة", "اختر دواء واحدًا على الأقل.");
       return;
     }
 
@@ -696,7 +696,7 @@ export default function PharmacyPage() {
           const unitPrice = Number(row.unitPrice || 0);
           return {
             medicineId: row.medicineId,
-            medicineName: medicine?.name || `ط¯ظˆط§ط، #${row.medicineId}`,
+            medicineName: medicine?.name || `دواء #${row.medicineId}`,
             quantity,
             unitPrice,
             total: quantity * unitPrice,
@@ -704,13 +704,13 @@ export default function PharmacyPage() {
         }),
       });
 
-      toast.success("طھظ… ط§ظ„طµط±ظپ ط§ظ„ظ…ط¨ط§ط´ط±", "طھظ… طھط³ط¬ظٹظ„ ط§ظ„طµط±ظپ ط§ظ„ظ…ط¨ط§ط´ط± ط¯ظˆظ† ط±ط¨ط·ظ‡ ط¨ظ…ظ„ظپ ظ…ط±ط¶ظ‰.");
+      toast.success("تم الصرف المباشر", "تم تسجيل الصرف المباشر دون ربطه بملف مرضى.");
       resetDispenseForms();
       await loadWorkspace({ includeCatalog: true, includeRecords: true, includeMovements: true, includeMedicines: true });
     } catch (submitError) {
       toast.error(
-        "طھط¹ط°ط± ط§ظ„طµط±ظپ ط§ظ„ظ…ط¨ط§ط´ط±",
-        submitError instanceof Error ? submitError.message : "طھط¹ط°ط± طھط³ط¬ظٹظ„ ط§ظ„طµط±ظپ ط§ظ„ظ…ط¨ط§ط´ط±.",
+        "تعذر الصرف المباشر",
+        submitError instanceof Error ? submitError.message : "تعذر تسجيل الصرف المباشر.",
       );
     } finally {
       setSaving(false);
@@ -759,14 +759,14 @@ export default function PharmacyPage() {
         notes: medicine.notes,
       });
       toast.success(
-        medicine.active ? "طھظ… طھط¹ط·ظٹظ„ ط§ظ„ط¯ظˆط§ط،" : "طھظ… طھظپط¹ظٹظ„ ط§ظ„ط¯ظˆط§ط،",
-        `طھظ… طھط­ط¯ظٹط« ط­ط§ظ„ط© ${medicine.name}.`,
+        medicine.active ? "تم تعطيل الدواء" : "تم تفعيل الدواء",
+        `تم تحديث حالة ${medicine.name}.`,
       );
       await loadWorkspace({ includeCatalog: true, includeRecords: true, includeMovements: true, includeMedicines: true });
     } catch (submitError) {
       toast.error(
-        "طھط¹ط°ط± طھط­ط¯ظٹط« ط­ط§ظ„ط© ط§ظ„ط¯ظˆط§ط،",
-        submitError instanceof Error ? submitError.message : "طھط¹ط°ط± طھط­ط¯ظٹط« ط­ط§ظ„ط© ط§ظ„ط¯ظˆط§ط،.",
+        "تعذر تحديث حالة الدواء",
+        submitError instanceof Error ? submitError.message : "تعذر تحديث حالة الدواء.",
       );
     } finally {
       setSaving(false);
@@ -777,7 +777,7 @@ export default function PharmacyPage() {
     return (
       <ProtectedPage section="pharmacy">
         <div className="mx-auto max-w-7xl px-4 py-6">
-          <ErrorBanner message="ظ„ظٹط³ ظ„ط¯ظٹظƒ طµظ„ط§ط­ظٹط© ظ„ط¹ط±ط¶ ظˆط­ط¯ط© ط§ظ„طµظٹط¯ظ„ظٹط©." />
+          <ErrorBanner message="ليس لديك صلاحية لعرض وحدة الصيدلية." />
         </div>
       </ProtectedPage>
     );
@@ -785,20 +785,12 @@ export default function PharmacyPage() {
 
   return (
     <ProtectedPage section="pharmacy">
-      <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
-        <section className="glass-panel overflow-hidden p-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <p className="text-sm font-bold tracking-[0.22em] text-[var(--accent-strong)]">
-                PHARMACY CENTER
-              </p>
-              <h1 className="mt-3 text-3xl font-black text-[var(--text)] md:text-4xl">
-                ظ…ط±ظƒط² ط§ظ„طµظٹط¯ظ„ظٹط©
-              </h1>
-              <p className="mt-3 max-w-3xl text-sm leading-7 text-[var(--muted)]">
-                ط¥ط¯ط§ط±ط© ط§ظ„ط¯ظˆط§ط، ظˆط§ظ„ظ…ط®ط²ظˆظ† ظˆط§ظ„طµط±ظپ ط§ظ„ظ…ط¨ط§ط´ط± ظˆط±ط¨ط· ط§ظ„ط¹ظ„ط§ط¬ ط¨ظ…ظ„ظپ ط§ظ„ظ…ط±ظٹط¶ ظ…ظ† ط´ط§ط´ط© ظˆط§ط­ط¯ط©.
-              </p>
-            </div>
+      <div className="page-shell space-y-3">
+        <section className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <h1 className="text-xl font-black md:text-3xl">���� ��������</h1>
+            <p className="mt-1 text-xs text-[var(--text-muted)] compact-clamp-1">����� ������ �������� ������ �������.</p>
+          </div>
             <div className="flex flex-wrap gap-3">
               {canCreate ? (
                 <button
@@ -809,7 +801,7 @@ export default function PharmacyPage() {
                   }}
                   className="rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950"
                 >
-                  ط¥ط¶ط§ظپط© ط¯ظˆط§ط،
+                  إضافة دواء
                 </button>
               ) : null}
               {canEdit ? (
@@ -818,7 +810,7 @@ export default function PharmacyPage() {
                   onClick={() => setActivePanel("stock")}
                   className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-3 text-sm font-black"
                 >
-                  طھط¹ط¯ظٹظ„ ظ…ط®ط²ظˆظ†
+                  تعديل مخزون
                 </button>
               ) : null}
             </div>
@@ -828,48 +820,48 @@ export default function PharmacyPage() {
         {error ? <ErrorBanner message={error} /> : null}
 
         {loading ? (
-          <LoadingBlock label="ط¬ط§ط±ظچ طھط­ظ…ظٹظ„ ظ…ط±ظƒط² ط§ظ„طµظٹط¯ظ„ظٹط©..." />
+          <LoadingBlock label="جارٍ تحميل مركز الصيدلية..." />
         ) : (
           <>
             <section className="grid grid-cols-2 gap-2 sm:grid-cols-2 xl:grid-cols-6">
-              <MetricCard title="ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ط£ط¯ظˆظٹط©" value={String(medicines.length)} />
-              <MetricCard title="ظ…ظ†ط®ظپط¶ط© ط§ظ„ظ…ط®ط²ظˆظ†" value={String(lowStockMedicines.length)} tone="warning" />
-              <MetricCard title="ظ‚ط±ط¨ ط§ظ„ط§ظ†طھظ‡ط§ط،" value={String(expiringMedicines.length)} tone="warning" />
-              <MetricCard title="ظˆطµظپط§طھ ط§ظ„ظٹظˆظ…" value={String(todayPrescriptions.length)} />
-              <MetricCard title="طھظƒظ„ظپط© طµط±ظپ ط§ظ„ظٹظˆظ…" value={formatCurrency(todayPrescriptionCost)} />
-              <MetricCard title="طµط±ظپ ظ…ط¨ط§ط´ط± ط§ظ„ظٹظˆظ…" value={String(todayDirectDispenses.length)} tone="danger" />
+              <MetricCard title="إجمالي الأدوية" value={String(medicines.length)} />
+              <MetricCard title="منخفضة المخزون" value={String(lowStockMedicines.length)} tone="warning" />
+              <MetricCard title="قرب الانتهاء" value={String(expiringMedicines.length)} tone="warning" />
+              <MetricCard title="وصفات اليوم" value={String(todayPrescriptions.length)} />
+              <MetricCard title="تكلفة صرف اليوم" value={formatCurrency(todayPrescriptionCost)} />
+              <MetricCard title="صرف مباشر اليوم" value={String(todayDirectDispenses.length)} tone="danger" />
             </section>
 
             <section className="grid gap-4 xl:grid-cols-3">
               <AlertPanel
-                title="طھظ†ط¨ظٹظ‡ط§طھ ط§ظ„ظ…ط®ط²ظˆظ†"
+                title="تنبيهات المخزون"
                 tone={lowStockMedicines.length > 0 ? "warning" : "neutral"}
                 items={lowStockMedicines.slice(0, 4).map((item) => ({
                   key: item.id,
                   title: item.name,
-                  text: `ط§ظ„ظ…طھط§ط­ ${item.stockQuantity} - ط­ط¯ ط§ظ„طھظ†ط¨ظٹظ‡ ${item.minStockAlert}`,
+                  text: `المتاح ${item.stockQuantity} - حد التنبيه ${item.minStockAlert}`,
                 }))}
-                emptyText="ظ„ط§ طھظˆط¬ط¯ ط£ط¯ظˆظٹط© ظ…ظ†ط®ظپط¶ط© ط§ظ„ظ…ط®ط²ظˆظ†."
+                emptyText="لا توجد أدوية منخفضة المخزون."
               />
               <AlertPanel
-                title="طھظ†ط¨ظٹظ‡ط§طھ ط§ظ„ط§ظ†طھظ‡ط§ط،"
+                title="تنبيهات الانتهاء"
                 tone={expiringMedicines.length > 0 ? "warning" : "neutral"}
                 items={expiringMedicines.slice(0, 4).map((item) => ({
                   key: item.id,
                   title: item.name,
-                  text: item.expiryDate ? `ظٹظ†طھظ‡ظٹ ظپظٹ ${formatDate(item.expiryDate)}` : "ط¨ط¯ظˆظ† طھط§ط±ظٹط®",
+                  text: item.expiryDate ? `ينتهي في ${formatDate(item.expiryDate)}` : "بدون تاريخ",
                 }))}
-                emptyText="ظ„ط§ طھظˆط¬ط¯ ط£ط¯ظˆظٹط© ظ‚ط±ظٹط¨ط© ط§ظ„ط§ظ†طھظ‡ط§ط،."
+                emptyText="لا توجد أدوية قريبة الانتهاء."
               />
               <AlertPanel
-                title="ط£ط¯ظˆظٹط© ظ…ظ†طھظ‡ظٹط©"
+                title="أدوية منتهية"
                 tone={expiredMedicines.length > 0 ? "danger" : "neutral"}
                 items={expiredMedicines.slice(0, 4).map((item) => ({
                   key: item.id,
                   title: item.name,
-                  text: item.expiryDate ? `ط§ظ†طھظ‡طھ ظپظٹ ${formatDate(item.expiryDate)}` : "ظ…ظ†طھظ‡ظٹط©",
+                  text: item.expiryDate ? `انتهت في ${formatDate(item.expiryDate)}` : "منتهية",
                 }))}
-                emptyText="ظ„ط§ طھظˆط¬ط¯ ط£ط¯ظˆظٹط© ظ…ظ†طھظ‡ظٹط© ط§ظ„طµظ„ط§ط­ظٹط©."
+                emptyText="لا توجد أدوية منتهية الصلاحية."
               />
             </section>
 
@@ -877,9 +869,9 @@ export default function PharmacyPage() {
               <div className="glass-panel p-4 sm:p-5 lg:p-6">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                   <div>
-                    <h2 className="text-lg font-black sm:text-2xl">إدارة الأدوية</h2>
+                    <h2 className="text-lg font-black sm:text-2xl">����� �������</h2>
                     <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
-                      ط¨ط­ط«طŒ ظپظ„طھط±ط©طŒ طھط¹ط¯ظٹظ„طŒ ظˆطھط¹ط·ظٹظ„ ط£ظˆ طھظپط¹ظٹظ„ ط§ظ„ط£ط¯ظˆظٹط© ظ…ظ† ظ†ظپط³ ط§ظ„ظ„ظˆط­ط©.
+                      بحث، فلترة، تعديل، وتعطيل أو تفعيل الأدوية من نفس اللوحة.
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -887,13 +879,13 @@ export default function PharmacyPage() {
                       active={showLowStockOnly}
                       onClick={() => setShowLowStockOnly((current) => !current)}
                     >
-                      ظ…ظ†ط®ظپط¶ ط§ظ„ظ…ط®ط²ظˆظ†
+                      منخفض المخزون
                     </FilterChip>
                     <FilterChip
                       active={showExpiringOnly}
                       onClick={() => setShowExpiringOnly((current) => !current)}
                     >
-                      ظ‚ط±ظٹط¨ ط§ظ„ط§ظ†طھظ‡ط§ط،
+                      قريب الانتهاء
                     </FilterChip>
                   </div>
                 </div>
@@ -902,11 +894,11 @@ export default function PharmacyPage() {
                   <SmartFilterBar
                     searchQuery={search}
                     onSearchChange={setSearch}
-                    searchPlaceholder="ط§ط¨ط­ط« ط¨ط§ظ„ط§ط³ظ… ط£ظˆ ط§ظ„طھطµظ†ظٹظپ ط£ظˆ ط§ظ„ظ…ظˆط±ط¯"
+                    searchPlaceholder="ابحث بالاسم أو التصنيف أو المورد"
                     filters={[
                       {
                         key: "category",
-                        label: "ظƒظ„ ط§ظ„طھطµظ†ظٹظپط§طھ",
+                        label: "كل التصنيفات",
                         value: categoryFilter,
                         onChange: setCategoryFilter,
                         options: categories.map((cat) => ({ value: cat, label: cat })),
@@ -917,11 +909,11 @@ export default function PharmacyPage() {
 
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm text-[var(--muted)]">
                   <span>
-                    ط¹ط±ط¶ <span className="font-black text-[var(--text)]">{filteredMedicines.length}</span> ظ…ظ† ط£طµظ„{" "}
+                    عرض <span className="font-black text-[var(--text)]">{filteredMedicines.length}</span> من أصل{" "}
                     <span className="font-black text-[var(--text)]">{medicinesMeta.total}</span>
                   </span>
                   <span>
-                    ط§ظ„طµظپط­ط© <span className="font-black text-[var(--text)]">{medicinesMeta.page}</span> /{" "}
+                    الصفحة <span className="font-black text-[var(--text)]">{medicinesMeta.page}</span> /{" "}
                     <span className="font-black text-[var(--text)]">{medicinesMeta.totalPages}</span>
                   </span>
                 </div>
@@ -929,8 +921,8 @@ export default function PharmacyPage() {
                 {filteredMedicines.length === 0 ? (
                   <div className="mt-5">
                     <EmptyState
-                      title="ظ„ط§ طھظˆط¬ط¯ ط£ط¯ظˆظٹط© ظ…ط·ط§ط¨ظ‚ط©"
-                      description="ط؛ظٹظ‘ط± ط´ط±ظˆط· ط§ظ„ط¨ط­ط« ط£ظˆ ط£ط¶ظپ ط¯ظˆط§ط، ط¬ط¯ظٹط¯ظ‹ط§ ط¥ظ„ظ‰ ط§ظ„طµظٹط¯ظ„ظٹط©."
+                      title="لا توجد أدوية مطابقة"
+                      description="غيّر شروط البحث أو أضف دواء جديدًا إلى الصيدلية."
                     />
                   </div>
                 ) : (
@@ -963,16 +955,16 @@ export default function PharmacyPage() {
               <div className="glass-panel p-4 sm:p-5 lg:p-6">
                 <div className="flex flex-wrap gap-2">
                   <ActionButton active={activePanel === "registered"} onClick={() => setActivePanel("registered")}>
-                    طµط±ظپ ظ„ظ…ط±ظٹط¶ ظ…ط³ط¬ظ„
+                    صرف لمريض مسجل
                   </ActionButton>
                   <ActionButton active={activePanel === "direct"} onClick={() => setActivePanel("direct")}>
-                    طµط±ظپ ظ…ط¨ط§ط´ط±
+                    صرف مباشر
                   </ActionButton>
                   <ActionButton active={activePanel === "medicine"} onClick={() => setActivePanel("medicine")}>
-                    ط¥ط¯ط§ط±ط© ط¯ظˆط§ط،
+                    إدارة دواء
                   </ActionButton>
                   <ActionButton active={activePanel === "stock"} onClick={() => setActivePanel("stock")}>
-                    ط§ظ„ظ…ط®ط²ظˆظ†
+                    المخزون
                   </ActionButton>
                 </div>
 
@@ -980,45 +972,45 @@ export default function PharmacyPage() {
                   <div className="mt-5 space-y-5">
                     <div>
                       <h2 className="text-2xl font-black">
-                        {editingMedicineId ? "طھط¹ط¯ظٹظ„ ط¯ظˆط§ط،" : "ط¥ط¶ط§ظپط© ط¯ظˆط§ط،"}
+                        {editingMedicineId ? "تعديل دواء" : "إضافة دواء"}
                       </h2>
                       <p className="mt-2 text-sm text-[var(--muted)]">
-                        ظƒظ„ ط¯ظˆط§ط، ظٹط­طھظˆظٹ ط¹ظ„ظ‰ ط§ظ„ط³ط¹ط± ظˆط§ظ„ظˆط­ط¯ط© ظˆط§ظ„ظ…ط®ط²ظˆظ† ظˆط­ط¯ ط§ظ„طھظ†ط¨ظٹظ‡ ظˆطھط§ط±ظٹط® ط§ظ„ط§ظ†طھظ‡ط§ط،.
+                        كل دواء يحتوي على السعر والوحدة والمخزون وحد التنبيه وتاريخ الانتهاء.
                       </p>
                     </div>
 
                     <div className="grid gap-4 md:grid-cols-2">
-                      <Field label="ط§ط³ظ… ط§ظ„ط¯ظˆط§ط،">
+                      <Field label="اسم الدواء">
                         <input value={medicineForm.name} onChange={(event) => setMedicineForm((current) => ({ ...current, name: event.target.value }))} className={inputClassName} />
                       </Field>
-                      <Field label="ط§ظ„طھطµظ†ظٹظپ">
+                      <Field label="التصنيف">
                         <input value={medicineForm.category} onChange={(event) => setMedicineForm((current) => ({ ...current, category: event.target.value }))} className={inputClassName} />
                       </Field>
-                      <Field label="ط§ظ„ظˆط­ط¯ط©">
+                      <Field label="الوحدة">
                         <input value={medicineForm.unit} onChange={(event) => setMedicineForm((current) => ({ ...current, unit: event.target.value }))} className={inputClassName} />
                       </Field>
-                      <Field label="ط§ظ„ط³ط¹ط± ط§ظ„ط§ظپطھط±ط§ط¶ظٹ">
+                      <Field label="السعر الافتراضي">
                         <input type="number" value={medicineForm.defaultPrice} onChange={(event) => setMedicineForm((current) => ({ ...current, defaultPrice: event.target.value }))} className={inputClassName} />
                       </Field>
                       {!editingMedicineId ? (
-                        <Field label="ط§ظ„ظƒظ…ظٹط© ط§ظ„ط­ط§ظ„ظٹط©">
+                        <Field label="الكمية الحالية">
                           <input type="number" value={medicineForm.stockQuantity} onChange={(event) => setMedicineForm((current) => ({ ...current, stockQuantity: event.target.value }))} className={inputClassName} />
                         </Field>
                       ) : (
-                        <InfoCard label="ط§ظ„ظ…ط®ط²ظˆظ† ط§ظ„ط­ط§ظ„ظٹ" value={medicineForm.stockQuantity || "0"} />
+                        <InfoCard label="المخزون الحالي" value={medicineForm.stockQuantity || "0"} />
                       )}
-                      <Field label="ط­ط¯ ط§ظ„طھظ†ط¨ظٹظ‡">
+                      <Field label="حد التنبيه">
                         <input type="number" value={medicineForm.minStockAlert} onChange={(event) => setMedicineForm((current) => ({ ...current, minStockAlert: event.target.value }))} className={inputClassName} />
                       </Field>
-                      <Field label="طھط§ط±ظٹط® ط§ظ„ط§ظ†طھظ‡ط§ط،">
+                      <Field label="تاريخ الانتهاء">
                         <input type="date" value={medicineForm.expiryDate} onChange={(event) => setMedicineForm((current) => ({ ...current, expiryDate: event.target.value }))} className={inputClassName} />
                       </Field>
-                      <Field label="ط§ظ„ظ…ظˆط±ط¯">
+                      <Field label="المورد">
                         <input value={medicineForm.supplier} onChange={(event) => setMedicineForm((current) => ({ ...current, supplier: event.target.value }))} className={inputClassName} />
                       </Field>
                     </div>
 
-                    <Field label="ظ…ظ„ط§ط­ط¸ط§طھ">
+                    <Field label="ملاحظات">
                       <textarea rows={3} value={medicineForm.notes} onChange={(event) => setMedicineForm((current) => ({ ...current, notes: event.target.value }))} className={inputClassName} />
                     </Field>
 
@@ -1029,7 +1021,7 @@ export default function PharmacyPage() {
                           checked={medicineForm.active}
                           onChange={(event) => setMedicineForm((current) => ({ ...current, active: event.target.checked }))}
                         />
-                        ظ†ط´ط·
+                        نشط
                       </label>
                     ) : null}
 
@@ -1040,7 +1032,7 @@ export default function PharmacyPage() {
                           onClick={resetMedicineForm}
                           className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-3 text-sm font-bold"
                         >
-                          ط¥ظ„ط؛ط§ط، ط§ظ„طھط¹ط¯ظٹظ„
+                          إلغاء التعديل
                         </button>
                       ) : null}
                       <button
@@ -1049,7 +1041,7 @@ export default function PharmacyPage() {
                         onClick={() => void handleSaveMedicine()}
                         className="rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950 disabled:opacity-60"
                       >
-                        {saving ? "ط¬ط§ط±ظچ ط§ظ„ط­ظپط¸..." : editingMedicineId ? "ط­ظپط¸ ط§ظ„طھط¹ط¯ظٹظ„" : "ط¥ط¶ط§ظپط© ط§ظ„ط¯ظˆط§ط،"}
+                        {saving ? "جارٍ الحفظ..." : editingMedicineId ? "حفظ التعديل" : "إضافة الدواء"}
                       </button>
                     </div>
                   </div>
@@ -1058,29 +1050,29 @@ export default function PharmacyPage() {
                 {activePanel === "stock" ? (
                   <div className="mt-5 space-y-5">
                     <div>
-                      <h2 className="text-2xl font-black">طھط¹ط¯ظٹظ„ ط§ظ„ظ…ط®ط²ظˆظ†</h2>
+                      <h2 className="text-2xl font-black">تعديل المخزون</h2>
                       <p className="mt-2 text-sm text-[var(--muted)]">
-                        ظٹط³ط¬ظ„ ط­ط±ظƒط© ظ…ط®ط²ظˆظ† ظˆط§ط¶ط­ط© ظˆظٹط¸ظ‡ط± ط£ط«ط±ظ‡ط§ ظپظٹ ط³ط¬ظ„ ط§ظ„ط­ط±ظƒط§طھ ظ…ط¨ط§ط´ط±ط©.
+                        يسجل حركة مخزون واضحة ويظهر أثرها في سجل الحركات مباشرة.
                       </p>
                     </div>
 
-                    <Field label="ط§ظ„ط¯ظˆط§ط،">
+                    <Field label="الدواء">
                       <select
                         value={stockForm.medicineId}
                         onChange={(event) => setStockForm((current) => ({ ...current, medicineId: event.target.value }))}
                         className={inputClassName}
                       >
-                        <option value="">ط§ط®طھط± ط§ظ„ط¯ظˆط§ط،</option>
+                        <option value="">اختر الدواء</option>
                         {medicines.map((medicine) => (
                           <option key={medicine.id} value={medicine.id}>
-                            {medicine.name} - ط§ظ„ظ…طھط§ط­ {medicine.stockQuantity}
+                            {medicine.name} - المتاح {medicine.stockQuantity}
                           </option>
                         ))}
                       </select>
                     </Field>
 
                     <div className="grid gap-4 md:grid-cols-2">
-                      <Field label="ظ†ظˆط¹ ط§ظ„ط­ط±ظƒط©">
+                      <Field label="نوع الحركة">
                         <select
                           value={stockForm.type}
                           onChange={(event) =>
@@ -1091,11 +1083,11 @@ export default function PharmacyPage() {
                           }
                           className={inputClassName}
                         >
-                          <option value="IN">ط¥ط¶ط§ظپط© ظ…ط®ط²ظˆظ†</option>
-                          <option value="ADJUSTMENT">طھط¹ط¯ظٹظ„ ظٹط¯ظˆظٹ</option>
+                          <option value="IN">إضافة مخزون</option>
+                          <option value="ADJUSTMENT">تعديل يدوي</option>
                         </select>
                       </Field>
-                      <Field label={stockForm.type === "ADJUSTMENT" ? "ط§ظ„ظƒظ…ظٹط© ط§ظ„ط¬ط¯ظٹط¯ط©" : "ط§ظ„ظƒظ…ظٹط©"}>
+                      <Field label={stockForm.type === "ADJUSTMENT" ? "الكمية الجديدة" : "الكمية"}>
                         <input
                           type="number"
                           value={stockForm.quantity}
@@ -1105,7 +1097,7 @@ export default function PharmacyPage() {
                       </Field>
                     </div>
 
-                    <Field label="ط³ط¨ط¨ ط§ظ„ط­ط±ظƒط©">
+                    <Field label="سبب الحركة">
                       <textarea
                         rows={3}
                         value={stockForm.reason}
@@ -1120,7 +1112,7 @@ export default function PharmacyPage() {
                       onClick={() => void handleStockAdjustment()}
                       className="w-full rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950 disabled:opacity-60"
                     >
-                      {saving ? "ط¬ط§ط±ظچ ط§ظ„ط­ظپط¸..." : "ط­ظپط¸ ط­ط±ظƒط© ط§ظ„ظ…ط®ط²ظˆظ†"}
+                      {saving ? "جارٍ الحفظ..." : "حفظ حركة المخزون"}
                     </button>
                   </div>
                 ) : null}
@@ -1128,14 +1120,14 @@ export default function PharmacyPage() {
                 {activePanel === "registered" ? (
                   <div className="mt-5 space-y-5">
                     <div>
-                      <h2 className="text-2xl font-black">طµط±ظپ ط¹ظ„ط§ط¬ ظ„ظ…ط±ظٹط¶ ظ…ط³ط¬ظ„</h2>
+                      <h2 className="text-2xl font-black">صرف علاج لمريض مسجل</h2>
                       <p className="mt-2 text-sm text-[var(--muted)]">
-                        ط§ط®طھط± ط§ظ„ظ…ط±ظٹط¶ ط«ظ… ظ…ظ„ظپظ‡ ط§ظ„ط¹ظ„ط§ط¬ظٹ ط«ظ… ط£ط¶ظپ ط£ظƒط«ط± ظ…ظ† ط¯ظˆط§ط، ظپظٹ ظˆطµظپط© ظˆط§ط­ط¯ط©.
+                        اختر المريض ثم ملفه العلاجي ثم أضف أكثر من دواء في وصفة واحدة.
                       </p>
                     </div>
 
                     <SmartSelectWithCreate
-                      label="ط¨ط­ط« ط¹ظ† ظ…ط±ظٹط¶"
+                      label="بحث عن مريض"
                       value={registeredForm.patientId}
                       options={patientOptions}
                       onSelect={(value) =>
@@ -1148,7 +1140,7 @@ export default function PharmacyPage() {
 
                     {selectedPatient ? (
                       selectedPatient.cases && selectedPatient.cases.length > 0 ? (
-                        <Field label="ط§ظ„ظ…ظ„ظپ ط§ظ„ط¹ظ„ط§ط¬ظٹ">
+                        <Field label="الملف العلاجي">
                           <select
                             value={registeredForm.caseId}
                             onChange={(event) =>
@@ -1159,28 +1151,28 @@ export default function PharmacyPage() {
                             }
                             className={inputClassName}
                           >
-                            <option value="">ط§ط®طھط± ط§ظ„ط­ط§ظ„ط©</option>
+                            <option value="">اختر الحالة</option>
                             {selectedPatient.cases.map((item) => (
                               <option key={item.id} value={item.id}>
-                                {(item.disease?.name || item.caseType || "ط­ط§ظ„ط© ط¹ظ„ط§ط¬ظٹط©")} - {item.status}
+                                {(item.disease?.name || item.caseType || "حالة علاجية")} - {item.status}
                               </option>
                             ))}
                           </select>
                         </Field>
                       ) : (
                         <div className="rounded-2xl border border-amber-400/20 bg-amber-400/10 p-4 text-sm text-amber-100">
-                          <p>ظٹط¬ط¨ ظپطھط­ ظ…ظ„ظپ ط¹ظ„ط§ط¬ظٹ ظ„ظ„ظ…ط±ظٹط¶ ظ‚ط¨ظ„ طµط±ظپ ط§ظ„ط¹ظ„ط§ط¬</p>
+                          <p>يجب فتح ملف علاجي للمريض قبل صرف العلاج</p>
                           <Link
                             href={`/patients/${selectedPatient.id}`}
                             className="mt-3 inline-flex rounded-xl border border-amber-300/30 px-4 py-2 font-bold"
                           >
-                            ظپطھط­ ظ…ظ„ظپ ط§ظ„ظ…ط±ظٹط¶
+                            فتح ملف المريض
                           </Link>
                         </div>
                       )
                     ) : null}
 
-                    {/* â”€â”€ Budget Panel: shows when a case is selected â”€â”€â”€â”€â”€ */}
+                    {/* ── Budget Panel: shows when a case is selected ───── */}
                     {selectedCase ? (
                       <CaseBudgetPanel
                         approvedAmount={Number(selectedCase.approvedAmount || 0)}
@@ -1192,21 +1184,21 @@ export default function PharmacyPage() {
                     ) : null}
 
                     <SmartSelectWithCreate
-                      label="ط¥ط¶ط§ظپط© ط¯ظˆط§ط، ط¥ظ„ظ‰ ط§ظ„ظˆطµظپط©"
+                      label="إضافة دواء إلى الوصفة"
                       value=""
                       options={medicineOptions}
                       canCreate={canCreate}
-                      createLabel="ط¥ط¶ط§ظپط© ط¯ظˆط§ط، ط¬ط¯ظٹط¯"
+                      createLabel="إضافة دواء جديد"
                       createFields={[
-                        { id: "name", label: "ط§ط³ظ… ط§ظ„ط¯ظˆط§ط،", required: true },
-                        { id: "category", label: "ط§ظ„طھطµظ†ظٹظپ" },
-                        { id: "unit", label: "ط§ظ„ظˆط­ط¯ط©" },
-                        { id: "defaultPrice", label: "ط§ظ„ط³ط¹ط± ط§ظ„ط§ظپطھط±ط§ط¶ظٹ", type: "number" },
-                        { id: "stockQuantity", label: "ط§ظ„ظƒظ…ظٹط© ط§ظ„ط­ط§ظ„ظٹط©", type: "number" },
-                        { id: "minStockAlert", label: "ط­ط¯ ط§ظ„طھظ†ط¨ظٹظ‡", type: "number" },
-                        { id: "expiryDate", label: "طھط§ط±ظٹط® ط§ظ„ط§ظ†طھظ‡ط§ط،" },
-                        { id: "supplier", label: "ط§ظ„ظ…ظˆط±ط¯" },
-                        { id: "notes", label: "ظ…ظ„ط§ط­ط¸ط§طھ", type: "textarea" },
+                        { id: "name", label: "اسم الدواء", required: true },
+                        { id: "category", label: "التصنيف" },
+                        { id: "unit", label: "الوحدة" },
+                        { id: "defaultPrice", label: "السعر الافتراضي", type: "number" },
+                        { id: "stockQuantity", label: "الكمية الحالية", type: "number" },
+                        { id: "minStockAlert", label: "حد التنبيه", type: "number" },
+                        { id: "expiryDate", label: "تاريخ الانتهاء" },
+                        { id: "supplier", label: "المورد" },
+                        { id: "notes", label: "ملاحظات", type: "textarea" },
                       ]}
                       onSelect={(_, option) => addMedicineDraft(setSelectedRegisteredMedicines, option)}
                       onCreate={createMedicineOption}
@@ -1227,7 +1219,7 @@ export default function PharmacyPage() {
                       onClick={() => void handleRegisteredDispense()}
                       className="w-full rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950 disabled:opacity-60"
                     >
-                      {saving ? "ط¬ط§ط±ظچ ط§ظ„طµط±ظپ..." : budgetExceeded ? "طھط¬ط§ظˆط² ط³ظ‚ظپ ط§ظ„ط§ط¹طھظ…ط§ط¯ â€” ظ„ط§ ظٹظ…ظƒظ† ط§ظ„طµط±ظپ" : "ط­ظپط¸ طµط±ظپ ط§ظ„ط¹ظ„ط§ط¬"}
+                      {saving ? "جارٍ الصرف..." : budgetExceeded ? "تجاوز سقف الاعتماد — لا يمكن الصرف" : "حفظ صرف العلاج"}
                     </button>
                   </div>
                 ) : null}
@@ -1235,46 +1227,46 @@ export default function PharmacyPage() {
                 {activePanel === "direct" ? (
                   <div className="mt-5 space-y-5">
                     <div>
-                      <h2 className="text-2xl font-black">طµط±ظپ ظ…ط¨ط§ط´ط± ظ„ظ…ط±ظٹط¶ ط؛ظٹط± ظ…ط³ط¬ظ„</h2>
+                      <h2 className="text-2xl font-black">صرف مباشر لمريض غير مسجل</h2>
                       <p className="mt-2 text-sm text-[var(--muted)]">
-                        ط§ظ„طµط±ظپ ط§ظ„ظ…ط¨ط§ط´ط± ظ…ط³طھظ‚ظ„ ظˆظ„ط§ ظٹط¯ط®ظ„ ظپظٹ ظ…ط§ظ„ظٹط© ط§ظ„ظ…ط±ط¶ظ‰ ط£ظˆ ط§ظ„ط­ط§ظ„ط§طھ.
+                        الصرف المباشر مستقل ولا يدخل في مالية المرضى أو الحالات.
                       </p>
                     </div>
 
                     <div className="grid gap-4 md:grid-cols-2">
-                      <Field label="ط§ط³ظ… ط§ظ„ظ…ط±ظٹط¶">
+                      <Field label="اسم المريض">
                         <input value={directForm.patientName} onChange={(event) => setDirectForm((current) => ({ ...current, patientName: event.target.value }))} className={inputClassName} />
                       </Field>
-                      <Field label="ط§ظ„ظ‡ط§طھظپ">
+                      <Field label="الهاتف">
                         <input value={directForm.patientPhone} onChange={(event) => setDirectForm((current) => ({ ...current, patientPhone: event.target.value }))} className={inputClassName} />
                       </Field>
-                      <Field label="ط§ظ„ط¹ظ…ط±">
+                      <Field label="العمر">
                         <input value={directForm.age} onChange={(event) => setDirectForm((current) => ({ ...current, age: event.target.value }))} className={inputClassName} />
                       </Field>
-                      <Field label="ط§ظ„طھط´ط®ظٹطµ / ط³ط¨ط¨ ط§ظ„طµط±ظپ">
+                      <Field label="التشخيص / سبب الصرف">
                         <input value={directForm.diagnosis} onChange={(event) => setDirectForm((current) => ({ ...current, diagnosis: event.target.value }))} className={inputClassName} />
                       </Field>
                     </div>
 
-                    <Field label="ظ…ظ„ط§ط­ط¸ط§طھ">
+                    <Field label="ملاحظات">
                       <textarea rows={3} value={directForm.notes} onChange={(event) => setDirectForm((current) => ({ ...current, notes: event.target.value }))} className={inputClassName} />
                     </Field>
 
                     <SmartSelectWithCreate
-                      label="ط¥ط¶ط§ظپط© ط¯ظˆط§ط، ط¥ظ„ظ‰ ط§ظ„طµط±ظپ ط§ظ„ظ…ط¨ط§ط´ط±"
+                      label="إضافة دواء إلى الصرف المباشر"
                       value=""
                       options={medicineOptions}
                       canCreate={canCreate}
-                      createLabel="ط¥ط¶ط§ظپط© ط¯ظˆط§ط، ط¬ط¯ظٹط¯"
+                      createLabel="إضافة دواء جديد"
                       createFields={[
-                        { id: "name", label: "ط§ط³ظ… ط§ظ„ط¯ظˆط§ط،", required: true },
-                        { id: "category", label: "ط§ظ„طھطµظ†ظٹظپ" },
-                        { id: "unit", label: "ط§ظ„ظˆط­ط¯ط©" },
-                        { id: "defaultPrice", label: "ط§ظ„ط³ط¹ط± ط§ظ„ط§ظپطھط±ط§ط¶ظٹ", type: "number" },
-                        { id: "stockQuantity", label: "ط§ظ„ظƒظ…ظٹط© ط§ظ„ط­ط§ظ„ظٹط©", type: "number" },
-                        { id: "minStockAlert", label: "ط­ط¯ ط§ظ„طھظ†ط¨ظٹظ‡", type: "number" },
-                        { id: "supplier", label: "ط§ظ„ظ…ظˆط±ط¯" },
-                        { id: "notes", label: "ظ…ظ„ط§ط­ط¸ط§طھ", type: "textarea" },
+                        { id: "name", label: "اسم الدواء", required: true },
+                        { id: "category", label: "التصنيف" },
+                        { id: "unit", label: "الوحدة" },
+                        { id: "defaultPrice", label: "السعر الافتراضي", type: "number" },
+                        { id: "stockQuantity", label: "الكمية الحالية", type: "number" },
+                        { id: "minStockAlert", label: "حد التنبيه", type: "number" },
+                        { id: "supplier", label: "المورد" },
+                        { id: "notes", label: "ملاحظات", type: "textarea" },
                       ]}
                       onSelect={(_, option) => addMedicineDraft(setSelectedDirectMedicines, option)}
                       onCreate={createMedicineOption}
@@ -1296,7 +1288,7 @@ export default function PharmacyPage() {
                       onClick={() => void handleDirectDispense()}
                       className="w-full rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950 disabled:opacity-60"
                     >
-                      {saving ? "ط¬ط§ط±ظچ ط§ظ„طµط±ظپ..." : "ط­ظپط¸ ط§ظ„طµط±ظپ ط§ظ„ظ…ط¨ط§ط´ط±"}
+                      {saving ? "جارٍ الصرف..." : "حفظ الصرف المباشر"}
                     </button>
                   </div>
                 ) : null}
@@ -1305,30 +1297,30 @@ export default function PharmacyPage() {
 
             <section className="grid gap-6 xl:grid-cols-3">
               <RecordsPanel
-                title="ظˆطµظپط§طھ ط§ظ„ظٹظˆظ…"
-                description="ط§ظ„ظˆطµظپط§طھ ط§ظ„ظ…ط±طھط¨ط·ط© ط¨ظ…ظ„ظپط§طھ ط§ظ„ظ…ط±ط¶ظ‰."
-                emptyTitle="ظ„ط§ طھظˆط¬ط¯ ظˆطµظپط§طھ ط§ظ„ظٹظˆظ…"
-                emptyDescription="ط³طھط¸ظ‡ط± ظ‡ظ†ط§ ظˆطµظپط§طھ ط§ظ„ظ…ط±ط¶ظ‰ ط§ظ„ظ…ط³ط¬ظ„ظٹظ† ط¨ط¹ط¯ ط§ظ„طµط±ظپ."
+                title="وصفات اليوم"
+                description="الوصفات المرتبطة بملفات المرضى."
+                emptyTitle="لا توجد وصفات اليوم"
+                emptyDescription="ستظهر هنا وصفات المرضى المسجلين بعد الصرف."
               >
                 {todayPrescriptions.map((prescription) => (
                   <MobileListCard key={prescription.id}>
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <h3 className="font-black">
-                          {prescription.patient?.fullName || `ظ…ط±ظٹط¶ #${prescription.patientId}`}
+                          {prescription.patient?.fullName || `مريض #${prescription.patientId}`}
                         </h3>
                         <p className="mt-1 text-sm text-[var(--muted)]">
-                          {prescription.diagnosis || "ط¨ط¯ظˆظ† طھط´ط®ظٹطµ"}
+                          {prescription.diagnosis || "بدون تشخيص"}
                         </p>
                       </div>
                       <Link href={`/patients/${prescription.patientId}`} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-2 text-sm font-bold">
-                        ظپطھط­ ط§ظ„ظ…ظ„ظپ
+                        فتح الملف
                       </Link>
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {(prescription.items ?? []).map((item) => (
                         <span key={item.id} className="rounded-full border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-1 text-xs font-bold">
-                          {item.medicineName} أ— {item.quantity}
+                          {item.medicineName} × {item.quantity}
                         </span>
                       ))}
                     </div>
@@ -1337,10 +1329,10 @@ export default function PharmacyPage() {
               </RecordsPanel>
 
               <RecordsPanel
-                title="ط§ظ„طµط±ظپ ط§ظ„ظ…ط¨ط§ط´ط± ط§ظ„ظٹظˆظ…"
-                description="ط³ط¬ظ„ ظ…ط³طھظ‚ظ„ ظ„ط§ ظٹط¯ط®ظ„ ظپظٹ ظ…ط§ظ„ظٹط© ط§ظ„ظ…ط±ط¶ظ‰."
-                emptyTitle="ظ„ط§ ظٹظˆط¬ط¯ طµط±ظپ ظ…ط¨ط§ط´ط± ط§ظ„ظٹظˆظ…"
-                emptyDescription="ط³ظٹط¸ظ‡ط± ظ‡ظ†ط§ ط³ط¬ظ„ ط§ظ„طµط±ظپ ط§ظ„ظ…ط¨ط§ط´ط± ط¨ط¹ط¯ طھظ†ظپظٹط° ط£ظˆظ„ ط¹ظ…ظ„ظٹط©."
+                title="الصرف المباشر اليوم"
+                description="سجل مستقل لا يدخل في مالية المرضى."
+                emptyTitle="لا يوجد صرف مباشر اليوم"
+                emptyDescription="سيظهر هنا سجل الصرف المباشر بعد تنفيذ أول عملية."
               >
                 {todayDirectDispenses.map((item) => (
                   <MobileListCard key={item.id}>
@@ -1348,7 +1340,7 @@ export default function PharmacyPage() {
                       <div>
                         <h3 className="font-black">{item.patientName}</h3>
                         <p className="mt-1 text-sm text-[var(--muted)]">
-                          {item.diagnosis || "ط¨ط¯ظˆظ† طھط´ط®ظٹطµ"}
+                          {item.diagnosis || "بدون تشخيص"}
                         </p>
                       </div>
                       <div className="text-sm font-black text-[var(--accent-strong)]">
@@ -1356,27 +1348,27 @@ export default function PharmacyPage() {
                       </div>
                     </div>
                     <p className="mt-2 text-sm text-[var(--muted)]">
-                      {item.medicineName} أ— {item.quantity}
+                      {item.medicineName} × {item.quantity}
                     </p>
                   </MobileListCard>
                 ))}
               </RecordsPanel>
 
               <RecordsPanel
-                title="ط­ط±ظƒط§طھ ط§ظ„ظ…ط®ط²ظˆظ† ط§ظ„ط£ط®ظٹط±ط©"
-                description="طھط¸ظ‡ط± ط§ظ„ط¥ط¶ط§ظپط§طھ ظˆط§ظ„طھط¹ط¯ظٹظ„ط§طھ ظˆط§ظ„طµط±ظپ ط§ظ„ط¯ظˆط§ط¦ظٹ."
-                emptyTitle="ظ„ط§ طھظˆط¬ط¯ ط­ط±ظƒط§طھ ظ…ط®ط²ظˆظ†"
-                emptyDescription="ط³ظٹط¸ظ‡ط± ظ‡ظ†ط§ ط³ط¬ظ„ ط§ظ„ظ…ط®ط²ظˆظ† ط¨ط¹ط¯ ط£ظˆظ„ ط­ط±ظƒط©."
+                title="حركات المخزون الأخيرة"
+                description="تظهر الإضافات والتعديلات والصرف الدوائي."
+                emptyTitle="لا توجد حركات مخزون"
+                emptyDescription="سيظهر هنا سجل المخزون بعد أول حركة."
               >
                 {movements.length > 0 ? (
                   <>
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-color)] bg-[var(--surface-3)] px-4 py-3 text-sm text-[var(--muted)]">
                   <span>
-                    ط¹ط±ط¶ <span className="font-black text-[var(--text)]">{movements.length}</span> ظ…ظ† ط£طµظ„{" "}
+                    عرض <span className="font-black text-[var(--text)]">{movements.length}</span> من أصل{" "}
                     <span className="font-black text-[var(--text)]">{movementsMeta.total}</span>
                   </span>
                   <span>
-                    ط§ظ„طµظپط­ط© <span className="font-black text-[var(--text)]">{movementsMeta.page}</span> /{" "}
+                    الصفحة <span className="font-black text-[var(--text)]">{movementsMeta.page}</span> /{" "}
                     <span className="font-black text-[var(--text)]">{movementsMeta.totalPages}</span>
                   </span>
                 </div>
@@ -1384,7 +1376,7 @@ export default function PharmacyPage() {
                   <MobileListCard key={movement.id}>
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="font-black">
-                        {movement.medicine?.name || `ط¯ظˆط§ط، #${movement.medicineId}`}
+                        {movement.medicine?.name || `دواء #${movement.medicineId}`}
                       </h3>
                       <Badge
                         tone={
@@ -1398,8 +1390,8 @@ export default function PharmacyPage() {
                         {movement.type}
                       </Badge>
                     </div>
-                    <p className="mt-2 text-sm text-[var(--muted)]">ط§ظ„ظƒظ…ظٹط©: {movement.quantity}</p>
-                    <p className="mt-1 text-sm text-[var(--muted)]">{movement.reason || "ط¨ط¯ظˆظ† ط³ط¨ط¨"}</p>
+                    <p className="mt-2 text-sm text-[var(--muted)]">الكمية: {movement.quantity}</p>
+                    <p className="mt-1 text-sm text-[var(--muted)]">{movement.reason || "بدون سبب"}</p>
                     <p className="mt-1 text-xs text-[var(--muted)]">{formatDate(movement.createdAt)}</p>
                   </MobileListCard>
                 ))}
@@ -1442,38 +1434,38 @@ function MedicineCard({
   return (
     <MobileListCard
       title={medicine.name}
-      subtitle={[medicine.category || "", medicine.unit || ""].filter(Boolean).join(" • ") || "بدون تصنيف"}
-      meta={`المخزون ${medicine.stockQuantity} • السعر ${formatCurrency(medicine.defaultPrice)}`}
+      subtitle={[medicine.category || "", medicine.unit || ""].filter(Boolean).join(" � ") || "���� �����"}
+      meta={`������� ${medicine.stockQuantity} � ����� ${formatCurrency(medicine.defaultPrice)}`}
       statusBadge={
         <div className="flex flex-wrap gap-1">
           <Badge tone={medicine.active ? "success" : "neutral"}>
-            {medicine.active ? "نشط" : "غير نشط"}
+            {medicine.active ? "���" : "��� ���"}
           </Badge>
-          {isExpired(medicine.expiryDate) ? <Badge tone="danger">منتهي</Badge> : null}
+          {isExpired(medicine.expiryDate) ? <Badge tone="danger">�����</Badge> : null}
           {!isExpired(medicine.expiryDate) && isExpiringSoon(medicine.expiryDate) ? (
-            <Badge tone="warning">قريب الانتهاء</Badge>
+            <Badge tone="warning">���� ��������</Badge>
           ) : null}
         </div>
       }
       primaryAction={
         canEdit ? (
           <button type="button" onClick={onEdit} className="rounded-xl bg-[var(--accent)] px-2.5 py-1.5 text-[10px] font-black text-slate-950">
-            تعديل
+            �����
           </button>
         ) : undefined
       }
       details={
         <>
           <div className="grid gap-2 sm:grid-cols-2">
-            <InfoCard label="المخزون" value={String(medicine.stockQuantity)} />
-            <InfoCard label="حد التنبيه" value={String(medicine.minStockAlert)} />
-            <InfoCard label="السعر" value={formatCurrency(medicine.defaultPrice)} />
-            <InfoCard label="الانتهاء" value={medicine.expiryDate ? formatDate(medicine.expiryDate) : "-"} />
+            <InfoCard label="�������" value={String(medicine.stockQuantity)} />
+            <InfoCard label="�� �������" value={String(medicine.minStockAlert)} />
+            <InfoCard label="�����" value={formatCurrency(medicine.defaultPrice)} />
+            <InfoCard label="��������" value={medicine.expiryDate ? formatDate(medicine.expiryDate) : "-"} />
           </div>
 
           {medicine.supplier || medicine.notes ? (
             <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-3)] p-3 text-xs text-[var(--muted)]">
-              {medicine.supplier ? <p>المورد: {medicine.supplier}</p> : null}
+              {medicine.supplier ? <p>������: {medicine.supplier}</p> : null}
               {medicine.notes ? <p className="mt-1">{medicine.notes}</p> : null}
             </div>
           ) : null}
@@ -1481,10 +1473,10 @@ function MedicineCard({
           {canEdit ? (
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={onStock} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-2 text-sm font-bold">
-                تعديل مخزون
+                ����� �����
               </button>
               <button type="button" disabled={saving} onClick={onToggle} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-2 text-sm font-bold disabled:opacity-60">
-                {medicine.active ? "تعطيل" : "تفعيل"}
+                {medicine.active ? "�����" : "�����"}
               </button>
             </div>
           ) : null}
@@ -1543,8 +1535,8 @@ function MedicineDraftList({
   if (items.length === 0) {
     return (
       <EmptyState
-        title="ظ„ط§ طھظˆط¬ط¯ ط£ط¯ظˆظٹط© ظ…ط®طھط§ط±ط©"
-        description="ط§ط®طھط± ط¯ظˆط§ط، ظˆط§ط­ط¯ظ‹ط§ ط£ظˆ ط£ظƒط«ط± ظ„ظٹط¸ظ‡ط± ظ‡ظ†ط§ ظ‚ط¨ظ„ ط§ظ„ط­ظپط¸."
+        title="لا توجد أدوية مختارة"
+        description="اختر دواء واحدًا أو أكثر ليظهر هنا قبل الحفظ."
       />
     );
   }
@@ -1562,9 +1554,9 @@ function MedicineDraftList({
           <div key={row.medicineId} className="rounded-[1.4rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
             <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="font-black">{medicine?.name || `ط¯ظˆط§ط، #${row.medicineId}`}</p>
+                <p className="font-black">{medicine?.name || `دواء #${row.medicineId}`}</p>
                 <p className="mt-1 text-sm text-[var(--muted)]">
-                  {medicine?.unit || "ظˆط­ط¯ط©"} - ظ…طھط§ط­ {available}
+                  {medicine?.unit || "وحدة"} - متاح {available}
                 </p>
               </div>
               <button
@@ -1572,37 +1564,37 @@ function MedicineDraftList({
                 onClick={() => onRemove(row.medicineId)}
                 className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-sm font-bold text-rose-200"
               >
-                ط¥ط²ط§ظ„ط©
+                إزالة
               </button>
             </div>
 
             {exceedsStock ? (
               <div className="mb-4 rounded-2xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-                ط§ظ„ظƒظ…ظٹط© ط§ظ„ظ…ط·ظ„ظˆط¨ط© ط£ظƒط¨ط± ظ…ظ† ط§ظ„ظ…طھط§ط­ ظپظٹ ط§ظ„ظ…ط®ط²ظˆظ†.
+                الكمية المطلوبة أكبر من المتاح في المخزون.
               </div>
             ) : null}
 
             <div className={`grid gap-3 ${compact ? "md:grid-cols-3 xl:grid-cols-4" : "md:grid-cols-2 xl:grid-cols-6"}`}>
-              <Field label="ط§ظ„ظƒظ…ظٹط©">
+              <Field label="الكمية">
                 <input type="number" value={row.quantity} onChange={(event) => onUpdate(row.medicineId, "quantity", event.target.value)} className={inputClassName} />
               </Field>
-              <Field label="ط§ظ„ط³ط¹ط±">
+              <Field label="السعر">
                 <input type="number" value={row.unitPrice} onChange={(event) => onUpdate(row.medicineId, "unitPrice", event.target.value)} className={inputClassName} />
               </Field>
               {!compact ? (
                 <>
-                  <Field label="ط§ظ„ط¬ط±ط¹ط©">
+                  <Field label="الجرعة">
                     <input value={row.dosage} onChange={(event) => onUpdate(row.medicineId, "dosage", event.target.value)} className={inputClassName} />
                   </Field>
-                  <Field label="ظ…ط¯ط© ط§ظ„ط§ط³طھط®ط¯ط§ظ…">
+                  <Field label="مدة الاستخدام">
                     <input value={row.duration} onChange={(event) => onUpdate(row.medicineId, "duration", event.target.value)} className={inputClassName} />
                   </Field>
-                  <Field label="ط§ظ„طھط¹ظ„ظٹظ…ط§طھ">
+                  <Field label="التعليمات">
                     <input value={row.instructions} onChange={(event) => onUpdate(row.medicineId, "instructions", event.target.value)} className={inputClassName} />
                   </Field>
                 </>
               ) : null}
-              <InfoCard label="ط§ظ„ط¥ط¬ظ…ط§ظ„ظٹ" value={formatCurrency(total)} />
+              <InfoCard label="الإجمالي" value={formatCurrency(total)} />
             </div>
           </div>
         );
@@ -1788,7 +1780,7 @@ async function fetchJson<T>(url: string) {
 
   const payload = await readResponseBody<T>(response);
   if (!response.ok) {
-    throw new Error(payload.error || payload.message || "طھط¹ط°ط± ط¬ظ„ط¨ ط§ظ„ط¨ظٹط§ظ†ط§طھ.");
+    throw new Error(payload.error || payload.message || "تعذر جلب البيانات.");
   }
 
   return payload;
@@ -1807,7 +1799,7 @@ async function postJson<T = { message?: string }>(url: string, body: Record<stri
 
   const payload = await readResponseBody<T>(response);
   if (!response.ok) {
-    throw new Error(payload.error || payload.message || "طھط¹ط°ط± ط­ظپط¸ ط§ظ„ط¨ظٹط§ظ†ط§طھ.");
+    throw new Error(payload.error || payload.message || "تعذر حفظ البيانات.");
   }
 
   return payload;
@@ -1826,7 +1818,7 @@ async function putJson<T = { message?: string }>(url: string, body: Record<strin
 
   const payload = await readResponseBody<T>(response);
   if (!response.ok) {
-    throw new Error(payload.error || payload.message || "طھط¹ط°ط± طھط­ط¯ظٹط« ط§ظ„ط¨ظٹط§ظ†ط§طھ.");
+    throw new Error(payload.error || payload.message || "تعذر تحديث البيانات.");
   }
 
   return payload;
@@ -1867,9 +1859,9 @@ function isExpired(value?: string | null) {
   return new Date(value).getTime() < new Date().setHours(0, 0, 0, 0);
 }
 
-// â”€â”€ CaseBudgetPanel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── CaseBudgetPanel ──────────────────────────────────────────────────────────
 // Displays the treatment approval budget for the selected patient case.
-// Pure display â€” no API calls, no schema changes, no financial logic touched.
+// Pure display — no API calls, no schema changes, no financial logic touched.
 function CaseBudgetPanel({
   approvedAmount,
   spentAmount,
@@ -1908,7 +1900,7 @@ function CaseBudgetPanel({
       }`}
     >
       <div className="flex items-center justify-between gap-3">
-        <p className="font-black text-[var(--text)]">ط±طµظٹط¯ ط§ظ„ط§ط¹طھظ…ط§ط¯ ط§ظ„ط¹ظ„ط§ط¬ظٹ</p>
+        <p className="font-black text-[var(--text)]">رصيد الاعتماد العلاجي</p>
         <span
           className={`rounded-full px-3 py-1 text-xs font-black ${
             exceeded
@@ -1918,7 +1910,7 @@ function CaseBudgetPanel({
                 : "bg-emerald-500/20 text-emerald-300"
           }`}
         >
-          {exceeded ? "طھط¬ط§ظˆط² ط§ظ„ط³ظ‚ظپ" : remainingAmount <= 0 ? "ظ…ط³طھظ†ظپط¯" : "ط¶ظ…ظ† ط§ظ„ط­ط¯"}
+          {exceeded ? "تجاوز السقف" : remainingAmount <= 0 ? "مستنفد" : "ضمن الحد"}
         </span>
       </div>
 
@@ -1932,11 +1924,11 @@ function CaseBudgetPanel({
 
       <div className="grid grid-cols-3 gap-2 text-center">
         <div className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-2 py-2">
-          <p className="text-[10px] text-[var(--muted)]">ط§ظ„ط§ط¹طھظ…ط§ط¯</p>
+          <p className="text-[10px] text-[var(--muted)]">الاعتماد</p>
           <p className="mt-1 font-black text-[var(--text)]">{fmt(approvedAmount)}</p>
         </div>
         <div className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-2 py-2">
-          <p className="text-[10px] text-[var(--muted)]">ط§ظ„ظ…طµط±ظˆظپ</p>
+          <p className="text-[10px] text-[var(--muted)]">المصروف</p>
           <p className="mt-1 font-black text-amber-300">{fmt(spentAmount)}</p>
         </div>
         <div
@@ -1946,7 +1938,7 @@ function CaseBudgetPanel({
               : "border-emerald-500/30 bg-emerald-500/10"
           }`}
         >
-          <p className="text-[10px] text-[var(--muted)]">ط§ظ„ظ…طھط¨ظ‚ظٹ</p>
+          <p className="text-[10px] text-[var(--muted)]">المتبقي</p>
           <p
             className={`mt-1 font-black ${
               remainingAmount <= 0 ? "text-red-300" : "text-emerald-300"
@@ -1966,19 +1958,19 @@ function CaseBudgetPanel({
               : "border-[var(--border-color)] bg-[var(--surface-3)] text-[var(--muted)]"
           }`}
         >
-          <span>ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ظˆطµظپط© ط§ظ„ط­ط§ظ„ظٹط©</span>
+          <span>إجمالي الوصفة الحالية</span>
           <span className="font-black">{fmt(draftTotal)}</span>
         </div>
       ) : null}
 
       {exceeded ? (
         <p className="text-xs font-bold text-red-300">
-          âڑ  ط§ظ„ظˆطµظپط© ط§ظ„ط­ط§ظ„ظٹط© ({fmt(draftTotal)}) طھطھط¬ط§ظˆط² ط§ظ„ط±طµظٹط¯ ط§ظ„ظ…طھط¨ظ‚ظٹ ({fmt(remainingAmount)}) ط¨ظ…ظ‚ط¯ط§ط± {fmt(draftTotal - remainingAmount)}.
-          ظٹظڈظ…ظ†ط¹ ط§ظ„طµط±ظپ ط­طھظ‰ طھط±ط§ط¬ط¹ ط§ظ„ظƒظ…ظٹط© ط£ظˆ طھط­طµظ„ ط¹ظ„ظ‰ ط§ط¹طھظ…ط§ط¯ ط¥ط¶ط§ظپظٹ.
+          ⚠ الوصفة الحالية ({fmt(draftTotal)}) تتجاوز الرصيد المتبقي ({fmt(remainingAmount)}) بمقدار {fmt(draftTotal - remainingAmount)}.
+          يُمنع الصرف حتى تراجع الكمية أو تحصل على اعتماد إضافي.
         </p>
       ) : draftTotal > 0 && afterDraft >= 0 ? (
         <p className="text-xs text-[var(--muted)]">
-          ط§ظ„ط±طµظٹط¯ ط¨ط¹ط¯ ظ‡ط°ط§ ط§ظ„طµط±ظپ: <span className="font-black text-emerald-300">{fmt(afterDraft)}</span>
+          الرصيد بعد هذا الصرف: <span className="font-black text-emerald-300">{fmt(afterDraft)}</span>
         </p>
       ) : null}
     </div>

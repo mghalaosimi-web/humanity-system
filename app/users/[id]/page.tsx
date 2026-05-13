@@ -91,11 +91,11 @@ type UserAllowancesPayload = {
 };
 
 const tabs: Array<{ id: TabId; label: string }> = [
-  { id: "overview", label: "نظرة عامة" },
-  { id: "permissions", label: "الصلاحيات" },
-  { id: "activity", label: "النشاط" },
-  { id: "allowances", label: "مبالغ الموظف" },
-  { id: "security", label: "الأمان والدعوات" },
+  { id: "overview", label: "���� ����" },
+  { id: "permissions", label: "���������" },
+  { id: "activity", label: "������" },
+  { id: "allowances", label: "����� ������" },
+  { id: "security", label: "������ ��������" },
 ];
 
 export default function UserDetailsPage({
@@ -239,7 +239,7 @@ export default function UserDetailsPage({
       })
       .catch((fetchError) => {
         if (!active) return;
-        setError(fetchError instanceof Error ? fetchError.message : "تعذر تحميل بيانات المستخدم.");
+        setError(fetchError instanceof Error ? fetchError.message : "���� ����� ������ ��������.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -267,7 +267,7 @@ export default function UserDetailsPage({
       .catch((fetchError) => {
         if (!active) return;
         setAllowancesData(null);
-        setAllowancesError(fetchError instanceof Error ? fetchError.message : "تعذر تحميل مبالغ الموظف.");
+        setAllowancesError(fetchError instanceof Error ? fetchError.message : "���� ����� ����� ������.");
       })
       .finally(() => {
         if (active) setAllowancesLoading(false);
@@ -303,11 +303,11 @@ export default function UserDetailsPage({
 
   const applyTemplate = () => {
     if (!selectedTemplate) {
-      setPermissionsNotice("اختر قالبًا أولًا لتطبيقه.");
+      setPermissionsNotice("���� ������ ����� �������.");
       return;
     }
     setSelectedKeys(selectedTemplate.permissionKeys);
-    setPermissionsNotice(`تم تحميل قالب ${selectedTemplate.name} داخل المعاينة.`);
+    setPermissionsNotice(`�� ����� ���� ${selectedTemplate.name} ���� ��������.`);
   };
 
   const resetToRole = async () => {
@@ -330,12 +330,12 @@ export default function UserDetailsPage({
             }
           : current,
       );
-      setPermissionsNotice("تمت إعادة الصلاحيات إلى صلاحيات الدور بنجاح.");
-      toast.success("تمت الإعادة", "عاد المستخدم إلى صلاحيات دوره الأساسية.");
+      setPermissionsNotice("��� ����� ��������� ��� ������� ����� �����.");
+      toast.success("��� �������", "��� �������� ��� ������� ���� ��������.");
     } catch (saveError) {
-      const message = saveError instanceof Error ? saveError.message : "تعذر إعادة الصلاحيات إلى الدور.";
+      const message = saveError instanceof Error ? saveError.message : "���� ����� ��������� ��� �����.";
       setPermissionsNotice(message);
-      toast.error("تعذر إعادة الصلاحيات", message);
+      toast.error("���� ����� ���������", message);
     } finally {
       setSavingPermissions(false);
     }
@@ -372,12 +372,12 @@ export default function UserDetailsPage({
             }
           : current,
       );
-      setPermissionsNotice("تم حفظ تخصيص الصلاحيات بنجاح.");
-      toast.success("تم حفظ الصلاحيات", "أصبحت تخصيصات المستخدم محدثة.");
+      setPermissionsNotice("�� ��� ����� ��������� �����.");
+      toast.success("�� ��� ���������", "����� ������� �������� �����.");
     } catch (saveError) {
-      const message = saveError instanceof Error ? saveError.message : "تعذر حفظ الصلاحيات.";
+      const message = saveError instanceof Error ? saveError.message : "���� ��� ���������.";
       setPermissionsNotice(message);
-      toast.error("تعذر حفظ الصلاحيات", message);
+      toast.error("���� ��� ���������", message);
     } finally {
       setSavingPermissions(false);
     }
@@ -407,13 +407,13 @@ export default function UserDetailsPage({
       if (actionMode === "edit") {
         await updateUser(record.id, editForm);
         await reloadRecord();
-        setActionMessage("تم تحديث بيانات المستخدم بنجاح.");
+        setActionMessage("�� ����� ������ �������� �����.");
       }
 
       if (actionMode === "status") {
         await patchUserStatus(record.id, { status: statusValue });
         await reloadRecord();
-        setActionMessage("تم تحديث حالة الحساب بنجاح.");
+        setActionMessage("�� ����� ���� ������ �����.");
       }
 
       if (actionMode === "password") {
@@ -424,9 +424,9 @@ export default function UserDetailsPage({
         if (passwordMode === "invite" && result?.inviteLink) {
           setLatestInviteLink(result.inviteLink);
           setLatestInviteExpiry(result.inviteExpiresAt || "");
-          setActionMessage("تم إنشاء رابط إعادة تعيين كلمة المرور.");
+          setActionMessage("�� ����� ���� ����� ����� ���� ������.");
         } else {
-          setActionMessage("تمت إعادة تعيين كلمة المرور المؤقتة بنجاح.");
+          setActionMessage("��� ����� ����� ���� ������ ������� �����.");
         }
         await reloadRecord();
       }
@@ -435,15 +435,15 @@ export default function UserDetailsPage({
         const result = await createUserInviteLink<{ inviteLink?: string; inviteExpiresAt?: string }>(record.id);
         setLatestInviteLink(result?.inviteLink || "");
         setLatestInviteExpiry(result?.inviteExpiresAt || "");
-        setActionMessage("تم إنشاء رابط الدعوة بنجاح.");
+        setActionMessage("�� ����� ���� ������ �����.");
         await reloadRecord();
       }
 
-      toast.success("تم الحفظ", "اكتملت العملية بنجاح.");
+      toast.success("�� �����", "������ ������� �����.");
     } catch (submitError) {
-      const message = submitError instanceof Error ? submitError.message : "تعذر تنفيذ العملية.";
+      const message = submitError instanceof Error ? submitError.message : "���� ����� �������.";
       setActionMessage(message);
-      toast.error("تعذر تنفيذ العملية", message);
+      toast.error("���� ����� �������", message);
     } finally {
       setActionLoading(false);
     }
@@ -453,9 +453,9 @@ export default function UserDetailsPage({
     if (!latestInviteLink) return;
     try {
       await navigator.clipboard.writeText(latestInviteLink);
-      toast.success("تم نسخ الرابط", "أصبح رابط الدعوة في الحافظة.");
+      toast.success("�� ��� ������", "���� ���� ������ �� �������.");
     } catch {
-      toast.error("تعذر النسخ", "لم يتمكن المتصفح من نسخ الرابط.");
+      toast.error("���� �����", "�� ����� ������� �� ��� ������.");
     }
   };
 
@@ -469,57 +469,57 @@ export default function UserDetailsPage({
             <section className="hero-panel p-6 lg:p-8">
               <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
                 <div className="max-w-4xl">
-                  <p className="text-sm font-bold text-[var(--accent-strong)]">ملف مستخدم</p>
-                  <h1 className="mt-3 text-3xl font-black text-white md:text-5xl">{record?.name || "تفاصيل المستخدم"}</h1>
+                  <p className="text-sm font-bold text-[var(--accent-strong)]">��� ������</p>
+                  <h1 className="mt-3 text-3xl font-black text-white md:text-5xl">{record?.name || "������ ��������"}</h1>
                   <p className="mt-4 max-w-3xl leading-8 text-[var(--muted)]">
-                    صفحة كاملة للحساب تحتوي على النظرة العامة والصلاحيات والنشاط ومبالغ الموظف والأمان والدعوات، مع أزرار واضحة لكل عملية.
+                    ���� ����� ������ ����� ��� ������ ������ ���������� ������� ������ ������ ������� �������ʡ �� ����� ����� ��� �����.
                   </p>
                 </div>
 
                 <div className="flex flex-wrap gap-2">
                   {canEditDetails ? (
                     <button type="button" onClick={() => setActionMode("edit")} className={secondaryButtonClassName}>
-                      تعديل البيانات
+                      ����� ��������
                     </button>
                   ) : null}
                   {canManagePermissions ? (
                     <button type="button" onClick={() => setActiveTab("permissions")} className={secondaryButtonClassName}>
-                      تعديل الصلاحيات
+                      ����� ���������
                     </button>
                   ) : null}
                   {canResetPassword ? (
                     <button type="button" onClick={() => setActionMode("password")} className={secondaryButtonClassName}>
-                      إعادة كلمة المرور
+                      ����� ���� ������
                     </button>
                   ) : null}
                   {canChangeStatus ? (
                     <button type="button" onClick={() => setActionMode("status")} className={secondaryButtonClassName}>
-                      تغيير الحالة
+                      ����� ������
                     </button>
                   ) : null}
                   {canCreateAllowanceHere ? (
                     <button type="button" onClick={() => setIsAllowanceModalOpen(true)} className={primaryButtonClassName}>
-                      تسجيل مبلغ
+                      ����� ����
                     </button>
                   ) : null}
                   <Link href="/users" className={secondaryButtonClassName}>
-                    العودة
+                    ������
                   </Link>
                 </div>
               </div>
             </section>
 
-            {loading ? <LoadingBlock label="جارٍ تحميل ملف المستخدم..." /> : null}
+            {loading ? <LoadingBlock label="���� ����� ��� ��������..." /> : null}
             {error ? <ErrorBanner message={error} /> : null}
 
             {!loading && !error && record ? (
               <>
                 <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-                  <InfoCard label="الدور" value={record.role} />
-                  <InfoCard label="الحالة" value={record.accountStatus || "غير محدد"} />
-                  <InfoCard label="القسم" value={record.department || "غير محدد"} />
-                  <InfoCard label="آخر دخول" value={formatDate(record.lastLoginAt)} />
-                  <InfoCard label="تاريخ الإنشاء" value={formatDate(record.createdAt)} />
+                  <InfoCard label="�����" value={record.role} />
+                  <InfoCard label="������" value={record.accountStatus || "��� ����"} />
+                  <InfoCard label="�����" value={record.department || "��� ����"} />
+                  <InfoCard label="��� ����" value={formatDate(record.lastLoginAt)} />
+                  <InfoCard label="����� �������" value={formatDate(record.createdAt)} />
                 </section>
 
                 <section className="glass-panel p-4">
@@ -540,49 +540,49 @@ export default function UserDetailsPage({
                 {activeTab === "overview" ? (
                   <section className="grid gap-6 xl:grid-cols-[1.2fr_.8fr]">
                     <section className="glass-panel p-6">
-                      <h2 className="text-2xl font-black text-white">بيانات الحساب</h2>
+                      <h2 className="text-2xl font-black text-white">������ ������</h2>
                       <div className="mt-5 grid gap-4 md:grid-cols-2">
-                        <InfoCard label="الاسم الكامل" value={record.name} />
-                        <InfoCard label="اسم المستخدم" value={record.username} />
-                        <InfoCard label="البريد" value={record.email || "غير محدد"} />
-                        <InfoCard label="الهاتف" value={record.phone || "غير محدد"} />
-                        <InfoCard label="الوظيفة" value={record.jobTitle || "غير محدد"} />
-                        <InfoCard label="القسم" value={record.department || "غير محدد"} />
-                        <InfoCard label="إجبار تغيير كلمة المرور" value={record.mustChangePassword ? "نعم" : "لا"} />
-                        <InfoCard label="الوحدات المقروءة" value={String(record.permissionsSummary?.readableCount ?? 0)} />
+                        <InfoCard label="����� ������" value={record.name} />
+                        <InfoCard label="��� ��������" value={record.username} />
+                        <InfoCard label="������" value={record.email || "��� ����"} />
+                        <InfoCard label="������" value={record.phone || "��� ����"} />
+                        <InfoCard label="�������" value={record.jobTitle || "��� ����"} />
+                        <InfoCard label="�����" value={record.department || "��� ����"} />
+                        <InfoCard label="����� ����� ���� ������" value={record.mustChangePassword ? "���" : "��"} />
+                        <InfoCard label="������� ��������" value={String(record.permissionsSummary?.readableCount ?? 0)} />
                       </div>
                     </section>
 
                     <section className="space-y-6">
                       <div className="glass-panel p-6">
-                        <h2 className="text-2xl font-black text-white">الدور والتخصيصات</h2>
+                        <h2 className="text-2xl font-black text-white">����� ����������</h2>
                         <div className="mt-4 grid gap-4">
-                          <InfoCard label="الدور الحالي" value={record.roleDefinition?.name || record.role} />
-                          <InfoCard label="صلاحيات الدور" value={String(record.rolePermissionKeys?.length ?? 0)} />
-                          <InfoCard label="إضافات خاصة" value={String(record.userOverride?.grants?.length ?? 0)} />
-                          <InfoCard label="قيود خاصة" value={String(record.userOverride?.revokes?.length ?? 0)} />
+                          <InfoCard label="����� ������" value={record.roleDefinition?.name || record.role} />
+                          <InfoCard label="������� �����" value={String(record.rolePermissionKeys?.length ?? 0)} />
+                          <InfoCard label="������ ����" value={String(record.userOverride?.grants?.length ?? 0)} />
+                          <InfoCard label="���� ����" value={String(record.userOverride?.revokes?.length ?? 0)} />
                         </div>
                         <p className="mt-4 text-sm leading-7 text-[var(--muted)]">
-                          {record.roleDefinition?.description || "لا يوجد وصف محفوظ لهذا الدور."}
+                          {record.roleDefinition?.description || "�� ���� ��� ����� ���� �����."}
                         </p>
                       </div>
 
                       <div className="glass-panel p-6">
                         <div className="flex items-center justify-between gap-3">
-                          <h2 className="text-2xl font-black text-white">آخر نشاط</h2>
+                          <h2 className="text-2xl font-black text-white">��� ����</h2>
                           <Link href={`/audit-log?userId=${record.id}`} className={secondaryButtonClassName}>
-                            فتح السجل الكامل
+                            ��� ����� ������
                           </Link>
                         </div>
                         {(record.recentActivity ?? []).length === 0 ? (
-                          <p className="mt-4 text-sm text-[var(--muted)]">لا يوجد نشاط حديث</p>
+                          <p className="mt-4 text-sm text-[var(--muted)]">�� ���� ���� ����</p>
                         ) : (
                           <div className="mt-4 space-y-3">
                             {(record.recentActivity ?? []).slice(0, 5).map((entry) => (
                               <div key={entry.id} className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
                                 <p className="font-black text-white">{entry.action}</p>
                                 <p className="mt-1 text-sm text-[var(--muted)]">{entry.module}</p>
-                                <p className="mt-2 text-sm text-[var(--text-primary)]">{entry.details || "لا يوجد وصف إضافي"}</p>
+                                <p className="mt-2 text-sm text-[var(--text-primary)]">{entry.details || "�� ���� ��� �����"}</p>
                               </div>
                             ))}
                           </div>
@@ -597,20 +597,20 @@ export default function UserDetailsPage({
                     <div className="glass-panel p-6">
                       <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
                         <div>
-                          <h2 className="text-2xl font-black text-white">بطاقات الصلاحيات حسب الوحدات</h2>
+                          <h2 className="text-2xl font-black text-white">������ ��������� ��� �������</h2>
                           <p className="mt-3 max-w-4xl leading-8 text-[var(--muted)]">
-                            الصلاحيات الأساسية تأتي من الدور، ويمكن تخصيصها للمستخدم نفسه دون تغيير الدور الأصلي.
+                            ��������� �������� ���� �� ����ѡ ����� ������� �������� ���� ��� ����� ����� ������.
                           </p>
                         </div>
                         <div className="flex flex-wrap gap-2">
                           {record.roleDefinition ? (
                             <span className="rounded-full border border-cyan-400/20 bg-cyan-400/10 px-3 py-2 text-xs font-black text-cyan-100">
-                              الدور الحالي: {record.roleDefinition.name}
+                              ����� ������: {record.roleDefinition.name}
                             </span>
                           ) : null}
                           {isProtectedTarget ? (
                             <span className="rounded-full border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-xs font-black text-amber-100">
-                              حساب محمي
+                              ���� ����
                             </span>
                           ) : null}
                         </div>
@@ -623,7 +623,7 @@ export default function UserDetailsPage({
                           className={fieldClassName}
                           disabled={!canEditTarget}
                         >
-                          <option value="">اختر قالب صلاحيات لتطبيقه</option>
+                          <option value="">���� ���� ������� �������</option>
                           {templates.map((template) => (
                             <option key={template.id} value={template.id}>
                               {template.name}
@@ -631,21 +631,21 @@ export default function UserDetailsPage({
                           ))}
                         </select>
                         <button type="button" onClick={applyTemplate} disabled={!canEditTarget} className={primaryButtonClassName}>
-                          تطبيق قالب
+                          ����� ����
                         </button>
                         <button type="button" onClick={resetToRole} disabled={!canEditTarget || savingPermissions} className={secondaryButtonClassName}>
-                          إعادة لصلاحيات الدور
+                          ����� �������� �����
                         </button>
                         <button type="button" onClick={savePermissions} disabled={!canEditTarget || savingPermissions} className={primaryButtonClassName}>
-                          {savingPermissions ? "جارٍ الحفظ..." : "حفظ التغييرات"}
+                          {savingPermissions ? "���� �����..." : "��� ���������"}
                         </button>
                       </div>
 
                       {!canEditTarget ? (
                         <p className="mt-4 text-sm text-amber-200">
                           {isProtectedTarget
-                            ? "لا يمكن تعديل هذا الحساب المحمي إلا من جهة إدارية أعلى."
-                            : "ليس لديك صلاحية لتعديل صلاحيات هذا المستخدم."}
+                            ? "�� ���� ����� ��� ������ ������ ��� �� ��� ������ ����."
+                            : "��� ���� ������ ������ ������� ��� ��������."}
                         </p>
                       ) : null}
 
@@ -686,13 +686,13 @@ export default function UserDetailsPage({
                 {activeTab === "activity" ? (
                   <section className="glass-panel p-6">
                     <div className="flex items-center justify-between gap-3">
-                      <h2 className="text-2xl font-black text-white">آخر 20 نشاط</h2>
+                      <h2 className="text-2xl font-black text-white">��� 20 ����</h2>
                       <Link href={`/audit-log?userId=${record.id}`} className={secondaryButtonClassName}>
-                        فتح السجل الكامل
+                        ��� ����� ������
                       </Link>
                     </div>
                     {(record.recentActivity ?? []).length === 0 ? (
-                      <EmptyState title="لا يوجد نشاط حديث" description="لم يتم العثور على عمليات حديثة لهذا المستخدم." />
+                      <EmptyState title="�� ���� ���� ����" description="�� ��� ������ ��� ������ ����� ���� ��������." />
                     ) : (
                       <div className="mt-5 space-y-3">
                         {(record.recentActivity ?? []).map((entry) => (
@@ -701,7 +701,7 @@ export default function UserDetailsPage({
                               <div>
                                 <p className="font-black text-white">{entry.action}</p>
                                 <p className="mt-1 text-sm text-[var(--muted)]">{entry.module}</p>
-                                <p className="mt-2 text-sm text-[var(--text-primary)]">{entry.details || "لا يوجد وصف إضافي"}</p>
+                                <p className="mt-2 text-sm text-[var(--text-primary)]">{entry.details || "�� ���� ��� �����"}</p>
                               </div>
                               <div className="text-left text-xs text-[var(--muted)]">{formatDate(entry.createdAt)}</div>
                             </div>
@@ -716,39 +716,39 @@ export default function UserDetailsPage({
                   <section className="space-y-5">
                     {!canViewAllowanceTab ? (
                       <section className="glass-panel p-8">
-                        <h2 className="text-2xl font-black text-white">المبالغ المستلمة</h2>
-                        <p className="mt-4 max-w-3xl leading-8 text-[var(--muted)]">ليس لديك صلاحية لعرض مبالغ هذا الموظف.</p>
+                        <h2 className="text-2xl font-black text-white">������� ��������</h2>
+                        <p className="mt-4 max-w-3xl leading-8 text-[var(--muted)]">��� ���� ������ ���� ����� ��� ������.</p>
                       </section>
                     ) : (
                       <>
                         <section className="glass-panel p-6">
                           <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
                             <div>
-                              <h2 className="text-2xl font-black text-white">المبالغ المستلمة</h2>
+                              <h2 className="text-2xl font-black text-white">������� ��������</h2>
                               <p className="mt-3 max-w-4xl leading-8 text-[var(--muted)]">
-                                سجل خاص بمبالغ هذا الموظف فقط، مع ملخص شهري وسنوي منفصل عن مالية المرضى والصيدلية.
+                                ��� ��� ������ ��� ������ ��ء �� ���� ���� ����� ����� �� ����� ������ ���������.
                               </p>
                             </div>
                             {canCreateAllowanceHere ? (
                               <button type="button" onClick={() => setIsAllowanceModalOpen(true)} className={primaryButtonClassName}>
-                                تسجيل مبلغ
+                                ����� ����
                               </button>
                             ) : null}
                           </div>
                         </section>
 
                         <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                          <InfoCard label="إجمالي هذا الشهر" value={formatCurrency(allowancesData?.summary.monthTotal ?? 0)} />
-                          <InfoCard label="إجمالي السنة" value={formatCurrency(allowancesData?.summary.yearTotal ?? 0)} />
-                          <InfoCard label="عدد سجلات الشهر" value={String(allowancesData?.summary.monthCount ?? 0)} />
-                          <InfoCard label="عدد سجلات السنة" value={String(allowancesData?.summary.yearCount ?? 0)} />
+                          <InfoCard label="������ ��� �����" value={formatCurrency(allowancesData?.summary.monthTotal ?? 0)} />
+                          <InfoCard label="������ �����" value={formatCurrency(allowancesData?.summary.yearTotal ?? 0)} />
+                          <InfoCard label="��� ����� �����" value={String(allowancesData?.summary.monthCount ?? 0)} />
+                          <InfoCard label="��� ����� �����" value={String(allowancesData?.summary.yearCount ?? 0)} />
                         </section>
 
                         <section className="glass-panel p-6">
-                          {allowancesLoading ? <LoadingBlock label="جارٍ تحميل مبالغ الموظف..." /> : null}
+                          {allowancesLoading ? <LoadingBlock label="���� ����� ����� ������..." /> : null}
                           {allowancesError ? <ErrorBanner message={allowancesError} /> : null}
                           {!allowancesLoading && !allowancesError && !(allowancesData?.records.length) ? (
-                            <EmptyState title="لا توجد مبالغ مسجلة" description="لم يتم العثور على أي مبلغ مسجل لهذا الموظف حتى الآن." />
+                            <EmptyState title="�� ���� ����� �����" description="�� ��� ������ ��� �� ���� ���� ���� ������ ��� ����." />
                           ) : null}
                           {!allowancesLoading && !allowancesError && (allowancesData?.records.length ?? 0) > 0 ? (
                             <div className="space-y-4">
@@ -764,10 +764,10 @@ export default function UserDetailsPage({
                                     </span>
                                   </div>
                                   <div className="mt-4 grid gap-3 md:grid-cols-2">
-                                    <InfoCard label="من سجّل العملية" value={allowance.createdByName || "غير محدد"} />
-                                    <InfoCard label="البيان" value={allowance.sourceName || "غير محدد"} />
+                                    <InfoCard label="�� ���� �������" value={allowance.createdByName || "��� ����"} />
+                                    <InfoCard label="������" value={allowance.sourceName || "��� ����"} />
                                   </div>
-                                  <p className="mt-4 text-sm leading-7 text-[var(--muted)]">{allowance.notes || "لا توجد ملاحظات"}</p>
+                                  <p className="mt-4 text-sm leading-7 text-[var(--muted)]">{allowance.notes || "�� ���� �������"}</p>
                                 </article>
                               ))}
                             </div>
@@ -781,53 +781,53 @@ export default function UserDetailsPage({
                 {activeTab === "security" ? (
                   <section className="grid gap-6 xl:grid-cols-[1fr_.9fr]">
                     <section className="glass-panel p-6">
-                      <h2 className="text-2xl font-black text-white">الأمان والدعوات</h2>
+                      <h2 className="text-2xl font-black text-white">������ ��������</h2>
                       <div className="mt-5 grid gap-4 md:grid-cols-2">
-                        <InfoCard label="حالة الحساب" value={record.accountStatus || "غير محدد"} />
-                        <InfoCard label="يجب تغيير كلمة المرور" value={record.mustChangePassword ? "نعم" : "لا"} />
-                        <InfoCard label="دعوة مفتوحة" value={record.inviteSummary ? "نعم" : "لا"} />
-                        <InfoCard label="نوع الرابط المفتوح" value={record.inviteSummary?.type || "لا يوجد"} />
-                        <InfoCard label="انتهاء الدعوة" value={record.inviteSummary ? formatDate(record.inviteSummary.expiresAt) : "لا يوجد"} />
-                        <InfoCard label="إنشاء الدعوة" value={record.inviteSummary ? formatDate(record.inviteSummary.createdAt) : "لا يوجد"} />
+                        <InfoCard label="���� ������" value={record.accountStatus || "��� ����"} />
+                        <InfoCard label="��� ����� ���� ������" value={record.mustChangePassword ? "���" : "��"} />
+                        <InfoCard label="���� ������" value={record.inviteSummary ? "���" : "��"} />
+                        <InfoCard label="��� ������ �������" value={record.inviteSummary?.type || "�� ����"} />
+                        <InfoCard label="������ ������" value={record.inviteSummary ? formatDate(record.inviteSummary.expiresAt) : "�� ����"} />
+                        <InfoCard label="����� ������" value={record.inviteSummary ? formatDate(record.inviteSummary.createdAt) : "�� ����"} />
                       </div>
                       <div className="mt-5 flex flex-wrap gap-2">
                         {canResetPassword ? (
                           <>
                             <button type="button" onClick={() => setActionMode("password")} className={secondaryButtonClassName}>
-                              إعادة تعيين كلمة المرور
+                              ����� ����� ���� ������
                             </button>
                             <button type="button" onClick={() => setActionMode("invite")} className={secondaryButtonClassName}>
-                              إنشاء رابط دعوة
+                              ����� ���� ����
                             </button>
                           </>
                         ) : null}
                         {canChangeStatus ? (
                           <button type="button" onClick={() => setActionMode("status")} className={secondaryButtonClassName}>
-                            تغيير حالة الحساب
+                            ����� ���� ������
                           </button>
                         ) : null}
                       </div>
                     </section>
 
                     <section className="glass-panel p-6">
-                      <h2 className="text-2xl font-black text-white">روابط الدعوات وإعادة التعيين</h2>
+                      <h2 className="text-2xl font-black text-white">����� ������� ������ �������</h2>
                       {latestInviteLink ? (
                         <div className="mt-5 space-y-4">
                           <div className="rounded-[1.3rem] border border-cyan-400/20 bg-cyan-400/10 p-4 text-sm font-bold text-cyan-100">
                             {latestInviteLink}
                           </div>
                           <div className="grid gap-3 md:grid-cols-2">
-                            <InfoCard label="ينتهي في" value={latestInviteExpiry ? formatDate(latestInviteExpiry) : "غير محدد"} />
-                            <InfoCard label="الوضع الحالي" value={passwordMode === "invite" || actionMode === "invite" ? "دعوة" : "إعادة تعيين"} />
+                            <InfoCard label="����� ��" value={latestInviteExpiry ? formatDate(latestInviteExpiry) : "��� ����"} />
+                            <InfoCard label="����� ������" value={passwordMode === "invite" || actionMode === "invite" ? "����" : "����� �����"} />
                           </div>
                           <button type="button" onClick={() => void copyInviteLink()} className={primaryButtonClassName}>
-                            نسخ الرابط
+                            ��� ������
                           </button>
                         </div>
                       ) : (
                         <EmptyState
-                          title="لا يوجد رابط جديد"
-                          description="عند إنشاء دعوة أو رابط إعادة تعيين سيظهر هنا مع تاريخ الانتهاء وخيار النسخ."
+                          title="�� ���� ���� ����"
+                          description="��� ����� ���� �� ���� ����� ����� ����� ��� �� ����� �������� ����� �����."
                         />
                       )}
                     </section>
@@ -889,7 +889,7 @@ export default function UserDetailsPage({
                 }
               : current,
           );
-          toast.success("تم تسجيل المبلغ", "أصبح السجل ظاهرًا في تبويب المبالغ المستلمة.");
+          toast.success("�� ����� ������", "���� ����� ������ �� ����� ������� ��������.");
         }}
       />
     </ProtectedPage>
@@ -949,12 +949,12 @@ function ActionModal({
 }) {
   const title =
     mode === "edit"
-      ? "تعديل بيانات المستخدم"
+      ? "����� ������ ��������"
       : mode === "status"
-        ? "تغيير حالة الحساب"
+        ? "����� ���� ������"
         : mode === "password"
-          ? "إعادة تعيين كلمة المرور"
-          : "إنشاء رابط دعوة";
+          ? "����� ����� ���� ������"
+          : "����� ���� ����";
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm">
@@ -963,7 +963,7 @@ function ActionModal({
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-2xl font-black text-white">{title}</h2>
             <button type="button" onClick={onClose} className={secondaryButtonClassName}>
-              إغلاق
+              �����
             </button>
           </div>
 
@@ -975,22 +975,22 @@ function ActionModal({
 
           {mode === "edit" ? (
             <div className="mt-6 grid gap-4 md:grid-cols-2">
-              <Field label="الاسم الكامل">
+              <Field label="����� ������">
                 <input value={editForm.name} onChange={(event) => onEditFormChange((current) => ({ ...current, name: event.target.value }))} className={fieldClassName} />
               </Field>
-              <Field label="البريد">
+              <Field label="������">
                 <input value={editForm.email} onChange={(event) => onEditFormChange((current) => ({ ...current, email: event.target.value }))} className={fieldClassName} />
               </Field>
-              <Field label="الهاتف">
+              <Field label="������">
                 <input value={editForm.phone} onChange={(event) => onEditFormChange((current) => ({ ...current, phone: event.target.value }))} className={fieldClassName} />
               </Field>
-              <Field label="القسم">
+              <Field label="�����">
                 <input value={editForm.department} onChange={(event) => onEditFormChange((current) => ({ ...current, department: event.target.value }))} className={fieldClassName} />
               </Field>
-              <Field label="الوظيفة">
+              <Field label="�������">
                 <input value={editForm.jobTitle} onChange={(event) => onEditFormChange((current) => ({ ...current, jobTitle: event.target.value }))} className={fieldClassName} />
               </Field>
-              <Field label="ملاحظات">
+              <Field label="�������">
                 <textarea value={editForm.notes} onChange={(event) => onEditFormChange((current) => ({ ...current, notes: event.target.value }))} className={`${fieldClassName} min-h-28`} />
               </Field>
             </div>
@@ -999,10 +999,10 @@ function ActionModal({
           {mode === "status" ? (
             <div className="mt-6 grid gap-4 md:grid-cols-2">
               {[
-                { key: "active", label: "نشط" },
-                { key: "suspended", label: "موقوف" },
-                { key: "pending", label: "بانتظار التفعيل" },
-                { key: "locked", label: "مقفل مؤقتًا" },
+                { key: "active", label: "���" },
+                { key: "suspended", label: "�����" },
+                { key: "pending", label: "������� �������" },
+                { key: "locked", label: "���� ������" },
               ].map((item) => (
                 <button
                   key={item.key}
@@ -1024,19 +1024,19 @@ function ActionModal({
                   onClick={() => onPasswordModeChange("temporary")}
                   className={passwordMode === "temporary" ? primaryButtonClassName : secondaryButtonClassName}
                 >
-                  كلمة مرور مؤقتة
+                  ���� ���� �����
                 </button>
                 <button
                   type="button"
                   onClick={() => onPasswordModeChange("invite")}
                   className={passwordMode === "invite" ? primaryButtonClassName : secondaryButtonClassName}
                 >
-                  رابط إعادة تعيين
+                  ���� ����� �����
                 </button>
               </div>
 
               {passwordMode === "temporary" ? (
-                <Field label="كلمة المرور المؤقتة">
+                <Field label="���� ������ �������">
                   <input
                     type="password"
                     value={temporaryPassword}
@@ -1046,16 +1046,16 @@ function ActionModal({
                 </Field>
               ) : (
                 <p className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4 text-sm leading-7 text-[var(--muted)]">
-                  سيتم إنشاء رابط إعادة تعيين صالح لمدة 7 أيام، ويمكن نسخه بعد إنشاءه من هذه النافذة.
+                  ���� ����� ���� ����� ����� ���� ���� 7 ���� ����� ���� ��� ������ �� ��� �������.
                 </p>
               )}
 
               {latestInviteLink ? (
                 <div className="rounded-[1.2rem] border border-cyan-400/20 bg-cyan-400/10 p-4">
                   <p className="text-sm font-bold text-cyan-100">{latestInviteLink}</p>
-                  <p className="mt-2 text-xs text-cyan-200">ينتهي في: {latestInviteExpiry ? formatDate(latestInviteExpiry) : "غير محدد"}</p>
+                  <p className="mt-2 text-xs text-cyan-200">����� ��: {latestInviteExpiry ? formatDate(latestInviteExpiry) : "��� ����"}</p>
                   <button type="button" onClick={onCopyInviteLink} className="mt-3 inline-flex rounded-full border border-cyan-300/30 px-4 py-2 text-xs font-black text-cyan-50">
-                    نسخ الرابط
+                    ��� ������
                   </button>
                 </div>
               ) : null}
@@ -1065,14 +1065,14 @@ function ActionModal({
           {mode === "invite" ? (
             <div className="mt-6 space-y-4">
               <p className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4 text-sm leading-7 text-[var(--muted)]">
-                سيتم إنشاء رابط دعوة لتعيين كلمة المرور وتفعيل الحساب، مع إظهار تاريخ انتهاء الرابط وإمكانية نسخه.
+                ���� ����� ���� ���� ������ ���� ������ ������ �����ȡ �� ����� ����� ������ ������ �������� ����.
               </p>
               {latestInviteLink ? (
                 <div className="rounded-[1.2rem] border border-cyan-400/20 bg-cyan-400/10 p-4">
                   <p className="text-sm font-bold text-cyan-100">{latestInviteLink}</p>
-                  <p className="mt-2 text-xs text-cyan-200">ينتهي في: {latestInviteExpiry ? formatDate(latestInviteExpiry) : "غير محدد"}</p>
+                  <p className="mt-2 text-xs text-cyan-200">����� ��: {latestInviteExpiry ? formatDate(latestInviteExpiry) : "��� ����"}</p>
                   <button type="button" onClick={onCopyInviteLink} className="mt-3 inline-flex rounded-full border border-cyan-300/30 px-4 py-2 text-xs font-black text-cyan-50">
-                    نسخ الرابط
+                    ��� ������
                   </button>
                 </div>
               ) : null}
@@ -1081,10 +1081,10 @@ function ActionModal({
 
           <div className="mt-6 flex flex-wrap justify-end gap-3">
             <button type="button" onClick={onClose} className={secondaryButtonClassName}>
-              إلغاء
+              �����
             </button>
             <button type="button" onClick={onSubmit} disabled={loading} className={primaryButtonClassName}>
-              {loading ? "جارٍ الحفظ..." : "حفظ"}
+              {loading ? "���� �����..." : "���"}
             </button>
           </div>
         </div>
@@ -1096,8 +1096,8 @@ function ActionModal({
 function PermissionDeniedCard() {
   return (
     <section className="glass-panel p-8">
-      <h1 className="text-3xl font-black text-white">إدارة المستخدمين والصلاحيات</h1>
-      <p className="mt-4 max-w-3xl leading-8 text-[var(--muted)]">ليس لديك صلاحية للوصول إلى إدارة المستخدمين.</p>
+      <h1 className="text-3xl font-black text-white">����� ���������� ����������</h1>
+      <p className="mt-4 max-w-3xl leading-8 text-[var(--muted)]">��� ���� ������ ������ ��� ����� ����������.</p>
     </section>
   );
 }
@@ -1130,16 +1130,16 @@ function ErrorBanner({ message }: { message: string }) {
 
 function resolveStatusKey(status: string) {
   const lower = status.toLowerCase();
-  if (lower.includes("موقوف") || lower.includes("suspended")) return "suspended";
-  if (lower.includes("مقفل") || lower.includes("locked")) return "locked";
-  if (lower.includes("انتظار") || lower.includes("pending") || lower.includes("جديد")) return "pending";
+  if (lower.includes("�����") || lower.includes("suspended")) return "suspended";
+  if (lower.includes("����") || lower.includes("locked")) return "locked";
+  if (lower.includes("������") || lower.includes("pending") || lower.includes("����")) return "pending";
   return "active";
 }
 
 function formatDate(value?: string | null) {
-  if (!value) return "غير محدد";
+  if (!value) return "��� ����";
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "غير محدد";
+  if (Number.isNaN(date.getTime())) return "��� ����";
   return new Intl.DateTimeFormat("ar-YE", {
     dateStyle: "medium",
     timeStyle: "short",

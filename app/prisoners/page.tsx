@@ -12,6 +12,7 @@ import PrisonersStats from "@/components/prisoners/prisoners-stats";
 import PrisonersTable from "@/components/prisoners/prisoners-table";
 import PaginationControls from "@/components/shared/pagination-controls";
 import SmartFilterBar from "@/components/shared/smart-filter-bar";
+import MobileListCard from "@/components/shared/mobile-list-card";
 import { useAttachmentsData } from "@/hooks/use-attachments-data";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { addAuditEntry } from "@/lib/audit";
@@ -32,30 +33,12 @@ type PrisonersListPayload =
         totalPages?: number;
         limit?: number;
         count?: number;
-        stats?: {
-          totalPrisoners?: number;
-          referredToSanaaCount?: number;
-          nearingEndCount?: number;
-          endedCount?: number;
-        };
+        stats?: { totalPrisoners?: number; referredToSanaaCount?: number; nearingEndCount?: number; endedCount?: number; };
       };
     };
 
 const emptyForm: PrisonerFormValues = {
-  name: "",
-  profileImageUrl: "",
-  prisonerNumber: "",
-  prisonName: "",
-  prisonCity: "",
-  authority: "",
-  treatmentReason: "",
-  hospital: "",
-  diagnosis: "",
-  referredToSanaa: false,
-  approvedType: "",
-  approvedAmount: "",
-  usedAmount: "",
-  notes: "",
+  name: "", profileImageUrl: "", prisonerNumber: "", prisonName: "", prisonCity: "", authority: "", treatmentReason: "", hospital: "", diagnosis: "", referredToSanaa: false, approvedType: "", approvedAmount: "", usedAmount: "", notes: "",
 };
 
 export default function PrisonersPage() {
@@ -73,446 +56,210 @@ export default function PrisonersPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeDeleteId, setActiveDeleteId] = useState<number | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(1);
-  const [pagination, setPagination] = useState({
-    page: 1,
-    total: 0,
-    totalPages: 1,
-    limit: 24,
-    count: 0,
-  });
-  const [stats, setStats] = useState({
-    totalPrisoners: 0,
-    referredToSanaaCount: 0,
-    nearingEndCount: 0,
-    endedCount: 0,
-  });
+  const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 1, limit: 24, count: 0 });
+  const [stats, setStats] = useState({ totalPrisoners: 0, referredToSanaaCount: 0, nearingEndCount: 0, endedCount: 0 });
   const debouncedSearch = useDebouncedValue(search, 260);
 
-  useEffect(() => {
-    setPage(1);
-  }, [debouncedSearch, filter]);
+  useEffect(() => { setPage(1); }, [debouncedSearch, filter]);
 
   useEffect(() => {
     let active = true;
-
     const loadPrisoners = async () => {
       setIsReady(false);
       setErrorMessage("");
-
       try {
-        const payload = (await fetchPrisonersList({
-          q: debouncedSearch.trim() || undefined,
-          status: filter !== "all" ? filter : undefined,
-          page,
-          take: 12,
-        })) as PrisonersListPayload;
-
-        if (!active) {
-          return;
-        }
-
-        const nextPrisoners = Array.isArray(payload)
-          ? payload
-          : Array.isArray(payload.data)
-            ? payload.data
-            : [];
-
+        const payload = (await fetchPrisonersList({ q: debouncedSearch.trim() || undefined, status: filter !== "all" ? filter : undefined, page, take: 12 })) as PrisonersListPayload;
+        if (!active) return;
+        const nextPrisoners = Array.isArray(payload) ? payload : Array.isArray(payload.data) ? payload.data : [];
         setPrisoners(nextPrisoners);
         if (Array.isArray(payload)) {
-          setPagination({
-            page,
-            total: nextPrisoners.length,
-            totalPages: 1,
-            limit: nextPrisoners.length || 8,
-            count: nextPrisoners.length,
-          });
+          setPagination({ page, total: nextPrisoners.length, totalPages: 1, limit: nextPrisoners.length || 8, count: nextPrisoners.length });
         } else {
           setPagination({
-            page: payload.meta?.page ?? page,
-            total: payload.meta?.total ?? nextPrisoners.length,
-            totalPages: payload.meta?.totalPages ?? 1,
-            limit: payload.meta?.limit ?? 8,
-            count: payload.meta?.count ?? nextPrisoners.length,
+            page: payload.meta?.page ?? page, total: payload.meta?.total ?? nextPrisoners.length, totalPages: payload.meta?.totalPages ?? 1, limit: payload.meta?.limit ?? 8, count: payload.meta?.count ?? nextPrisoners.length,
           });
           setStats({
-            totalPrisoners: payload.meta?.stats?.totalPrisoners ?? 0,
-            referredToSanaaCount: payload.meta?.stats?.referredToSanaaCount ?? 0,
-            nearingEndCount: payload.meta?.stats?.nearingEndCount ?? 0,
-            endedCount: payload.meta?.stats?.endedCount ?? 0,
+            totalPrisoners: payload.meta?.stats?.totalPrisoners ?? 0, referredToSanaaCount: payload.meta?.stats?.referredToSanaaCount ?? 0, nearingEndCount: payload.meta?.stats?.nearingEndCount ?? 0, endedCount: payload.meta?.stats?.endedCount ?? 0,
           });
         }
       } catch (error) {
-        if (!active) {
-          return;
-        }
+        if (!active) return;
         setPrisoners([]);
-        setPagination({
-          page: 1,
-            total: 0,
-            totalPages: 1,
-            limit: 12,
-            count: 0,
-          });
-        setErrorMessage(
-          error instanceof Error ? error.message : "تعذر تحميل السجناء حاليًا. يرجى المحاولة بعد لحظات.",
-        );
+        setPagination({ page: 1, total: 0, totalPages: 1, limit: 12, count: 0 });
+        setErrorMessage(error instanceof Error ? error.message : "تعذر تحميل السجناء حاليًا.");
       } finally {
-        if (active) {
-          setIsReady(true);
-        }
+        if (active) setIsReady(true);
       }
     };
-
     void loadPrisoners();
-
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, [debouncedSearch, filter, page, reloadToken]);
 
   const attachmentCounts = useMemo(() => {
-    return prisonerAttachments.reduce<Record<number, number>>((accumulator, attachment) => {
-      accumulator[attachment.entityId] = (accumulator[attachment.entityId] ?? 0) + 1;
-      return accumulator;
-    }, {});
+    return prisonerAttachments.reduce<Record<number, number>>((acc, att) => { acc[att.entityId] = (acc[att.entityId] ?? 0) + 1; return acc; }, {});
   }, [prisonerAttachments]);
 
   const exportRows = prisoners.map((item) => ({
-    name: item.name,
-    prisonName: item.prisonName,
-    prisonCity: item.prisonCity,
-    authority: item.authority,
-    hospital: item.hospital,
-    approvedAmount:
-      item.approvedType.includes("مفتوح") ? "مفتوح" : formatCurrency(item.approvedAmount),
-    status: getPrisonerFinancialStatus(item),
+    name: item.name, prisonName: item.prisonName, prisonCity: item.prisonCity, authority: item.authority, hospital: item.hospital,
+    approvedAmount: item.approvedType.includes("مفتوح") ? "مفتوح" : formatCurrency(item.approvedAmount), status: getPrisonerFinancialStatus(item),
   }));
 
-  const filterLabels = [
-    search.trim() ? `بحث: ${search.trim()}` : null,
-    filter !== "all" ? `فلتر: ${filter}` : null,
-  ]
-    .filter(Boolean)
-    .join(" - ");
+  const filterLabels = [search.trim() ? `بحث: ${search.trim()}` : null, filter !== "all" ? `فلتر: ${filter}` : null].filter(Boolean).join(" - ");
 
   const handleExportExcel = async () => {
-    await downloadExcelWorkbook("prisoners-report.xlsx", [
-      {
-        name: "السجناء",
-        rows: exportRows.map((item) => ({
-          "الاسم": item.name,
-          "السجن": item.prisonName,
-          "المحافظة": item.prisonCity,
-          "الجهة": item.authority,
-          "المستشفى": item.hospital,
-          "الاعتماد": item.approvedAmount,
-          "الحالة": item.status,
-        })),
-      },
-    ]);
-
-    toast.success("تم تصدير السجناء", "تم إنشاء ملف Excel بالسجلات المعروضة حاليًا.");
+    await downloadExcelWorkbook("prisoners-report.xlsx", [{
+      name: "السجناء", rows: exportRows.map((item) => ({ "الاسم": item.name, "السجن": item.prisonName, "المحافظة": item.prisonCity, "الجهة": item.authority, "المستشفى": item.hospital, "الاعتماد": item.approvedAmount, "الحالة": item.status }))
+    }]);
+    toast.success("تم التصدير بنجاح");
   };
 
   const handleExportPdf = () => {
     openPdfReport({
-      title: "تقرير السجناء الخارجين للعلاج",
-      fileName: "prisoners-report",
-      filtersLabel: filterLabels || "كل السجناء",
-      stats: [
-        { label: "عدد السجناء", value: String(pagination.total) },
-        { label: "المحولون إلى صنعاء", value: String(stats.referredToSanaaCount) },
-        {
-          label: "إجمالي المصروف",
-          value: formatCurrency(prisoners.reduce((sum, item) => sum + item.usedAmount, 0)),
-        },
-      ],
-      columns: [
-        { key: "name", label: "الاسم" },
-        { key: "prisonName", label: "السجن" },
-        { key: "prisonCity", label: "المحافظة" },
-        { key: "authority", label: "الجهة" },
-        { key: "hospital", label: "المستشفى" },
-        { key: "approvedAmount", label: "الاعتماد" },
-        { key: "status", label: "الحالة" },
-      ],
-      rows: exportRows,
-      note: "تقرير السجناء يستخدم للمتابعة الطبية والإدارية والأرشفة الرسمية.",
+      title: "تقرير السجناء الخارجين للعلاج", fileName: "prisoners-report", filtersLabel: filterLabels || "الكل",
+      stats: [{ label: "عدد السجناء", value: String(pagination.total) }, { label: "المحولون", value: String(stats.referredToSanaaCount) }, { label: "الإجمالي", value: formatCurrency(prisoners.reduce((sum, item) => sum + item.usedAmount, 0)) }],
+      columns: [{ key: "name", label: "الاسم" }, { key: "prisonName", label: "السجن" }, { key: "prisonCity", label: "المحافظة" }, { key: "authority", label: "الجهة" }, { key: "hospital", label: "المستشفى" }, { key: "approvedAmount", label: "الاعتماد" }, { key: "status", label: "الحالة" }],
+      rows: exportRows, note: "تقرير السجناء يستخدم للمتابعة.",
     });
-
-    toast.success("تم تجهيز PDF", "فتح النظام نسخة جاهزة للطباعة والحفظ كملف PDF.");
+    toast.success("تم تجهيز PDF");
   };
 
   const handleChange = (field: keyof PrisonerFormValues, value: string | boolean) => {
-    setForm((previous) => {
-      const next = { ...previous, [field]: value };
-      if (field === "approvedType" && value === "اعتماد مفتوح") {
-        next.approvedAmount = "";
-      }
-      return next;
-    });
+    setForm((prev) => { const next = { ...prev, [field]: value }; if (field === "approvedType" && value === "اعتماد مفتوح") next.approvedAmount = ""; return next; });
   };
-
-  const resetForm = () => {
-    setForm(emptyForm);
-    setEditingId(null);
-  };
+  const resetForm = () => { setForm(emptyForm); setEditingId(null); };
 
   const savePrisoner = async () => {
-    if (!form.name || !form.prisonName || !form.authority || !form.approvedType) {
-      toast.error("الحقول الأساسية ناقصة", "أدخل اسم السجين والسجن والجهة المسؤولة ونوع الاعتماد.");
-      return;
-    }
-
+    if (!form.name || !form.prisonName || !form.authority || !form.approvedType) { toast.error("حقول ناقصة"); return; }
     setIsSubmitting(true);
-
-    const payload = {
-      name: form.name.trim(),
-      prisonerNumber: form.prisonerNumber.trim(),
-      prisonName: form.prisonName.trim(),
-      prisonCity: form.prisonCity.trim(),
-      authority: form.authority.trim(),
-      treatmentReason: form.treatmentReason.trim(),
-      hospital: form.hospital.trim(),
-      diagnosis: form.diagnosis.trim(),
-      referredToSanaa: form.referredToSanaa,
-      approvedType: form.approvedType,
-      approvedAmount: form.approvedType === "اعتماد مفتوح" ? 0 : Number(form.approvedAmount || 0),
-      usedAmount: Number(form.usedAmount || 0),
-      notes: form.notes.trim(),
-      profileImageUrl: form.profileImageUrl || null,
-    };
-
+    const payload = { ...form, name: form.name.trim(), prisonerNumber: form.prisonerNumber.trim(), prisonName: form.prisonName.trim(), prisonCity: form.prisonCity.trim(), authority: form.authority.trim(), treatmentReason: form.treatmentReason.trim(), hospital: form.hospital.trim(), diagnosis: form.diagnosis.trim(), approvedAmount: form.approvedType === "اعتماد مفتوح" ? 0 : Number(form.approvedAmount || 0), usedAmount: Number(form.usedAmount || 0), notes: form.notes.trim(), profileImageUrl: form.profileImageUrl || null };
     try {
-      if (editingId !== null) {
-        const updatedRecord = await updatePrisoner(editingId, payload);
-        addAuditEntry({
-          action: "تعديل",
-          module: "السجناء",
-          entityId: updatedRecord.id,
-          entityName: updatedRecord.name,
-          actor: user,
-          details: "تعديل بيانات سجين خارج للعلاج.",
-        });
-        toast.success("تم تعديل السجين", `تم تحديث ملف ${updatedRecord.name} بنجاح.`);
-      } else {
-        const createdRecord = await createPrisoner(payload);
-        addAuditEntry({
-          action: "إضافة",
-          module: "السجناء",
-          entityId: createdRecord.id,
-          entityName: createdRecord.name,
-          actor: user,
-          details: "إضافة سجين خارج للعلاج.",
-        });
-        toast.success("تمت إضافة السجين", `تم حفظ ${createdRecord.name} في قاعدة البيانات.`);
-      }
-
-      setErrorMessage("");
-      setReloadToken((current) => current + 1);
-      resetForm();
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "تعذر حفظ بيانات السجين.";
-      setErrorMessage(message);
-      toast.error("فشل حفظ السجين", message);
-    } finally {
-      setIsSubmitting(false);
-    }
+      if (editingId !== null) { await updatePrisoner(editingId, payload); toast.success("تم تعديل السجين"); } 
+      else { await createPrisoner(payload); toast.success("تمت إضافة السجين"); }
+      setErrorMessage(""); setReloadToken((c) => c + 1); resetForm();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "تعذر حفظ السجين."; setErrorMessage(message); toast.error("خطأ", message);
+    } finally { setIsSubmitting(false); }
   };
 
   const editPrisoner = (item: PrisonerRecord) => {
     setEditingId(item.id);
-    setForm({
-      name: item.name,
-      profileImageUrl: item.profileImageUrl ?? "",
-      prisonerNumber: item.prisonerNumber,
-      prisonName: item.prisonName,
-      prisonCity: item.prisonCity,
-      authority: item.authority,
-      treatmentReason: item.treatmentReason,
-      hospital: item.hospital,
-      diagnosis: item.diagnosis,
-      referredToSanaa: item.referredToSanaa,
-      approvedType: item.approvedType,
-      approvedAmount: item.approvedAmount ? String(item.approvedAmount) : "",
-      usedAmount: String(item.usedAmount),
-      notes: item.notes,
-    });
+    setForm({ name: item.name, profileImageUrl: item.profileImageUrl ?? "", prisonerNumber: item.prisonerNumber, prisonName: item.prisonName, prisonCity: item.prisonCity, authority: item.authority, treatmentReason: item.treatmentReason, hospital: item.hospital, diagnosis: item.diagnosis, referredToSanaa: item.referredToSanaa, approvedType: item.approvedType, approvedAmount: item.approvedAmount ? String(item.approvedAmount) : "", usedAmount: String(item.usedAmount), notes: item.notes });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
-
-  const requestRemovePrisoner = (id: number) => {
-    setPendingDeleteId(id);
-  };
-
+  const requestRemovePrisoner = (id: number) => setPendingDeleteId(id);
   const removePrisoner = async () => {
-    if (pendingDeleteId === null) {
-      return;
-    }
-
-    const id = pendingDeleteId;
-    const deletedPrisoner = prisoners.find((item) => item.id === id);
-    setActiveDeleteId(id);
-
-    try {
-      await deletePrisoner(id);
-      addAuditEntry({
-        action: "حذف",
-        module: "السجناء",
-        entityId: id,
-        entityName: deletedPrisoner?.name,
-        actor: user,
-        details: "حذف سجين من قائمة السجناء بعد التأكيد.",
-      });
-      if (editingId === id) {
-        resetForm();
-      }
-      setPendingDeleteId(null);
-      setReloadToken((current) => current + 1);
-      toast.success("تم حذف السجين", `تم حذف ${deletedPrisoner?.name ?? "السجين"} بنجاح.`);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "تعذر حذف السجين.";
-      setErrorMessage(message);
-      toast.error("فشل حذف السجين", message);
-    } finally {
-      setPendingDeleteId(null);
-      setActiveDeleteId(null);
-    }
+    if (pendingDeleteId === null) return;
+    const id = pendingDeleteId; setActiveDeleteId(id);
+    try { await deletePrisoner(id); toast.success("تم الحذف"); if (editingId === id) resetForm(); setReloadToken((c) => c + 1); } 
+    catch (err) { toast.error("خطأ بالحذف"); } 
+    finally { setPendingDeleteId(null); setActiveDeleteId(null); }
   };
 
   return (
     <ProtectedPage section="prisoners">
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="space-y-8">
-          <section className="glass-panel rounded-[2rem] p-6">
-            <p className="text-sm font-bold text-[var(--accent)]">وحدة السجناء</p>
-            <h1 className="mt-2 text-3xl font-black">إدارة السجناء الخارجين للعلاج</h1>
-            <p className="mt-3 max-w-4xl leading-8 text-[var(--text-muted)]">
-              وحدة مستقلة عن الحالات العامة لإدارة بيانات السجين، السجن، الجهة المسؤولة، سبب
-              الخروج للعلاج، التحويل إلى صنعاء، والاعتماد المالي.
-            </p>
-          </section>
+      <div className="page-shell space-y-3">
+        <section className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <h1 className="text-xl font-black md:text-3xl">وحدة السجناء</h1>
+            <p className="mt-1 text-xs text-[var(--text-muted)] compact-clamp-1">إدارة بيانات السجناء الخارجين للعلاج والاعتمادات.</p>
+          </div>
+          <div className="flex gap-2 shrink-0">
+             <button onClick={() => setShowFilters(!showFilters)} className="flex-1 lg:flex-none justify-center rounded-xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2 text-xs font-black transition hover:border-[var(--accent)]/40 active:scale-95">بحث وفلترة</button>
+             <button onClick={() => window.scrollTo({ top: document.getElementById('prisoner-form')?.offsetTop || 0, behavior: "smooth" })} className="flex-1 lg:flex-none justify-center rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-black text-slate-950 shadow-[0_4px_12px_var(--accent-ring)] active:scale-95">إضافة سجين</button>
+          </div>
+        </section>
 
-          <PrisonersStats prisoners={prisoners} totals={stats} />
+        <PrisonersStats prisoners={prisoners} totals={stats} />
 
-          {errorMessage ? (
-            <div className="glass-panel rounded-[2rem] border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-200">
-              {errorMessage}
-            </div>
-          ) : null}
+        {errorMessage ? <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-3 text-xs text-rose-300">{errorMessage}</div> : null}
 
-          {!isReady ? <LoadingBlock label="جاري تحميل سجلات السجناء..." /> : null}
+        <div className={`transition-all overflow-hidden ${showFilters ? "max-h-[500px] opacity-100 mb-2" : "max-h-0 opacity-0 mb-0 md:max-h-[500px] md:opacity-100 md:mb-2"}`}>
+          <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-1)] p-3">
+            <SmartFilterBar
+              searchQuery={search} onSearchChange={setSearch} searchPlaceholder="بحث..." onExportPdf={handleExportPdf} onExportExcel={handleExportExcel}
+              filters={[{ key: "status", label: "الحالة", value: filter, onChange: setFilter, options: [{ value: "sanaa", label: "محول لصنعاء" }, { value: "soon", label: "قارب على الانتهاء" }, { value: "ended", label: "منتهي الاعتماد" }] }]}
+            />
+          </div>
+        </div>
 
-          <PrisonerForm
-            form={form}
-            editingId={editingId}
-            isSubmitting={isSubmitting}
-            onChange={handleChange}
-            onSave={savePrisoner}
-            onReset={resetForm}
-          />
+        {!isReady ? <LoadingBlock label="جارٍ تحميل السجلات..." /> : null}
 
-          <AttachmentsManager
-            entityType="prisoner"
-            title="رفع صور السجناء والتقارير العلاجية"
-            description="اربط صور السجين والتقارير الطبية وملفات PDF مباشرة بملفه العلاجي."
-            targets={prisoners.map((item) => ({
-              id: item.id,
-              name: item.name,
-              subtitle: `${item.prisonName} - ${item.hospital}`,
-            }))}
-          />
+        <div className="space-y-3">
+           {isReady && prisoners.length === 0 ? (
+              <EmptyState title="لا يوجد سجناء" description="" />
+            ) : (
+              <>
+                <div className="hidden lg:block glass-panel overflow-hidden">
+                  <PrisonersTable prisoners={prisoners} attachmentCounts={attachmentCounts} onEdit={editPrisoner} onDelete={requestRemovePrisoner} />
+                </div>
+                <div className="grid gap-2 lg:hidden">
+                  {prisoners.map(item => (
+                    <MobileListCard
+                      key={item.id}
+                      title={item.name}
+                      subtitle={`${item.prisonName} • ${item.hospital}`}
+                      meta={getPrisonerFinancialStatus(item)}
+                      statusBadge={<span className="rounded-md border border-[var(--border-color)] bg-[var(--surface-3)] px-1.5 py-0.5 text-[8px] font-black">{item.approvedType.includes("مفتوح") ? "مفتوح" : formatCurrency(item.approvedAmount)}</span>}
+                      primaryAction={
+                        <button onClick={() => editPrisoner(item)} className="rounded-[0.85rem] bg-[var(--accent)] px-2.5 py-1.5 text-[9px] font-black text-slate-950 active:scale-95">تعديل</button>
+                      }
+                      details={
+                        <div className="grid grid-cols-2 gap-2">
+                           <InfoBlock label="المستشفى" value={item.hospital || "-"} />
+                           <InfoBlock label="المدينة" value={item.prisonCity || "-"} />
+                           <InfoBlock label="الجهة" value={item.authority || "-"} />
+                           <InfoBlock label="المصروف" value={formatCurrency(item.usedAmount)} />
+                        </div>
+                      }
+                    />
+                  ))}
+                </div>
+              </>
+            )}
 
-          <section className="glass-panel rounded-[2rem] p-6">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-              <div>
-                <p className="text-sm font-bold text-[var(--accent)]">سجل السجناء</p>
-                <h2 className="text-2xl font-black">بحث وفلترة ومتابعة</h2>
+            {isReady && prisoners.length > 0 && (
+              <div className="pt-2">
+                 <PaginationControls page={pagination.page} totalPages={pagination.totalPages} totalItems={pagination.total} rangeStart={(pagination.page - 1) * pagination.limit + 1} rangeEnd={Math.min(pagination.page * pagination.limit, pagination.total)} onPageChange={setPage} onNext={() => setPage(p => Math.min(p + 1, pagination.totalPages))} onPrevious={() => setPage(p => Math.max(p - 1, 1))} />
               </div>
-              <SmartFilterBar
-                searchQuery={search}
-                onSearchChange={setSearch}
-                searchPlaceholder="بحث بالاسم أو رقم السجين أو التشخيص أو المستشفى"
-                onExportPdf={handleExportPdf}
-                onExportExcel={handleExportExcel}
-                filters={[
-                  {
-                    key: "status",
-                    label: "كل السجناء",
-                    value: filter,
-                    onChange: setFilter,
-                    options: [
-                      { value: "sanaa", label: "المحولون إلى صنعاء" },
-                      { value: "soon", label: "قارب على الانتهاء" },
-                      { value: "ended", label: "منتهي الاعتماد" },
-                    ],
-                  },
-                ]}
-              />
-            </div>
+            )}
+        </div>
 
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm">
-              <p className="text-[var(--text-muted)]">
-                {search.trim() ? `نتائج البحث عن: ${search.trim()}` : "عرض جميع السجناء حسب الفلتر الحالي"}
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full border border-[var(--border-color)] bg-[var(--surface)] px-3 py-1 font-bold text-[var(--text-primary)]">
-                  الإجمالي: {pagination.total}
-                </span>
-                <span className="rounded-full border border-[var(--border-color)] bg-[var(--surface)] px-3 py-1 font-bold text-[var(--text-primary)]">
-                  الصفحة: {pagination.page}/{pagination.totalPages}
-                </span>
-              </div>
-            </div>
+        <div id="prisoner-form" className="pt-4">
+          <details className="group rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] shadow-sm" open={editingId !== null}>
+             <summary className="flex cursor-pointer items-center justify-between p-3.5 marker:hidden">
+                <span className="text-xs font-black text-[var(--text-primary)]">{editingId ? "تعديل سجين" : "إضافة سجين"}</span>
+                <svg viewBox="0 0 24 24" className="h-4.5 w-4.5 text-[var(--text-muted)] transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+             </summary>
+             <div className="border-t border-[var(--border-color)] bg-[var(--surface-1)] p-3">
+               <PrisonerForm form={form} editingId={editingId} isSubmitting={isSubmitting} onChange={handleChange} onSave={savePrisoner} onReset={resetForm} />
+             </div>
+          </details>
+        </div>
 
-            <div className="mt-6">
-              {isReady && prisoners.length === 0 ? (
-                <EmptyState
-                  title="لا توجد سجلات سجناء"
-                  description="جرّب تغيير الفلترة أو أضف سجينًا جديدًا ليظهر هنا."
-                />
-              ) : (
-                <PrisonersTable
-                  prisoners={prisoners}
-                  attachmentCounts={attachmentCounts}
-                  onEdit={editPrisoner}
-                  onDelete={requestRemovePrisoner}
-                />
-              )}
-              <PaginationControls
-                page={pagination.page}
-                totalPages={pagination.totalPages}
-                totalItems={pagination.total}
-                rangeStart={pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1}
-                rangeEnd={Math.min(pagination.page * pagination.limit, pagination.total)}
-                onPageChange={setPage}
-                onNext={() => setPage((current) => Math.min(current + 1, pagination.totalPages))}
-                onPrevious={() => setPage((current) => Math.max(current - 1, 1))}
-              />
-              {activeDeleteId ? (
-                <p className="mt-3 text-sm font-bold text-amber-300">جاري حذف السجل المحدد...</p>
-              ) : null}
-            </div>
-          </section>
+        <div className="pt-2">
+          <details className="group rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] shadow-sm">
+             <summary className="flex cursor-pointer items-center justify-between p-3.5 marker:hidden">
+                <span className="text-xs font-black text-[var(--text-primary)]">المرفقات</span>
+                <svg viewBox="0 0 24 24" className="h-4.5 w-4.5 text-[var(--text-muted)] transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+             </summary>
+             <div className="border-t border-[var(--border-color)] bg-[var(--surface-1)] p-3">
+                <AttachmentsManager entityType="prisoner" title="صور وتقارير" description="" targets={prisoners.map((i) => ({ id: i.id, name: i.name, subtitle: i.prisonName }))} />
+             </div>
+          </details>
         </div>
       </div>
-      <ConfirmDialog
-        open={pendingDeleteId !== null}
-        title="تأكيد حذف السجين"
-        description="سيتم حذف هذا السجين من السجلات الحالية بعد التأكيد النهائي."
-        confirmLabel="حذف"
-        cancelLabel="إلغاء"
-        tone="danger"
-        onCancel={() => {
-          setPendingDeleteId(null);
-          toast.info("تم إلغاء الحذف", "بقي سجل السجين بدون أي تغيير.");
-        }}
-        onConfirm={() => void removePrisoner()}
-      />
+      <ConfirmDialog open={pendingDeleteId !== null} title="تأكيد الحذف" description="سيتم الحذف نهائيا." confirmLabel="حذف" cancelLabel="إلغاء" tone="danger" onCancel={() => setPendingDeleteId(null)} onConfirm={() => void removePrisoner()} />
     </ProtectedPage>
   );
 }
 
-const fieldClass =
-  "w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]/60";
+function InfoBlock({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-2)] px-2.5 py-2">
+      <p className="text-[9px] font-bold text-[var(--text-muted)]">{label}</p>
+      <p className="mt-0.5 compact-clamp-1 text-[11px] font-black">{value}</p>
+    </div>
+  );
+}

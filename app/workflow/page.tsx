@@ -34,7 +34,7 @@ export default function WorkflowPage() {
       const res = await fetch(`/api/workflow?status=${filter}`);
       const json = (await res.json()) as { data?: WorkflowEvent[]; error?: string };
       if (!res.ok) {
-        throw new Error(json.error || "تعذر تحميل طلبات سير العمل.");
+        throw new Error(json.error || "���� ����� ����� ��� �����.");
       }
 
       setEvents(json.data ?? []);
@@ -42,7 +42,7 @@ export default function WorkflowPage() {
       setError(
         fetchError instanceof Error
           ? fetchError.message
-          : "تعذر تحميل طلبات سير العمل.",
+          : "���� ����� ����� ��� �����.",
       );
     } finally {
       setLoading(false);
@@ -65,19 +65,19 @@ export default function WorkflowPage() {
 
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        throw new Error(json.error || "فشل تنفيذ الطلب.");
+        throw new Error(json.error || "��� ����� �����.");
       }
 
       setEvents((current) => current.filter((item) => item.id !== id));
       setResolutionNotes((current) => ({ ...current, [id]: "" }));
       toast.success(
-        action === "approve" ? "تم اعتماد الطلب" : "تم رفض الطلب",
-        "تم تحديث قائمة الانتظار.",
+        action === "approve" ? "�� ������ �����" : "�� ��� �����",
+        "�� ����� ����� ��������.",
       );
     } catch (resolveError) {
       toast.error(
-        "فشل المعالجة",
-        resolveError instanceof Error ? resolveError.message : "تعذر تنفيذ الطلب.",
+        "��� ��������",
+        resolveError instanceof Error ? resolveError.message : "���� ����� �����.",
       );
     } finally {
       setResolvingId(null);
@@ -88,19 +88,19 @@ export default function WorkflowPage() {
     <ProtectedPage section="workflow">
       <div className="page-shell space-y-8">
         <section className="hero-panel p-6 lg:p-8">
-          <p className="text-sm font-bold text-[var(--accent-strong)]">سير العمل</p>
-          <h1 className="mt-3 text-3xl font-black md:text-5xl">مركز الموافقات والتصعيد</h1>
+          <p className="text-sm font-bold text-[var(--accent-strong)]">��� �����</p>
+          <h1 className="mt-3 text-3xl font-black md:text-5xl">���� ��������� ��������</h1>
           <p className="mt-4 max-w-4xl leading-8 text-[var(--muted)]">
-            متابعة الطلبات التي تحتاج قرارًا إداريًا، مع ملاحظات قرار واضحة وحالة عرض
-            موحدة على الهاتف والكمبيوتر.
+            ������ ������� ���� ����� ������ ������ǡ �� ������� ���� ����� ����� ���
+            ����� ��� ������ ����������.
           </p>
         </section>
 
         <section className="flex flex-wrap gap-2">
           {[
-            ["pending", "بانتظار الموافقة"],
-            ["approved", "تمت الموافقة"],
-            ["rejected", "مرفوضة"],
+            ["pending", "������� ��������"],
+            ["approved", "��� ��������"],
+            ["rejected", "������"],
           ].map(([id, label]) => (
             <button
               key={id}
@@ -117,7 +117,7 @@ export default function WorkflowPage() {
           ))}
         </section>
 
-        {loading ? <LoadingBlock label="جارٍ تحميل طلبات سير العمل..." /> : null}
+        {loading ? <LoadingBlock label="���� ����� ����� ��� �����..." /> : null}
 
         {error ? (
           <div className="rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-200">
@@ -129,8 +129,8 @@ export default function WorkflowPage() {
           <section className="space-y-4">
             {events.length === 0 ? (
               <EmptyState
-                title="لا توجد طلبات"
-                description="لا توجد عمليات ضمن الحالة الحالية."
+                title="�� ���� �����"
+                description="�� ���� ������ ��� ������ �������."
               />
             ) : (
               events.map((event) => (
@@ -150,28 +150,28 @@ export default function WorkflowPage() {
                       </div>
                       <h2 className="mt-3 text-2xl font-black">{event.action}</h2>
                       <p className="mt-3 rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm leading-7 text-rose-200">
-                        سبب التصعيد: {event.reason}
+                        ��� �������: {event.reason}
                       </p>
                       <div className="mt-4 grid gap-3 md:grid-cols-2">
-                        <MetaCard label="بواسطة" value={event.triggeredByName || "غير معروف"} />
+                        <MetaCard label="������" value={event.triggeredByName || "��� �����"} />
                         <MetaCard
-                          label="حالة القرار"
+                          label="���� ������"
                           value={
                             filter === "pending"
-                              ? "بانتظار المراجعة"
-                              : event.resolvedByName || "تمت المعالجة"
+                              ? "������� ��������"
+                              : event.resolvedByName || "��� ��������"
                           }
                         />
                       </div>
                       {filter !== "pending" ? (
                         <div className="mt-4 rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] p-4 text-sm text-[var(--muted)]">
                           <p>
-                            <span className="font-black text-[var(--text-primary)]">صاحب القرار:</span>{" "}
-                            {event.resolvedByName || "غير معروف"}
+                            <span className="font-black text-[var(--text-primary)]">���� ������:</span>{" "}
+                            {event.resolvedByName || "��� �����"}
                           </p>
                           <p className="mt-2">
-                            <span className="font-black text-[var(--text-primary)]">ملاحظة القرار:</span>{" "}
-                            {event.resolutionNote || "بدون ملاحظات"}
+                            <span className="font-black text-[var(--text-primary)]">������ ������:</span>{" "}
+                            {event.resolutionNote || "���� �������"}
                           </p>
                         </div>
                       ) : null}
@@ -179,7 +179,7 @@ export default function WorkflowPage() {
 
                     {filter === "pending" ? (
                       <div className="w-full rounded-[1.5rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4 xl:w-[22rem]">
-                        <label className="mb-2 block text-sm font-black">ملاحظة القرار</label>
+                        <label className="mb-2 block text-sm font-black">������ ������</label>
                         <textarea
                           value={resolutionNotes[event.id] || ""}
                           onChange={(e) =>
@@ -198,7 +198,7 @@ export default function WorkflowPage() {
                             onClick={() => void handleResolve(event.id, "approve")}
                             className="flex-1 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-black text-white disabled:opacity-60"
                           >
-                            اعتماد
+                            ������
                           </button>
                           <button
                             type="button"
@@ -206,7 +206,7 @@ export default function WorkflowPage() {
                             onClick={() => void handleResolve(event.id, "reject")}
                             className="flex-1 rounded-xl bg-rose-500 px-4 py-3 text-sm font-black text-white disabled:opacity-60"
                           >
-                            رفض
+                            ���
                           </button>
                         </div>
                       </div>

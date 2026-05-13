@@ -43,7 +43,7 @@ function filterGroups(user: AuthSession | null) {
 }
 
 function labelClass(collapsed: boolean) {
-  return `sidebar-text min-w-0 flex-1 transition-all duration-200 ${
+  return `sidebar-text min-w-0 flex-1 transition-all duration-300 ${
     collapsed ? "pointer-events-none w-0 opacity-0" : "w-auto opacity-100"
   }`;
 }
@@ -75,30 +75,29 @@ export default function Sidebar({
   return (
     <aside
       dir="rtl"
-      className={`relative flex h-full w-full flex-col overflow-hidden border-l border-[var(--border-color)] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--surface-1)_92%,transparent),color-mix(in_srgb,var(--surface-2)_96%,transparent))] backdrop-blur-2xl ${className}`}
+      className={`relative flex h-full w-full flex-col overflow-hidden border-l border-[var(--border-color)] bg-[color-mix(in_srgb,var(--surface-1)_96%,#020617)] backdrop-blur-3xl shadow-[20px_0_60px_rgba(0,0,0,0.1)] transition-all ${className}`}
     >
       <button
         type="button"
         onClick={onToggleCollapse}
         title={collapsed ? "توسيع الشريط الجانبي" : "تصغير الشريط الجانبي"}
-        aria-label={collapsed ? "توسيع القائمة" : "تصغير القائمة"}
-        className="absolute left-3 top-3 z-20 grid h-10 w-10 place-items-center rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] text-[var(--text-muted)] shadow-[0_12px_24px_var(--accent-ring)] transition hover:border-[var(--accent)]/40 hover:bg-[rgba(255,255,255,0.05)] hover:text-[var(--accent)]"
+        className="absolute left-3 top-3.5 z-20 grid h-8 w-8 place-items-center rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] text-[var(--text-muted)] transition hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)] md:flex md:h-8 md:w-8"
       >
-        <svg viewBox="0 0 24 24" className="hidden h-4.5 w-4.5 md:block" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <svg viewBox="0 0 24 24" className="hidden h-4 w-4 md:block" fill="none" stroke="currentColor" strokeWidth="2">
           <path d={collapsed ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6"} strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        <svg viewBox="0 0 24 24" className="block h-4.5 w-4.5 md:hidden" fill="none" stroke="currentColor" strokeWidth="2">
+        <svg viewBox="0 0 24 24" className="block h-4 w-4 md:hidden" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M6 18L18 6M6 6l12 12" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
 
-      <div className="relative border-b border-[var(--border-color)] px-4 pb-4 pt-5">
-        <div className="pl-12">
-          <MgBrand compact={collapsed} subtitle={collapsed ? undefined : "لوحة تشغيلية مضغوطة"} />
+      <div className="relative border-b border-[var(--border-color)] px-4 pb-3 pt-4">
+        <div className="pl-10 md:pl-10">
+          <MgBrand compact={collapsed} subtitle={collapsed ? undefined : "M.GH.AL ERP"} />
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-3 py-4">
+      <div className="flex-1 overflow-y-auto no-scrollbar px-2 py-3 md:px-2 md:py-4">
         <div className="space-y-4">
           {groups.map((group) => (
             <SidebarGroup
@@ -112,39 +111,38 @@ export default function Sidebar({
         </div>
       </div>
 
-      <div className="border-t border-[var(--border-color)] px-3 py-3">
-        <div
-          className={`rounded-[1.35rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-3 ${
-            collapsed ? "flex justify-center" : "space-y-3"
-          }`}
-        >
+      <div className="border-t border-[var(--border-color)] px-2 py-2 md:px-2 md:py-2 bg-[var(--surface-1)]">
+        <div className={`rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] p-1.5 md:p-2 ${collapsed ? "flex justify-center" : "flex flex-col gap-2"}`}>
           {collapsed ? (
-            <UserAvatar name={user?.name ?? "ضيف"} imageUrl={user?.profileImageUrl ?? null} size="sm" className="shadow-none" />
+            <button onClick={() => void handleLogout()} className="block" title="تسجيل الخروج">
+              <UserAvatar name={user?.name ?? "ضيف"} imageUrl={user?.profileImageUrl ?? null} size="sm" rounded="full" className="shadow-none border border-[var(--border-color)] opacity-70 hover:opacity-100" />
+            </button>
           ) : (
             <>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 px-1">
                 <UserAvatar
                   name={user?.name ?? "ضيف"}
                   imageUrl={user?.profileImageUrl ?? null}
                   size="sm"
-                  className="shadow-none"
+                  rounded="full"
+                  className="shrink-0 shadow-none border border-[var(--border-color)]"
                 />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-black">{user?.name ?? "ضيف"}</p>
-                  <p className="truncate text-xs text-[var(--text-muted)]">{user?.role ?? "غير مسجل"}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-black text-[var(--text-primary)]">{user?.name ?? "ضيف"}</p>
+                  <p className="truncate text-[9px] font-bold text-[var(--accent)]">{user?.role ?? "غير مسجل"}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => void handleLogout()}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-sm font-bold text-rose-200 transition hover:bg-rose-500/15"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-rose-500/10 px-2 py-1.5 text-[11px] font-black text-rose-400 transition hover:bg-rose-500/20"
               >
-                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M14 8l4 4-4 4" strokeLinecap="round" strokeLinejoin="round" />
                   <path d="M18 12H9" strokeLinecap="round" />
                   <path d="M10 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3" strokeLinecap="round" />
                 </svg>
-                تسجيل الخروج
+                خروج من النظام
               </button>
             </>
           )}
@@ -168,13 +166,13 @@ function SidebarGroup({
   return (
     <section>
       <p
-        className={`sidebar-text px-3 text-[11px] font-black uppercase tracking-[0.2em] text-[var(--text-muted)] transition-all duration-200 ${
-          collapsed ? "pointer-events-none w-0 opacity-0" : "w-auto opacity-100"
+        className={`sidebar-text px-3 text-[9px] font-black uppercase tracking-wider text-[var(--text-muted)] transition-all duration-300 ${
+          collapsed ? "pointer-events-none w-0 opacity-0 h-0 m-0" : "w-auto opacity-100 mb-1.5"
         }`}
       >
         {group.title}
       </p>
-      <div className="mt-2 space-y-1.5">
+      <div className="space-y-0.5">
         {group.items.map((item) => {
           const active = isActivePath(pathname, item.href);
           const itemKey = `${item.section}-${item.href}`;
@@ -184,28 +182,28 @@ function SidebarGroup({
               key={itemKey}
               href={item.href}
               onClick={onNavigate}
-              className={`group relative flex items-center gap-3 overflow-visible rounded-[1.15rem] border-r-[3px] px-3 py-2.5 transition ${
+              className={`group relative flex items-center gap-2.5 overflow-visible rounded-xl px-2 py-1.5 transition-all ${
                 active
-                  ? "border-r-[#00d4ff] bg-[linear-gradient(135deg,var(--accent),color-mix(in_srgb,var(--accent-strong)_82%,#ffffff_18%))] text-slate-950 shadow-[0_18px_40px_var(--accent-ring)]"
-                  : "border-r-transparent text-[var(--text-soft)] hover:bg-[rgba(255,255,255,0.05)] hover:text-[var(--text-primary)]"
-              } ${collapsed ? "justify-center px-2.5" : ""}`}
+                  ? "bg-[var(--accent)]/15 text-[var(--accent)] font-black"
+                  : "text-[var(--text-soft)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)] font-bold"
+              } ${collapsed ? "justify-center px-1" : ""}`}
             >
               <span
-                className={`grid h-9 w-9 shrink-0 place-items-center rounded-2xl border transition ${
+                className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl transition-all duration-200 ${
                   active
-                    ? "border-white/20 bg-white/20"
-                    : "border-[var(--border-color)] bg-[var(--surface-1)] text-[var(--text-muted)] group-hover:text-[var(--accent)]"
+                    ? "bg-[var(--accent)] text-[var(--app-bg)] shadow-[0_4px_12px_var(--accent-ring)]"
+                    : "text-[var(--text-muted)] group-hover:bg-[var(--surface-3)] group-hover:text-[var(--text-primary)]"
                 }`}
               >
                 <NavIcon name={item.icon} className="h-4 w-4" />
               </span>
 
               <span className={labelClass(collapsed)}>
-                <span className="block truncate text-sm font-black">{item.label}</span>
+                <span className="block truncate text-xs">{item.label}</span>
               </span>
 
               {collapsed ? (
-                <span className="pointer-events-none absolute right-full top-1/2 z-30 mr-3 -translate-y-1/2 whitespace-nowrap rounded-xl border border-[var(--border-color)] bg-[var(--surface-2)] px-3 py-1.5 text-xs font-bold text-[var(--text-primary)] opacity-0 shadow-[var(--panel-shadow)] transition-opacity duration-150 group-hover:opacity-100">
+                <span className="pointer-events-none absolute right-[110%] top-1/2 z-[100] -translate-y-1/2 whitespace-nowrap rounded-xl border border-[var(--border-color)] bg-[var(--surface-2)] px-3 py-1.5 text-xs font-black text-[var(--text-primary)] opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100">
                   {item.label}
                 </span>
               ) : null}
