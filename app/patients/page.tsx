@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -189,11 +189,11 @@ export default function PatientsPage() {
         <section className="hero-panel p-4 lg:p-6">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-4xl">
-              <p className="text-sm font-bold text-[var(--accent-strong)]">ظ…ط±ظƒط² ط§ظ„ط¹ظ…ظ„ ط§ظ„ط·ط¨ظٹ</p>
+              <p className="text-sm font-bold text-[var(--accent-strong)]">مركز العمل الطبي</p>
               <h1 className="mt-3 text-2xl font-black md:text-4xl">المرضى والحالات الطبية</h1>
               <p className="mt-3 text-sm leading-6 text-[var(--muted)] compact-clamp-2">
-                ظ‚ط§ط¦ظ…ط© ط£ظˆط¶ط­ ظˆط£ط®ظپ ظ„ظ…ظ„ظپط§طھ ط§ظ„ظ…ط±ط¶ظ‰طŒ ظ…ط¹ ط±ط¨ط· ط§ظ„ط¨ط­ط« ظˆط§ظ„ظپظ„طھط±ط© ظˆط§ظ„طµظپط­ط§طھ ط¨ط¨ظٹط§ظ†ط§طھ ط§ظ„ط®ط§ط¯ظ… ظ…ط¨ط§ط´ط±ط© ط¨ط¯ظ„
-                طھط­ظ…ظٹظ„ ظƒظ„ ط§ظ„ط³ط¬ظ„ط§طھ ط¯ظپط¹ط© ظˆط§ط­ط¯ط©.
+                إدارة المرضى والحالات الطبية
+                بحث ومتابعة الحالات والخدمات المرتبطة بها
               </p>
             </div>
 
@@ -203,14 +203,14 @@ export default function PatientsPage() {
                 onClick={() => setShowFilters((current) => !current)}
                 className="inline-flex items-center justify-center rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2.5 text-sm font-black transition hover:border-[var(--accent)]/40 md:hidden"
               >
-                ظپظ„طھط±ط©
+                فلترة
               </button>
               {canCreatePatient ? (
                 <Link
                   href="/patients/new"
                   className="inline-flex items-center justify-center rounded-2xl bg-[var(--accent)] px-5 py-2.5 text-sm font-black text-slate-950 shadow-[0_18px_40px_var(--accent-ring)] transition hover:opacity-95"
                 >
-                  ط¥ط¶ط§ظپط© ظ…ط±ظٹط¶
+                  إضافة مريض
                 </Link>
               ) : null}
             </div>
@@ -218,10 +218,10 @@ export default function PatientsPage() {
         </section>
 
         <section className="grid grid-cols-2 gap-2 md:grid-cols-2 xl:grid-cols-4">
-          <StatCard title="ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ظ…ط±ط¶ظ‰" value={String(stats.totalPatients)} />
-          <StatCard title="ظ…ظ„ظپط§طھ ط¹ظ„ط§ط¬ظٹط© ظ†ط´ط·ط©" value={String(stats.activeFiles)} />
-          <StatCard title="ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ط­ط§ظ„ط§طھ" value={String(stats.totalCases)} />
-          <StatCard title="ظ…طھط¨ظ‚ظچ ظ‚ط§ط¨ظ„ ظ„ظ„طµط±ظپ" value={formatCurrency(stats.totalRemaining)} />
+          <StatCard title="إجمالي المرضى" value={String(stats.totalPatients)} />
+          <StatCard title="ملفات علاجية نشطة" value={String(stats.activeFiles)} />
+          <StatCard title="إجمالي الحالات" value={String(stats.totalCases)} />
+          <StatCard title="متبقٍ قابل للصرف" value={formatCurrency(stats.totalRemaining)} />
         </section>
 
         <section className="glass-panel p-4 sm:p-5 lg:p-6">
@@ -229,7 +229,7 @@ export default function PatientsPage() {
             <div className="max-w-2xl">
               <h2 className="text-lg font-black sm:text-2xl">البحث والمتابعة</h2>
               <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
-                ط§ط¨ط­ط« ط¨ط§ظ„ط§ط³ظ… ط£ظˆ ط§ظ„ظ‡ط§طھظپ ط£ظˆ ط±ظ‚ظ… ط§ظ„ظ…ظ„ظپطŒ ظˆظپظ„طھط± ط­ط³ط¨ ط§ظ„ظ…ط¯ظٹظ†ط© ط£ظˆ ط§ظ„ظ…ط³طھط´ظپظ‰ ط£ظˆ ط­ط§ظ„ط© ط§ظ„ظ…ظ„ظپ.
+                ابحث بالاسم أو الهاتف أو رقم الملف، وفلتر حسب المدينة أو المستشفى أو حالة الملف.
               </p>
             </div>
           </div>
@@ -238,25 +238,25 @@ export default function PatientsPage() {
             <SmartFilterBar
               searchQuery={searchName}
               onSearchChange={setSearchName}
-              searchPlaceholder="ط¨ط­ط« ط¨ط§ظ„ط§ط³ظ… ط£ظˆ ط§ظ„طھط´ط®ظٹطµ ط£ظˆ ط±ظ‚ظ… ط§ظ„ظ…ظ„ظپ"
+              searchPlaceholder="بحث بالاسم أو التشخيص أو رقم الملف"
               filters={[
                 {
                   key: "city",
-                  label: "ظƒظ„ ط§ظ„ظ…ط¯ظ†",
+                  label: "كل المدن",
                   value: cityFilter,
                   onChange: setCityFilter,
                   options: filterOptions.cities.map((city) => ({ value: city!, label: city! })),
                 },
                 {
                   key: "status",
-                  label: "ظƒظ„ ط§ظ„ط­ط§ظ„ط§طھ",
+                  label: "كل الحالات",
                   value: statusFilter,
                   onChange: setStatusFilter,
                   options: filterOptions.statuses.map((status) => ({ value: status!, label: status! })),
                 },
                 {
                   key: "hospital",
-                  label: "ظƒظ„ ط§ظ„ظ…ط³طھط´ظپظٹط§طھ",
+                  label: "كل المستشفيات",
                   value: hospitalFilter,
                   onChange: setHospitalFilter,
                   options: filterOptions.hospitals.map((hospital) => ({ value: hospital!, label: hospital! })),
@@ -267,7 +267,7 @@ export default function PatientsPage() {
                   <input
                     value={searchPhone}
                     onChange={(event) => setSearchPhone(event.target.value)}
-                    placeholder="ط¨ط­ط« ط¨ط§ظ„ظ‡ط§طھظپ"
+                    placeholder="بحث بالهاتف"
                     className="w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]/60 lg:w-auto"
                   />
                   <label className="flex items-center gap-2 whitespace-nowrap rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm font-bold text-[var(--text-primary)]">
@@ -277,14 +277,14 @@ export default function PatientsPage() {
                       onChange={(event) => setWithoutCaseOnly(event.target.checked)}
                       className="h-4 w-4 rounded border-[var(--border-color)]"
                     />
-                    ط¨ط¯ظˆظ† ط­ط§ظ„ط© ط¹ظ„ط§ط¬ظٹط©
+                    بدون حالة علاجية
                   </label>
                 </div>
               }
             />
           </div>
 
-          {loading ? <LoadingBlock label="ط¬ط§ط±ظٹ طھط­ظ…ظٹظ„ ظ…ظ„ظپط§طھ ط§ظ„ظ…ط±ط¶ظ‰..." /> : null}
+          {loading ? <LoadingBlock label="جارٍ تحميل ملفات المرضى..." /> : null}
 
           {error ? (
             <div className="mt-6 rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-200">
@@ -295,17 +295,17 @@ export default function PatientsPage() {
           {!loading && !error ? (
             <div className="mt-6 space-y-5">
               {patients.length === 0 ? (
-                <EmptyState title="ظ„ط§ طھظˆط¬ط¯ ظ†طھط§ط¦ط¬" description="ظ„ظ… ظٹطھظ… ط§ظ„ط¹ط«ظˆط± ط¹ظ„ظ‰ ظ…ط±ط¶ظ‰ ظ…ط·ط§ط¨ظ‚ظٹظ† ظ„ظ„ظپظ„ط§طھط± ط§ظ„ط­ط§ظ„ظٹط©." />
+                <EmptyState title="لا توجد نتائج" description="لم يتم العثور على مرضى مطابقين للفلاتر الحالية." />
               ) : (
                 <>
                   <div className="hidden lg:block">
                     <DataTable
                       columns={[
-                        { key: "patient", label: "ط§ظ„ظ…ط±ظٹط¶", align: "right" },
-                        { key: "diagnosis", label: "ط§ظ„طھط´ط®ظٹطµ / ط§ظ„ط­ط§ظ„ط©", align: "right" },
-                        { key: "financials", label: "ط§ظ„ظ…ط§ظ„ظٹط©", align: "right" },
-                        { key: "service", label: "ط¢ط®ط± ط®ط¯ظ…ط©", align: "right" },
-                        { key: "actions", label: "ط§ظ„ط¥ط¬ط±ط§ط،ط§طھ", align: "right" },
+                        { key: "patient", label: "المريض", align: "right" },
+                        { key: "diagnosis", label: "التشخيص / الحالة", align: "right" },
+                        { key: "financials", label: "المالية", align: "right" },
+                        { key: "service", label: "آخر خدمة", align: "right" },
+                        { key: "actions", label: "الإجراءات", align: "right" },
                       ]}
                     >
                       {patients.map((patient) => {
@@ -315,7 +315,7 @@ export default function PatientsPage() {
                           currentCase?.disease?.name ||
                           currentCase?.diagnosis ||
                           currentCase?.caseType ||
-                          "ط¨ط¯ظˆظ† ظ…ظ„ظپ ط¹ظ„ط§ط¬ظٹ";
+                          "بدون ملف علاجي";
                         const latestService = currentCase?.services?.[0];
 
                         return (
@@ -325,24 +325,24 @@ export default function PatientsPage() {
                                 <PatientAvatar name={patient.fullName} photoUrl={patient.photoUrl || null} size="sm" />
                                 <div>
                                   <h3 className="font-black text-white">{patient.fullName}</h3>
-                                  <p className="mt-1 text-xs text-[var(--muted)]">{patient.phone || "ط¨ط¯ظˆظ† ظ‡ط§طھظپ"}</p>
+                                  <p className="mt-1 text-xs text-[var(--muted)]">{patient.phone || "بدون هاتف"}</p>
                                 </div>
                               </div>
                             </td>
                             <td className="px-4 py-4">
                               <p className="font-bold text-[var(--text-primary)]">{currentDiagnosis}</p>
                               {currentCase?.hospital && (
-                                <p className="mt-1 text-xs text-[var(--muted)]">ظ…ط³طھط´ظپظ‰: {currentCase.hospital}</p>
+                                <p className="mt-1 text-xs text-[var(--muted)]">المستشفى: {currentCase.hospital}</p>
                               )}
                             </td>
                             <td className="px-4 py-4">
                               <p className="font-bold text-[var(--accent-strong)]">{formatCurrency(financial.remaining)}</p>
-                              <p className="mt-1 text-xs text-[var(--muted)]">ظ…طµط±ظˆظپ: {formatCurrency(financial.spent)}</p>
+                              <p className="mt-1 text-xs text-[var(--muted)]">مصروف: {formatCurrency(financial.spent)}</p>
                             </td>
                             <td className="px-4 py-4">
-                              <p className="font-bold text-[var(--text-primary)]">{latestService?.service?.name || "ظ„ط§ طھظˆط¬ط¯ ط®ط¯ظ…ط§طھ"}</p>
+                              <p className="font-bold text-[var(--text-primary)]">{latestService?.service?.name || "لا توجد خدمات"}</p>
                               <p className="mt-1 text-xs text-[var(--muted)]">
-                                {latestService?.service?.category || currentCase?.caseType || "ظ…ظ„ظپ ط¹ظ„ط§ط¬ظٹ ط¹ط§ظ…"}
+                                {latestService?.service?.category || currentCase?.caseType || "ملف علاجي عام"}
                               </p>
                             </td>
                             <td className="px-4 py-4">
@@ -351,14 +351,14 @@ export default function PatientsPage() {
                                   href={`/patients/${patient.id}`}
                                   className="rounded-xl bg-[var(--accent)] px-3 py-2 text-xs font-black text-slate-950 transition hover:opacity-95"
                                 >
-                                  ظپطھط­ ط§ظ„ظ…ظ„ظپ
+                                  فتح الملف
                                 </Link>
                                 {currentCase && canViewInvoice ? (
                                   <Link
                                     href={`/patients/${patient.id}?tab=report&invoice=1`}
                                     className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-2 text-xs font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-4)]"
                                   >
-                                    ظپط§طھظˆط±ط©
+                                    فاتورة
                                   </Link>
                                 ) : null}
                                 {currentCase && canAddServices ? (
@@ -366,7 +366,7 @@ export default function PatientsPage() {
                                     href={`/patients/${patient.id}?tab=services`}
                                     className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-2 text-xs font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-4)]"
                                   >
-                                    ط¥ط¶ط§ظپط© ط®ط¯ظ…ط©
+                                    إضافة خدمة
                                   </Link>
                                 ) : null}
                               </div>
@@ -422,7 +422,7 @@ function PatientCard({
     currentCase?.disease?.name ||
     currentCase?.diagnosis ||
     currentCase?.caseType ||
-    "بدون ملف علاجي";
+    "ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½";
   const latestService = currentCase?.services?.[0];
   const openedAt = currentCase?.createdAt
     ? new Date(currentCase.createdAt).toLocaleDateString("ar-YE", {
@@ -446,7 +446,7 @@ function PatientCard({
       meta={
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full border border-[var(--border-color)] bg-[var(--surface-3)] px-2.5 py-1">
-            {currentCase?.status || currentCase?.caseType || "ملف عام"}
+            {currentCase?.status || currentCase?.caseType || "ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½"}
           </span>
           <span>{openedAt}</span>
         </div>
@@ -457,25 +457,25 @@ function PatientCard({
           onClick={(event) => event.stopPropagation()}
           className="inline-flex items-center justify-center rounded-xl bg-[var(--accent)] px-3 py-2 text-xs font-black text-slate-950 shadow-[0_14px_24px_var(--accent-ring)] transition hover:opacity-95"
         >
-          فتح
+          ï؟½ï؟½ï؟½
         </Link>
       }
       details={
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            <InfoBlock label="الهاتف" value={patient.phone || "-"} />
-            <InfoBlock label="المستشفى" value={currentCase?.hospital || "-"} />
-            <InfoBlock label="إجمالي المصروف" value={formatCurrency(financial.spent)} />
-            <InfoBlock label="المتبقي" value={formatCurrency(financial.remaining)} />
+            <InfoBlock label="ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½" value={patient.phone || "-"} />
+            <InfoBlock label="ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½" value={currentCase?.hospital || "-"} />
+            <InfoBlock label="ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½" value={formatCurrency(financial.spent)} />
+            <InfoBlock label="ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½" value={formatCurrency(financial.remaining)} />
           </div>
 
           <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-3)] px-4 py-4">
-            <p className="text-xs font-bold text-[var(--muted)]">آخر خدمة</p>
+            <p className="text-xs font-bold text-[var(--muted)]">ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½</p>
             <p className="mt-2 text-sm font-black">
-              {latestService?.service?.name || "لا توجد خدمات مسجلة بعد"}
+              {latestService?.service?.name || "ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½"}
             </p>
             <p className="mt-1 text-xs text-[var(--muted)]">
-              {latestService?.service?.category || currentCase?.caseType || "ملف علاجي عام"}
+              {latestService?.service?.category || currentCase?.caseType || "ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½"}
             </p>
           </div>
 
@@ -485,7 +485,7 @@ function PatientCard({
                 href={`/patients/${patient.id}?tab=report&invoice=1`}
                 className="inline-flex items-center justify-center rounded-xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2 text-sm font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-3)]"
               >
-                فاتورة
+                ï؟½ï؟½ï؟½ï؟½ï؟½ï؟½
               </Link>
             ) : null}
             {currentCase && canAddServices ? (
@@ -493,7 +493,7 @@ function PatientCard({
                 href={`/patients/${patient.id}?tab=services`}
                 className="inline-flex items-center justify-center rounded-xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2 text-sm font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-3)]"
               >
-                إضافة خدمة
+                ï؟½ï؟½ï؟½ï؟½ï؟½ ï؟½ï؟½ï؟½ï؟½
               </Link>
             ) : null}
           </div>
@@ -513,7 +513,7 @@ function PatientAvatar({
   size?: "sm" | "md" | "lg";
 }) {
   const sizeClass = size === "lg" ? "h-16 w-16 text-2xl" : size === "sm" ? "h-10 w-10 text-sm" : "h-12 w-12 text-lg";
-  const initial = name.trim().charAt(0).toUpperCase() || "ظ…";
+  const initial = name.trim().charAt(0).toUpperCase() || "م";
 
   if (photoUrl) {
     return (

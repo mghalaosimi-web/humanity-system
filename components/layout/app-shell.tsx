@@ -30,7 +30,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(collapsed));
   }, [collapsed]);
-
   useEffect(() => {
     const handleSessionError = (e: Event) => {
       const customEvent = e as CustomEvent<string>;

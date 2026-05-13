@@ -125,7 +125,7 @@ export default function Home() {
           </div>
         </section>
 
-        {!isReady ? <LoadingBlock label="جاري تحميل لوحة التحكم..." /> : null}
+        {!isReady ? <LoadingBlock label="جارٍ تحميل لوحة التحكم..." /> : null}
 
         <section className="glass-panel p-4 sm:p-5">
           <div className="flex items-center justify-between gap-3">
@@ -245,10 +245,7 @@ function SimpleList({
               subtitle={item.subtitle}
               meta={item.meta}
               primaryAction={
-                <Link
-                  href={item.href}
-                  className="rounded-xl bg-[var(--accent)] px-2.5 py-1.5 text-[10px] font-black text-slate-950"
-                >
+                <Link href={item.href} className="rounded-xl bg-[var(--accent)] px-2.5 py-1.5 text-[10px] font-black text-slate-950">
                   فتح
                 </Link>
               }

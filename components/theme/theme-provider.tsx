@@ -268,14 +268,14 @@ export const accentOptions: { value: AccentColor; label: string; className: stri
   { value: "emerald", label: "أخضر إنساني", className: "bg-emerald-400" },
   { value: "sky", label: "أزرق إداري", className: "bg-sky-400" },
   { value: "gold", label: "ذهبي فاخر", className: "bg-amber-300" },
-  { value: "amber", label: "كهرماني", className: "bg-amber-500" },
+  { value: "amber", label: "عنبر دافئ", className: "bg-amber-500" },
   { value: "rose", label: "وردي ناعم", className: "bg-rose-400" },
   { value: "violet", label: "بنفسجي تقني", className: "bg-violet-400" },
 ];
 
 export const themeOptions: { value: ThemeName; label: string; description: string }[] = [
-  { value: "dark", label: "داكن احترافي", description: "وضع داكن أنيق ومناسب للشاشات الطويلة." },
-  { value: "light", label: "فاتح نظيف", description: "واجهة مضيئة وواضحة للعرض اليومي." },
+  { value: "dark", label: "داكن احترافي", description: "وضع داكن أنيق ومناسب للاستخدام اليومي على الهاتف." },
+  { value: "light", label: "فاتح نظيف", description: "واجهة مضيئة وواضحة للعرض السريع." },
   { value: "royal", label: "Royal / Premium", description: "ألوان فخمة بطابع تنفيذي فاخر." },
   { value: "admin", label: "أزرق إداري", description: "مناسب للوحة ERP وعمليات الإدارة." },
   { value: "humanitarian", label: "أخضر إنساني", description: "هوية دافئة تناسب العمل الإنساني." },

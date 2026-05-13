@@ -200,7 +200,7 @@ export function getPageTitle(pathname: string) {
   if (pathname.startsWith("/patients/")) return "ملف المريض";
   if (pathname.startsWith("/patients")) return "المرضى والحالات الطبية";
   if (pathname.startsWith("/cases/")) return "تفاصيل الحالة";
-  if (pathname.startsWith("/cases")) return "تقرير الحالات";
+  if (pathname.startsWith("/cases")) return "تقارير الحالات";
   if (pathname.startsWith("/prisoners/")) return "تفاصيل السجين";
   if (pathname.startsWith("/prisoners")) return "السجناء";
   if (pathname.startsWith("/pharmacy")) return "الصيدلية";

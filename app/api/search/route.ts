@@ -23,12 +23,12 @@ export async function GET(request: NextRequest) {
     
     // Group results by type if needed, or just return flat array
     const grouped = {
-      patients: results.filter(r => r.type === "patient"),
-      cases: results.filter(r => r.type === "case"),
-      finance: results.filter(r => r.type === "finance"),
-      pharmacy: results.filter(r => r.type === "pharmacy"),
-      services: results.filter(r => r.type === "service"),
-      all: results
+      patients: results.filter((r) => r.type === "patient"),
+      cases: results.filter((r) => r.type === "case"),
+      finance: results.filter((r) => r.type === "finance"),
+      pharmacy: results.filter((r) => r.type === "pharmacy"),
+      services: results.filter((r) => r.type === "service"),
+      all: results,
     };
 
     return NextResponse.json({ data: grouped });
