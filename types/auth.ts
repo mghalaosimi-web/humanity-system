@@ -118,6 +118,7 @@ export interface AuthSession {
   firstLoginCompleted: boolean;
   mustChangePassword: boolean;
   lastLoginAt?: string | null;
+  profileImageUrl?: string | null;
   permissions?: EmployeePermissionRecord[];
   allowedModules?: AppSection[];
   mobilePermissions?: string[];

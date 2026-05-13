@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import ConfirmDialog from "@/components/feedback/confirm-dialog";
@@ -9,17 +9,54 @@ import ProtectedPage from "@/components/layout/protected-page";
 import { canUserPerform } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
 
+const SETTINGS_CACHE_KEY = "settings_page_cache_v1";
+const SETTINGS_CACHE_TTL_MS = 5 * 60 * 1000;
+const PRINT_SETTINGS_CACHE_KEY = "print_settings_cache";
+
+function persistSettingsCache(values: Record<string, string | number | boolean>) {
+  try {
+    sessionStorage.setItem(
+      SETTINGS_CACHE_KEY,
+      JSON.stringify({ values, cachedAt: Date.now() }),
+    );
+  } catch {
+    // ignore cache write failure
+  }
+}
+
+function readSettingsCache() {
+  try {
+    const cached = sessionStorage.getItem(SETTINGS_CACHE_KEY);
+    if (!cached) {
+      return null;
+    }
+
+    const parsed = JSON.parse(cached) as {
+      values?: Record<string, string | number | boolean>;
+      cachedAt?: number;
+    };
+
+    if (parsed.values && parsed.cachedAt && Date.now() - parsed.cachedAt < SETTINGS_CACHE_TTL_MS) {
+      return parsed.values;
+    }
+  } catch {
+    // ignore cache read failure
+  }
+
+  return null;
+}
+
 const SETTING_GROUPS = [
-  { id: "general", label: "بيانات المؤسسة" },
-  { id: "identity", label: "الهوية والشعار" },
-  { id: "print", label: "الطباعة والفواتير" },
-  { id: "reports", label: "التقارير" },
-  { id: "finance", label: "المالية" },
-  { id: "pharmacy", label: "الصيدلية" },
-  { id: "private", label: "الحالات الخاصة" },
-  { id: "security", label: "الأمان والجلسات" },
-  { id: "notifications", label: "الإشعارات" },
-  { id: "system", label: "النسخ الاحتياطي" },
+  { id: "general", label: "ط¨ظٹط§ظ†ط§طھ ط§ظ„ظ…ط¤ط³ط³ط©" },
+  { id: "identity", label: "ط§ظ„ظ‡ظˆظٹط© ظˆط§ظ„ط´ط¹ط§ط±" },
+  { id: "print", label: "ط§ظ„ط·ط¨ط§ط¹ط© ظˆط§ظ„ظپظˆط§طھظٹط±" },
+  { id: "reports", label: "ط§ظ„طھظ‚ط§ط±ظٹط±" },
+  { id: "finance", label: "ط§ظ„ظ…ط§ظ„ظٹط©" },
+  { id: "pharmacy", label: "ط§ظ„طµظٹط¯ظ„ظٹط©" },
+  { id: "private", label: "ط§ظ„ط­ط§ظ„ط§طھ ط§ظ„ط®ط§طµط©" },
+  { id: "security", label: "ط§ظ„ط£ظ…ط§ظ† ظˆط§ظ„ط¬ظ„ط³ط§طھ" },
+  { id: "notifications", label: "ط§ظ„ط¥ط´ط¹ط§ط±ط§طھ" },
+  { id: "system", label: "ط§ظ„ظ†ط³ط® ط§ظ„ط§ط­طھظٹط§ط·ظٹ" },
 ];
 
 type SettingSchema = {
@@ -31,51 +68,51 @@ type SettingSchema = {
 
 const DEFAULT_SETTINGS_MAP: Record<string, SettingSchema[]> = {
   general: [
-    { key: "system_name", label: "اسم النظام", description: "الاسم الظاهر داخل النظام.", type: "string" },
-    { key: "organization_name", label: "اسم المؤسسة", description: "الاسم الرسمي للمؤسسة.", type: "string" },
-    { key: "contact_phone", label: "هاتف التواصل", description: "الرقم المعتمد في التواصل.", type: "string" },
-    { key: "address", label: "العنوان الرئيسي", description: "العنوان الفعلي للمقر الرئيسي.", type: "string" },
+    { key: "system_name", label: "ط§ط³ظ… ط§ظ„ظ†ط¸ط§ظ…", description: "ط§ظ„ط§ط³ظ… ط§ظ„ط¸ط§ظ‡ط± ط¯ط§ط®ظ„ ط§ظ„ظ†ط¸ط§ظ….", type: "string" },
+    { key: "organization_name", label: "ط§ط³ظ… ط§ظ„ظ…ط¤ط³ط³ط©", description: "ط§ظ„ط§ط³ظ… ط§ظ„ط±ط³ظ…ظٹ ظ„ظ„ظ…ط¤ط³ط³ط©.", type: "string" },
+    { key: "contact_phone", label: "ظ‡ط§طھظپ ط§ظ„طھظˆط§طµظ„", description: "ط§ظ„ط±ظ‚ظ… ط§ظ„ظ…ط¹طھظ…ط¯ ظپظٹ ط§ظ„طھظˆط§طµظ„.", type: "string" },
+    { key: "address", label: "ط§ظ„ط¹ظ†ظˆط§ظ† ط§ظ„ط±ط¦ظٹط³ظٹ", description: "ط§ظ„ط¹ظ†ظˆط§ظ† ط§ظ„ظپط¹ظ„ظٹ ظ„ظ„ظ…ظ‚ط± ط§ظ„ط±ط¦ظٹط³ظٹ.", type: "string" },
   ],
   identity: [
-    { key: "logo_url", label: "مسار الشعار (URL)", description: "رابط لصورة الشعار لعرضه في النظام.", type: "string" },
-    { key: "theme", label: "الوضع", description: "ثيم النظام الحالي (فاتح/مظلم).", type: "string" },
-    { key: "primary_color", label: "اللون الرئيسي", description: "لون الهوية الأساسية (Hex code).", type: "string" },
+    { key: "logo_url", label: "ظ…ط³ط§ط± ط§ظ„ط´ط¹ط§ط± (URL)", description: "ط±ط§ط¨ط· ظ„طµظˆط±ط© ط§ظ„ط´ط¹ط§ط± ظ„ط¹ط±ط¶ظ‡ ظپظٹ ط§ظ„ظ†ط¸ط§ظ….", type: "string" },
+    { key: "theme", label: "ط§ظ„ظˆط¶ط¹", description: "ط«ظٹظ… ط§ظ„ظ†ط¸ط§ظ… ط§ظ„ط­ط§ظ„ظٹ (ظپط§طھط­/ظ…ط¸ظ„ظ…).", type: "string" },
+    { key: "primary_color", label: "ط§ظ„ظ„ظˆظ† ط§ظ„ط±ط¦ظٹط³ظٹ", description: "ظ„ظˆظ† ط§ظ„ظ‡ظˆظٹط© ط§ظ„ط£ط³ط§ط³ظٹط© (Hex code).", type: "string" },
   ],
   print: [
-    { key: "print_header_text", label: "ترويسة الطباعة", description: "النص الذي يظهر في أعلى التقارير.", type: "string" },
-    { key: "stamp_url", label: "مسار الختم (URL)", description: "رابط لصورة الختم الرسمي للطباعة.", type: "string" },
-    { key: "signature_url", label: "مسار التوقيع (URL)", description: "رابط لصورة التوقيع الافتراضي.", type: "string" },
-    { key: "reference_format", label: "تنسيق الرقم المرجعي", description: "مثال: REP-YYYY-MM-DD", type: "string" },
+    { key: "print_header_text", label: "طھط±ظˆظٹط³ط© ط§ظ„ط·ط¨ط§ط¹ط©", description: "ط§ظ„ظ†طµ ط§ظ„ط°ظٹ ظٹط¸ظ‡ط± ظپظٹ ط£ط¹ظ„ظ‰ ط§ظ„طھظ‚ط§ط±ظٹط±.", type: "string" },
+    { key: "stamp_url", label: "ظ…ط³ط§ط± ط§ظ„ط®طھظ… (URL)", description: "ط±ط§ط¨ط· ظ„طµظˆط±ط© ط§ظ„ط®طھظ… ط§ظ„ط±ط³ظ…ظٹ ظ„ظ„ط·ط¨ط§ط¹ط©.", type: "string" },
+    { key: "signature_url", label: "ظ…ط³ط§ط± ط§ظ„طھظˆظ‚ظٹط¹ (URL)", description: "ط±ط§ط¨ط· ظ„طµظˆط±ط© ط§ظ„طھظˆظ‚ظٹط¹ ط§ظ„ط§ظپطھط±ط§ط¶ظٹ.", type: "string" },
+    { key: "reference_format", label: "طھظ†ط³ظٹظ‚ ط§ظ„ط±ظ‚ظ… ط§ظ„ظ…ط±ط¬ط¹ظٹ", description: "ظ…ط«ط§ظ„: REP-YYYY-MM-DD", type: "string" },
   ],
   reports: [
-    { key: "default_report_period", label: "الفترة الافتراضية", description: "الفترة الزمنية الافتراضية عند فتح التقارير.", type: "string" },
-    { key: "hide_empty_sections", label: "إخفاء الأقسام الفارغة", description: "عدم طباعة الأقسام التي لا تحتوي على بيانات.", type: "boolean" },
+    { key: "default_report_period", label: "ط§ظ„ظپطھط±ط© ط§ظ„ط§ظپطھط±ط§ط¶ظٹط©", description: "ط§ظ„ظپطھط±ط© ط§ظ„ط²ظ…ظ†ظٹط© ط§ظ„ط§ظپطھط±ط§ط¶ظٹط© ط¹ظ†ط¯ ظپطھط­ ط§ظ„طھظ‚ط§ط±ظٹط±.", type: "string" },
+    { key: "hide_empty_sections", label: "ط¥ط®ظپط§ط، ط§ظ„ط£ظ‚ط³ط§ظ… ط§ظ„ظپط§ط±ط؛ط©", description: "ط¹ط¯ظ… ط·ط¨ط§ط¹ط© ط§ظ„ط£ظ‚ط³ط§ظ… ط§ظ„طھظٹ ظ„ط§ طھط­طھظˆظٹ ط¹ظ„ظ‰ ط¨ظٹط§ظ†ط§طھ.", type: "boolean" },
   ],
   finance: [
-    { key: "default_currency", label: "العملة الافتراضية", description: "عملة التقارير والسجلات المالية.", type: "string" },
-    { key: "max_case_limit", label: "الحد الأعلى للحالة", description: "سقف افتراضي للملفات الطبية.", type: "number" },
-    { key: "warning_percentage", label: "نسبة التنبيه", description: "متى يظهر تنبيه قبل نفاد الاعتماد.", type: "number" },
+    { key: "default_currency", label: "ط§ظ„ط¹ظ…ظ„ط© ط§ظ„ط§ظپطھط±ط§ط¶ظٹط©", description: "ط¹ظ…ظ„ط© ط§ظ„طھظ‚ط§ط±ظٹط± ظˆط§ظ„ط³ط¬ظ„ط§طھ ط§ظ„ظ…ط§ظ„ظٹط©.", type: "string" },
+    { key: "max_case_limit", label: "ط§ظ„ط­ط¯ ط§ظ„ط£ط¹ظ„ظ‰ ظ„ظ„ط­ط§ظ„ط©", description: "ط³ظ‚ظپ ط§ظپطھط±ط§ط¶ظٹ ظ„ظ„ظ…ظ„ظپط§طھ ط§ظ„ط·ط¨ظٹط©.", type: "number" },
+    { key: "warning_percentage", label: "ظ†ط³ط¨ط© ط§ظ„طھظ†ط¨ظٹظ‡", description: "ظ…طھظ‰ ظٹط¸ظ‡ط± طھظ†ط¨ظٹظ‡ ظ‚ط¨ظ„ ظ†ظپط§ط¯ ط§ظ„ط§ط¹طھظ…ط§ط¯.", type: "number" },
   ],
   pharmacy: [
-    { key: "enable_expiry_alert", label: "تنبيه الصلاحية", description: "تفعيل تنبيهات قرب الانتهاء.", type: "boolean" },
-    { key: "expiry_alert_days", label: "أيام التنبيه", description: "عدد الأيام قبل انتهاء الصلاحية.", type: "number" },
-    { key: "enable_low_stock_alert", label: "تنبيه المخزون", description: "تنبيه عند انخفاض المخزون.", type: "boolean" },
+    { key: "enable_expiry_alert", label: "طھظ†ط¨ظٹظ‡ ط§ظ„طµظ„ط§ط­ظٹط©", description: "طھظپط¹ظٹظ„ طھظ†ط¨ظٹظ‡ط§طھ ظ‚ط±ط¨ ط§ظ„ط§ظ†طھظ‡ط§ط،.", type: "boolean" },
+    { key: "expiry_alert_days", label: "ط£ظٹط§ظ… ط§ظ„طھظ†ط¨ظٹظ‡", description: "ط¹ط¯ط¯ ط§ظ„ط£ظٹط§ظ… ظ‚ط¨ظ„ ط§ظ†طھظ‡ط§ط، ط§ظ„طµظ„ط§ط­ظٹط©.", type: "number" },
+    { key: "enable_low_stock_alert", label: "طھظ†ط¨ظٹظ‡ ط§ظ„ظ…ط®ط²ظˆظ†", description: "طھظ†ط¨ظٹظ‡ ط¹ظ†ط¯ ط§ظ†ط®ظپط§ط¶ ط§ظ„ظ…ط®ط²ظˆظ†.", type: "boolean" },
   ],
   private: [
-    { key: "enable_private_dispense", label: "تفعيل الحالات الخاصة", description: "إظهار قسم الحالات الخاصة للمالك.", type: "boolean" },
-    { key: "hide_private_from_reports", label: "عزل عن التقارير", description: "إخفاء مالية الحالات الخاصة من التقارير العامة.", type: "boolean" },
+    { key: "enable_private_dispense", label: "طھظپط¹ظٹظ„ ط§ظ„ط­ط§ظ„ط§طھ ط§ظ„ط®ط§طµط©", description: "ط¥ط¸ظ‡ط§ط± ظ‚ط³ظ… ط§ظ„ط­ط§ظ„ط§طھ ط§ظ„ط®ط§طµط© ظ„ظ„ظ…ط§ظ„ظƒ.", type: "boolean" },
+    { key: "hide_private_from_reports", label: "ط¹ط²ظ„ ط¹ظ† ط§ظ„طھظ‚ط§ط±ظٹط±", description: "ط¥ط®ظپط§ط، ظ…ط§ظ„ظٹط© ط§ظ„ط­ط§ظ„ط§طھ ط§ظ„ط®ط§طµط© ظ…ظ† ط§ظ„طھظ‚ط§ط±ظٹط± ط§ظ„ط¹ط§ظ…ط©.", type: "boolean" },
   ],
   security: [
-    { key: "maintenance_mode", label: "وضع الصيانة", description: "إيقاف الاستخدام العام للموظفين أثناء التحديثات.", type: "boolean" },
-    { key: "enable_audit_log", label: "تفعيل سجل النشاط", description: "تسجيل جميع الحركات لغرض التدقيق.", type: "boolean" },
-    { key: "session_timeout_minutes", label: "مهلة الجلسة (دقائق)", description: "إغلاق الجلسة تلقائياً بعد مدة من الخمول.", type: "number" },
+    { key: "maintenance_mode", label: "ظˆط¶ط¹ ط§ظ„طµظٹط§ظ†ط©", description: "ط¥ظٹظ‚ط§ظپ ط§ظ„ط§ط³طھط®ط¯ط§ظ… ط§ظ„ط¹ط§ظ… ظ„ظ„ظ…ظˆط¸ظپظٹظ† ط£ط«ظ†ط§ط، ط§ظ„طھط­ط¯ظٹط«ط§طھ.", type: "boolean" },
+    { key: "enable_audit_log", label: "طھظپط¹ظٹظ„ ط³ط¬ظ„ ط§ظ„ظ†ط´ط§ط·", description: "طھط³ط¬ظٹظ„ ط¬ظ…ظٹط¹ ط§ظ„ط­ط±ظƒط§طھ ظ„ط؛ط±ط¶ ط§ظ„طھط¯ظ‚ظٹظ‚.", type: "boolean" },
+    { key: "session_timeout_minutes", label: "ظ…ظ‡ظ„ط© ط§ظ„ط¬ظ„ط³ط© (ط¯ظ‚ط§ط¦ظ‚)", description: "ط¥ط؛ظ„ط§ظ‚ ط§ظ„ط¬ظ„ط³ط© طھظ„ظ‚ط§ط¦ظٹط§ظ‹ ط¨ط¹ط¯ ظ…ط¯ط© ظ…ظ† ط§ظ„ط®ظ…ظˆظ„.", type: "number" },
   ],
   notifications: [
-    { key: "enable_notifications", label: "تفعيل الإشعارات", description: "تشغيل التنبيهات العامة للنظام.", type: "boolean" },
-    { key: "enable_email_notifications", label: "إشعارات البريد", description: "إرسال ملخصات وتقارير عبر البريد.", type: "boolean" },
+    { key: "enable_notifications", label: "طھظپط¹ظٹظ„ ط§ظ„ط¥ط´ط¹ط§ط±ط§طھ", description: "طھط´ط؛ظٹظ„ ط§ظ„طھظ†ط¨ظٹظ‡ط§طھ ط§ظ„ط¹ط§ظ…ط© ظ„ظ„ظ†ط¸ط§ظ….", type: "boolean" },
+    { key: "enable_email_notifications", label: "ط¥ط´ط¹ط§ط±ط§طھ ط§ظ„ط¨ط±ظٹط¯", description: "ط¥ط±ط³ط§ظ„ ظ…ظ„ط®طµط§طھ ظˆطھظ‚ط§ط±ظٹط± ط¹ط¨ط± ط§ظ„ط¨ط±ظٹط¯.", type: "boolean" },
   ],
   system: [
-    { key: "enable_backup", label: "النسخ التلقائي", description: "إدارة النسخ الاحتياطي التلقائي.", type: "boolean" },
+    { key: "enable_backup", label: "ط§ظ„ظ†ط³ط® ط§ظ„طھظ„ظ‚ط§ط¦ظٹ", description: "ط¥ط¯ط§ط±ط© ط§ظ„ظ†ط³ط® ط§ظ„ط§ط­طھظٹط§ط·ظٹ ط§ظ„طھظ„ظ‚ط§ط¦ظٹ.", type: "boolean" },
   ],
 };
 
@@ -100,6 +137,13 @@ export default function SettingsPage() {
   }, []);
 
   const fetchSettings = async () => {
+    const cachedValues = readSettingsCache();
+    if (cachedValues) {
+      setLocalValues(cachedValues);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setError("");
 
@@ -111,7 +155,7 @@ export default function SettingsPage() {
       };
 
       if (!res.ok) {
-        throw new Error(data.error || "تعذر تحميل الإعدادات.");
+        throw new Error(data.error || "طھط¹ط°ط± طھط­ظ…ظٹظ„ ط§ظ„ط¥ط¹ط¯ط§ط¯ط§طھ.");
       }
 
       const settingsMap: Record<string, string | number | boolean> = {};
@@ -125,8 +169,9 @@ export default function SettingsPage() {
         }
       });
       setLocalValues(settingsMap);
+      persistSettingsCache(settingsMap);
     } catch (fetchError) {
-      setError(fetchError instanceof Error ? fetchError.message : "تعذر تحميل الإعدادات.");
+      setError(fetchError instanceof Error ? fetchError.message : "طھط¹ط°ط± طھط­ظ…ظٹظ„ ط§ظ„ط¥ط¹ط¯ط§ط¯ط§طھ.");
     } finally {
       setLoading(false);
     }
@@ -134,7 +179,7 @@ export default function SettingsPage() {
 
   const handleSave = async (key: string, type: SettingSchema["type"], group: string) => {
     if (!canUpdateSettings) {
-      toast.error("ليس لديك صلاحية للتعديل");
+      toast.error("ظ„ظٹط³ ظ„ط¯ظٹظƒ طµظ„ط§ط­ظٹط© ظ„ظ„طھط¹ط¯ظٹظ„");
       return;
     }
 
@@ -149,14 +194,16 @@ export default function SettingsPage() {
 
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        throw new Error(data.error || "فشل حفظ الإعداد.");
+        throw new Error(data.error || "ظپط´ظ„ ط­ظپط¸ ط§ظ„ط¥ط¹ط¯ط§ط¯.");
       }
 
-      toast.success("تم حفظ الإعداد", "تم تحديث القيمة بنجاح.");
+      persistSettingsCache({ ...localValues, [key]: value });
+      sessionStorage.removeItem(PRINT_SETTINGS_CACHE_KEY);
+      toast.success("طھظ… ط­ظپط¸ ط§ظ„ط¥ط¹ط¯ط§ط¯", "طھظ… طھط­ط¯ظٹط« ط§ظ„ظ‚ظٹظ…ط© ط¨ظ†ط¬ط§ط­.");
     } catch (saveError) {
       toast.error(
-        "فشل الحفظ",
-        saveError instanceof Error ? saveError.message : "تعذر حفظ الإعداد.",
+        "ظپط´ظ„ ط§ظ„ط­ظپط¸",
+        saveError instanceof Error ? saveError.message : "طھط¹ط°ط± ط­ظپط¸ ط§ظ„ط¥ط¹ط¯ط§ط¯.",
       );
     } finally {
       setSavingKey("");
@@ -169,14 +216,14 @@ export default function SettingsPage() {
       const res = await fetch("/api/backup", { method: "POST" });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        throw new Error(data.error || "تعذر إنشاء النسخة الاحتياطية.");
+        throw new Error(data.error || "طھط¹ط°ط± ط¥ظ†ط´ط§ط، ط§ظ„ظ†ط³ط®ط© ط§ظ„ط§ط­طھظٹط§ط·ظٹط©.");
       }
 
-      toast.success("تم إنشاء النسخة الاحتياطية", "اكتملت العملية بنجاح.");
+      toast.success("طھظ… ط¥ظ†ط´ط§ط، ط§ظ„ظ†ط³ط®ط© ط§ظ„ط§ط­طھظٹط§ط·ظٹط©", "ط§ظƒطھظ…ظ„طھ ط§ظ„ط¹ظ…ظ„ظٹط© ط¨ظ†ط¬ط§ط­.");
     } catch (backupError) {
       toast.error(
-        "فشل النسخ الاحتياطي",
-        backupError instanceof Error ? backupError.message : "تعذر إنشاء النسخة الاحتياطية.",
+        "ظپط´ظ„ ط§ظ„ظ†ط³ط® ط§ظ„ط§ط­طھظٹط§ط·ظٹ",
+        backupError instanceof Error ? backupError.message : "طھط¹ط°ط± ط¥ظ†ط´ط§ط، ط§ظ„ظ†ط³ط®ط© ط§ظ„ط§ط­طھظٹط§ط·ظٹط©.",
       );
     } finally {
       setBackupRunning(false);
@@ -187,18 +234,18 @@ export default function SettingsPage() {
   const systemActions = useMemo(
     () => [
       {
-        label: "إنشاء نسخة احتياطية",
-        description: "ينشئ نسخة احتياطية فورية من النظام.",
+        label: "ط¥ظ†ط´ط§ط، ظ†ط³ط®ط© ط§ط­طھظٹط§ط·ظٹط©",
+        description: "ظٹظ†ط´ط¦ ظ†ط³ط®ط© ط§ط­طھظٹط§ط·ظٹط© ظپظˆط±ظٹط© ظ…ظ† ط§ظ„ظ†ط¸ط§ظ….",
         action: () => setConfirmBackup(true),
         visible: canCreateSettings,
       },
       {
-        label: "استعادة نسخة",
-        description: "هذه العملية تتطلب تدخل الدعم الفني لتفادي تعارض الجلسات الحية.",
+        label: "ط§ط³طھط¹ط§ط¯ط© ظ†ط³ط®ط©",
+        description: "ظ‡ط°ظ‡ ط§ظ„ط¹ظ…ظ„ظٹط© طھطھط·ظ„ط¨ طھط¯ط®ظ„ ط§ظ„ط¯ط¹ظ… ط§ظ„ظپظ†ظٹ ظ„طھظپط§ط¯ظٹ طھط¹ط§ط±ط¶ ط§ظ„ط¬ظ„ط³ط§طھ ط§ظ„ط­ظٹط©.",
         action: () =>
           toast.info(
-            "استعادة النسخة تحتاج دعمًا فنيًا",
-            "تواصل مع الدعم الفني لتنفيذ الاستعادة بأمان.",
+            "ط§ط³طھط¹ط§ط¯ط© ط§ظ„ظ†ط³ط®ط© طھط­طھط§ط¬ ط¯ط¹ظ…ظ‹ط§ ظپظ†ظٹظ‹ط§",
+            "طھظˆط§طµظ„ ظ…ط¹ ط§ظ„ط¯ط¹ظ… ط§ظ„ظپظ†ظٹ ظ„طھظ†ظپظٹط° ط§ظ„ط§ط³طھط¹ط§ط¯ط© ط¨ط£ظ…ط§ظ†.",
           ),
         visible: canUpdateSettings,
       },
@@ -210,11 +257,11 @@ export default function SettingsPage() {
     <ProtectedPage section="settings">
       <div className="page-shell space-y-8">
         <section className="hero-panel p-6 lg:p-8">
-          <p className="text-sm font-bold text-[var(--accent-strong)]">الإعدادات</p>
-          <h1 className="mt-3 text-3xl font-black md:text-5xl">إدارة إعدادات النظام</h1>
+          <p className="text-sm font-bold text-[var(--accent-strong)]">ط§ظ„ط¥ط¹ط¯ط§ط¯ط§طھ</p>
+          <h1 className="mt-3 text-3xl font-black md:text-5xl">ط¥ط¯ط§ط±ط© ط¥ط¹ط¯ط§ط¯ط§طھ ط§ظ„ظ†ط¸ط§ظ…</h1>
           <p className="mt-4 max-w-4xl leading-8 text-[var(--muted)]">
-            واجهة موحدة لإعدادات النظام، مع حفظ مباشر ورسائل واضحة وصلاحيات مبنية على
-            RBAC بدل فحص أسماء الأدوار.
+            ظˆط§ط¬ظ‡ط© ظ…ظˆط­ط¯ط© ظ„ط¥ط¹ط¯ط§ط¯ط§طھ ط§ظ„ظ†ط¸ط§ظ…طŒ ظ…ط¹ ط­ظپط¸ ظ…ط¨ط§ط´ط± ظˆط±ط³ط§ط¦ظ„ ظˆط§ط¶ط­ط© ظˆطµظ„ط§ط­ظٹط§طھ ظ…ط¨ظ†ظٹط© ط¹ظ„ظ‰
+            RBAC ط¨ط¯ظ„ ظپط­طµ ط£ط³ظ…ط§ط، ط§ظ„ط£ط¯ظˆط§ط±.
           </p>
         </section>
 
@@ -235,7 +282,7 @@ export default function SettingsPage() {
           ))}
         </section>
 
-        {loading ? <LoadingBlock label="جارٍ تحميل الإعدادات..." /> : null}
+        {loading ? <LoadingBlock label="ط¬ط§ط±ظچ طھط­ظ…ظٹظ„ ط§ظ„ط¥ط¹ط¯ط§ط¯ط§طھ..." /> : null}
 
         {error ? (
           <div className="rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-200">
@@ -248,8 +295,8 @@ export default function SettingsPage() {
             <div className="space-y-4">
               {currentSettings.length === 0 ? (
                 <EmptyState
-                  title="لا توجد إعدادات لهذا القسم"
-                  description="لم تُعرّف إعدادات لهذا القسم بعد."
+                  title="ظ„ط§ طھظˆط¬ط¯ ط¥ط¹ط¯ط§ط¯ط§طھ ظ„ظ‡ط°ط§ ط§ظ„ظ‚ط³ظ…"
+                  description="ظ„ظ… طھظڈط¹ط±ظ‘ظپ ط¥ط¹ط¯ط§ط¯ط§طھ ظ„ظ‡ط°ط§ ط§ظ„ظ‚ط³ظ… ط¨ط¹ط¯."
                 />
               ) : (
                 currentSettings.map((setting) => (
@@ -313,22 +360,22 @@ export default function SettingsPage() {
 
             <div className="space-y-4">
               <div className="glass-panel rounded-[1.75rem] p-5">
-                <h2 className="text-2xl font-black">حالة الصلاحية</h2>
+                <h2 className="text-2xl font-black">ط­ط§ظ„ط© ط§ظ„طµظ„ط§ط­ظٹط©</h2>
                 <div className="mt-4 space-y-3">
                   <StatusRow
-                    label="تعديل الإعدادات"
-                    value={canUpdateSettings ? "مسموح" : "غير مسموح"}
+                    label="طھط¹ط¯ظٹظ„ ط§ظ„ط¥ط¹ط¯ط§ط¯ط§طھ"
+                    value={canUpdateSettings ? "ظ…ط³ظ…ظˆط­" : "ط؛ظٹط± ظ…ط³ظ…ظˆط­"}
                   />
                   <StatusRow
-                    label="إجراءات النظام"
-                    value={canCreateSettings ? "مسموح" : "غير مسموح"}
+                    label="ط¥ط¬ط±ط§ط،ط§طھ ط§ظ„ظ†ط¸ط§ظ…"
+                    value={canCreateSettings ? "ظ…ط³ظ…ظˆط­" : "ط؛ظٹط± ظ…ط³ظ…ظˆط­"}
                   />
                 </div>
               </div>
 
               {activeTab === "system" ? (
                 <div className="glass-panel rounded-[1.75rem] p-5">
-                  <h2 className="text-2xl font-black">أدوات النظام</h2>
+                  <h2 className="text-2xl font-black">ط£ط¯ظˆط§طھ ط§ظ„ظ†ط¸ط§ظ…</h2>
                   <div className="mt-4 space-y-3">
                     {systemActions
                       .filter((item) => item.visible)
@@ -353,9 +400,9 @@ export default function SettingsPage() {
 
       <ConfirmDialog
         open={confirmBackup}
-        title="إنشاء نسخة احتياطية"
-        description="سيتم تنفيذ نسخة احتياطية للنظام الآن. هل تريد المتابعة؟"
-        confirmLabel="بدء النسخ"
+        title="ط¥ظ†ط´ط§ط، ظ†ط³ط®ط© ط§ط­طھظٹط§ط·ظٹط©"
+        description="ط³ظٹطھظ… طھظ†ظپظٹط° ظ†ط³ط®ط© ط§ط­طھظٹط§ط·ظٹط© ظ„ظ„ظ†ط¸ط§ظ… ط§ظ„ط¢ظ†. ظ‡ظ„ طھط±ظٹط¯ ط§ظ„ظ…طھط§ط¨ط¹ط©طں"
+        confirmLabel="ط¨ط¯ط، ط§ظ„ظ†ط³ط®"
         loading={backupRunning}
         tone="primary"
         onCancel={() => setConfirmBackup(false)}
@@ -373,3 +420,4 @@ function StatusRow({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+

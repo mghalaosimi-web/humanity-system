@@ -100,7 +100,6 @@ const TreatmentInvoice = forwardRef<HTMLElement, {
   invoiceDate: string;
   currency?: string;
   actionSlot?: ReactNode;
-  // Branding props (all optional, safe fallbacks to hardcoded values)
   organizationName?: string;
   logoUrl?: string;
   stampUrl?: string;
@@ -127,28 +126,23 @@ const TreatmentInvoice = forwardRef<HTMLElement, {
   className = "",
   ...articleProps
 }, ref) {
-  const approvalType = approvals[0]?.type || "غير محدد";
-  const approvedAmount = approvals.reduce((sum, item) => sum + Number(item.amount || 0), 0);
-  const invoiceLines = buildInvoiceLines({ expenses, services, treatments });
-  const totalServices = invoiceLines.reduce((sum, line) => sum + line.total, 0);
-  const netInvoice = Math.max(totalServices, Number(summary.spent || 0));
+  const approvalType = approvals[0]?.type || "اعتماد علاجي";
+  const approvedAmount = approvals.reduce((sum, item) => sum + Number(item.amount || 0), 0) || Number(summary.approved || 0);
+  const spentAmount = Number(summary.spent || 0);
   const remainingAmount = Number(summary.remaining || 0);
   const overrunAmount = Math.max(Number(summary.overrun || 0), remainingAmount < 0 ? Math.abs(remainingAmount) : 0);
-  const spendRatio = Math.max(0, Math.min(100, Math.round(Number(summary.spendRatio || 0) * 100)));
-  const statusTone =
-    remainingAmount > 0 ? "bg-[#0c2444] text-white" : overrunAmount > 0 ? "bg-[#b78a16] text-white" : "bg-[#f3f4f6] text-[#0c2444]";
-  const openedAt = formatDate(patientCase.createdAt || undefined);
-  const footerUrl = "www.M_GH_AL_ERP humanity-system";
-  // Resolved branding (props override hardcoded fallbacks)
-  const resolvedOrgName = organizationName || "نظام المؤسسة الإنسانية الطبية";
+  const invoiceLines = buildInvoiceLines({ expenses, services, treatments });
+  const compactDistribution = (distribution.length ? distribution : summarizeFromLines(invoiceLines)).slice(0, 4);
+  const resolvedOrgName = organizationName || "الإنسانية تجمعنا";
   const resolvedPhone = contactPhone || "+967 776 778 675";
+  const caseOpenedAt = formatDate(patientCase.createdAt || undefined);
 
   return (
     <div className="invoice-preview-shell">
       <style jsx global>{`
         @page {
           size: A4 portrait;
-          margin: 12mm;
+          margin: 8mm;
         }
 
         @media print {
@@ -173,7 +167,6 @@ const TreatmentInvoice = forwardRef<HTMLElement, {
             width: 100% !important;
             max-width: none !important;
             margin: 0 !important;
-            padding: 0 !important;
             border-radius: 0 !important;
             box-shadow: none !important;
             background: #ffffff !important;
@@ -194,159 +187,121 @@ const TreatmentInvoice = forwardRef<HTMLElement, {
         }
       `}</style>
 
-      <div className="invoice-screen-only mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="rounded-2xl border border-[#d4af37]/30 bg-[#0c2444] px-4 py-3 text-sm font-bold text-[#f5e7a8]">
-          معاينة فاتورة دعم علاجي قابلة للطباعة والتصدير PDF
+      <div className="invoice-screen-only mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="rounded-2xl border border-[#d4af37]/25 bg-[#0b1d34] px-4 py-2 text-sm font-bold text-[#f5e7a8]">
+          معاينة فاتورة علاجية مختصرة للطباعة
         </div>
         {actionSlot ? <div className="invoice-print-actions flex flex-wrap gap-3">{actionSlot}</div> : null}
       </div>
 
       <article
         ref={ref}
-        className={`invoice-print-root relative mx-auto w-full max-w-[210mm] overflow-hidden rounded-[2rem] bg-white text-slate-900 shadow-[0_30px_90px_rgba(15,23,42,0.18)] print:rounded-none print:shadow-none ${className}`}
+        className={`invoice-print-root relative mx-auto w-full max-w-[210mm] overflow-hidden rounded-[1.6rem] bg-white text-slate-900 shadow-[0_30px_90px_rgba(15,23,42,0.16)] print:rounded-none print:shadow-none ${className}`}
         {...articleProps}
       >
-        <div className="pointer-events-none absolute inset-[10px] rounded-[1.7rem] border-2 border-[#d4af37]/75 print:rounded-none" />
-        <CornerDecoration side="top-right" />
-        <CornerDecoration side="top-left" />
-        <CornerDecoration side="bottom-right" />
-        <CornerDecoration side="bottom-left" />
-
-        <div className="relative z-10 p-5 sm:p-7 print:p-4">
-          <header className="invoice-avoid-break border-b border-[#d4af37]/55 pb-5">
-            <div className="grid gap-5 lg:grid-cols-[0.95fr_1.2fr_0.95fr] lg:items-start">
-              <div className="flex items-center gap-4 lg:justify-start">
-                {logoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={logoUrl}
-                    alt={resolvedOrgName}
-                    className="h-20 w-20 rounded-full object-contain border-[3px] border-[#d4af37] bg-white p-1"
-                    onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
-                  />
-                ) : (
-                  <div className="relative grid h-28 w-28 place-items-center rounded-full border-[3px] border-[#d4af37] bg-[radial-gradient(circle_at_top,#17335f_0%,#0c2444_58%,#071427_100%)] text-center shadow-[0_18px_45px_rgba(12,36,68,0.2)]">
-                    <div className="absolute inset-[9px] rounded-full border border-dashed border-[#f1d982]/60" />
-                    <div className="relative flex flex-col items-center">
-                      <span className="text-4xl font-black tracking-[0.26em] text-[#f8ebaf]">M</span>
-                      <span className="mt-1 text-[10px] font-black tracking-[0.34em] text-[#d4af37]">M.GH.AL ERP</span>
-                    </div>
-                  </div>
-                )}
-                <div className="space-y-2 text-right">
-                  <p className="text-xs font-black tracking-[0.4em] text-[#b78a16]">M.GH.AL ERP</p>
-                  <p className="text-sm font-semibold text-[#0c2444]">{resolvedOrgName}</p>
+        <div className="border-b border-[#d9e2ec] px-5 py-4 print:px-4 print:py-3">
+          <div className="grid gap-3 sm:grid-cols-[auto_1fr_auto] sm:items-center">
+            <div className="flex items-center gap-3">
+              {logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={logoUrl}
+                  alt={resolvedOrgName}
+                  className="h-12 w-12 rounded-2xl object-contain border border-[#d4af37]/45 bg-white p-1"
+                />
+              ) : (
+                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[linear-gradient(135deg,#0c2444,#15345f)] text-sm font-black text-[#f8ebaf]">
+                  MG
                 </div>
-              </div>
-
-              <div className="text-center">
-                <p className="text-sm font-bold tracking-[0.3em] text-[#b78a16]">الإنسانية تجمعنا</p>
-                <h1 className="mt-2 text-3xl font-black text-[#0c2444] sm:text-[2.1rem]">فاتورة دعم علاجي</h1>
-                <p className="mt-2 text-sm font-semibold text-slate-600">دعم علاجي | أمل | حياة</p>
-              </div>
-
-              <div className="rounded-[1.6rem] border border-[#d4af37]/60 bg-[linear-gradient(135deg,#0c2444_0%,#132f56_100%)] p-4 text-right text-white shadow-[0_16px_35px_rgba(12,36,68,0.2)]">
-                <p className="text-xs font-bold tracking-[0.3em] text-[#f5e7a8]">فاعل الخير</p>
-                <p className="mt-3 text-lg font-black">عثمان عبدالله العصيمي</p>
-                <p className="mt-2 text-sm text-slate-200">+967 773 626 623</p>
+              )}
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-[0.24em] text-[#b78a16]">M.GH.AL ERP</p>
+                <h1 className="text-base font-black text-[#0c2444]">{resolvedOrgName}</h1>
+                <p className="text-[11px] text-slate-500">فاتورة دعم علاجي</p>
               </div>
             </div>
-          </header>
 
-          <section className="invoice-avoid-break mt-5 grid gap-3 md:grid-cols-4">
-            <InfoRibbonCard label="رقم الفاتورة" value={invoiceNumber} />
-            <InfoRibbonCard label="تاريخ الفاتورة" value={invoiceDate || "غير محدد"} />
-            <InfoRibbonCard label="رقم الحالة" value={`CASE-${patientCase.id}`} />
-            <InfoRibbonCard label="العملة" value={currency} />
+            <div className="text-center sm:text-right">
+              <p className="text-lg font-black text-[#0c2444]">فاتورة علاج</p>
+              <p className="text-xs text-slate-500">مرجع مختصر للحالة والخدمات المصروفة</p>
+            </div>
+
+            <div className="rounded-2xl border border-[#d4af37]/35 bg-[#f8f5e7] px-3 py-2 text-right text-xs font-bold text-[#7c5f12]">
+              <p>رقم الفاتورة: {invoiceNumber}</p>
+              <p className="mt-1">التاريخ: {invoiceDate || "غير محدد"}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-3 px-5 py-4 print:px-4 print:py-3">
+          <section className="invoice-avoid-break grid gap-2 sm:grid-cols-4">
+            <MetricChip label="المعتمد" value={formatCurrency(approvedAmount)} />
+            <MetricChip label="المصروف" value={formatCurrency(spentAmount)} />
+            <MetricChip label="المتبقي" value={formatCurrency(remainingAmount)} tone={remainingAmount < 0 ? "warning" : "default"} />
+            <MetricChip label="الحالة" value={patientCase.status || summary.status || "غير محدد"} />
           </section>
 
-          <section className="mt-5 grid gap-4 xl:grid-cols-[1.2fr_0.9fr_0.75fr]">
-            <InvoicePanel title="بيانات المريض" className="invoice-avoid-break">
-              <InvoiceGrid
+          <section className="invoice-avoid-break grid gap-3 md:grid-cols-[1.1fr_0.9fr]">
+            <CompactPanel title="بيانات المستفيد">
+              <CompactGrid
                 rows={[
-                  ["اسم المريض", patient.fullName || "غير محدد"],
-                  ["رقم الهاتف", patient.phone || "غير محدد"],
+                  ["الاسم", patient.fullName || "غير محدد"],
+                  ["الهاتف", patient.phone || "غير محدد"],
                   ["العمر", patient.age ? `${patient.age} سنة` : "غير محدد"],
                   ["المدينة", patient.city || "غير محدد"],
                   ["المستشفى", patientCase.hospital || "غير محدد"],
-                  ["الطبيب المعالج", patientCase.doctor || "غير محدد"],
-                  ["التشخيص", patientCase.disease?.name || "غير محدد"],
-                  ["نوع الحالة", patientCase.caseType || "غير محدد"],
-                  ["تاريخ فتح الملف", openedAt],
-                  ["الحالة الحالية", patientCase.status || summary.status || "غير محدد"],
+                  ["الطبيب", patientCase.doctor || "غير محدد"],
                 ]}
               />
-            </InvoicePanel>
+            </CompactPanel>
 
-            <InvoicePanel title="بيانات الاعتماد" className="invoice-avoid-break">
-              <div className="mb-4 flex items-center justify-center">
-                <SpendRatioRing value={spendRatio} />
-              </div>
-              <InvoiceGrid
+            <CompactPanel title="بيانات الحالة">
+              <CompactGrid
                 rows={[
+                  ["رقم الحالة", `CASE-${patientCase.id}`],
+                  ["نوع الحالة", patientCase.caseType || "غير محدد"],
+                  ["التشخيص", patientCase.disease?.name || "غير محدد"],
+                  ["فتح الملف", caseOpenedAt],
                   ["نوع الاعتماد", approvalType],
-                  ["المبلغ المعتمد", formatCurrency(approvedAmount || summary.approved || 0)],
-                  ["إجمالي المصروف", formatCurrency(summary.spent || 0)],
-                  ["المتبقي", formatCurrency(remainingAmount)],
-                  ["الفائض", formatCurrency(overrunAmount)],
-                  ["نسبة الصرف", `${spendRatio}%`],
+                  ["العملة", currency],
                 ]}
               />
-            </InvoicePanel>
-
-            <InvoicePanel title="ملاحظات الفاتورة" className="invoice-avoid-break">
-              <div className="space-y-3 text-sm leading-7 text-slate-700">
-                <p>هذه الفاتورة صادرة من نظام الإنسانية تجمعنا.</p>
-                <p>تستخدم لأغراض الدعم العلاجي فقط.</p>
-                <p>جزاكم الله خيرًا على دعمكم الإنساني.</p>
-              </div>
-              <div className="mt-5 rounded-[1.4rem] border border-dashed border-[#d4af37]/70 bg-[#fbf7ea] p-4 text-center">
-                <p className="text-xs font-bold tracking-[0.24em] text-[#8b6910]">QR اختياري</p>
-                <div className="mx-auto mt-3 grid h-24 w-24 place-items-center rounded-2xl border-2 border-dashed border-[#0c2444]/35 bg-white text-[10px] font-bold text-slate-400">
-                  {`QR\n${invoiceNumber}`}
-                </div>
-              </div>
-            </InvoicePanel>
+            </CompactPanel>
           </section>
 
-          <section className="invoice-avoid-break mt-5">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-black text-[#0c2444]">تفاصيل الخدمات والمصروفات</h2>
-                <p className="mt-1 text-sm text-slate-500">كل البنود المعتمدة من ملف المريض والحالة العلاجية.</p>
-              </div>
-              <span className="rounded-full border border-[#d4af37]/50 bg-[#fbf7ea] px-4 py-2 text-sm font-black text-[#8b6910]">
+          <section className="invoice-avoid-break">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <h2 className="text-sm font-black text-[#0c2444]">البيان المالي المختصر</h2>
+              <span className="rounded-full border border-[#d4af37]/35 bg-[#f8f5e7] px-3 py-1 text-[11px] font-black text-[#7c5f12]">
                 {invoiceLines.length} بند
               </span>
             </div>
-
-            <div className="overflow-x-auto rounded-[1.6rem] border border-[#d6dce8] bg-white">
-              <table className="w-full min-w-[720px] border-collapse text-right text-sm">
-                <thead className="bg-[linear-gradient(135deg,#0c2444_0%,#15345f_100%)] text-white">
+            <div className="overflow-hidden rounded-[1.2rem] border border-[#d9e2ec]">
+              <table className="w-full border-collapse text-right text-xs">
+                <thead className="bg-[#0c2444] text-white">
                   <tr>
-                    {["م", "البيان", "التصنيف", "الكمية", "سعر الوحدة YER", "الإجمالي YER"].map((head) => (
-                      <th key={head} className="px-4 py-3 font-black">
-                        {head}
-                      </th>
-                    ))}
+                    <th className="px-2 py-2 font-black">م</th>
+                    <th className="px-2 py-2 font-black">البيان</th>
+                    <th className="px-2 py-2 font-black">النوع</th>
+                    <th className="px-2 py-2 font-black">الكمية</th>
+                    <th className="px-2 py-2 font-black">الإجمالي</th>
                   </tr>
                 </thead>
                 <tbody>
                   {invoiceLines.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
-                        لا توجد بنود مالية مسجلة لهذه الحالة حتى الآن.
+                      <td colSpan={5} className="px-3 py-4 text-center text-slate-500">
+                        لا توجد بنود مالية مسجلة لهذه الحالة.
                       </td>
                     </tr>
                   ) : (
                     invoiceLines.map((line, index) => (
-                      <tr key={line.id} className={index % 2 === 0 ? "bg-white" : "bg-[#fcfaf3]"}>
-                        <td className="border-t border-[#e2e8f0] px-4 py-3 font-bold text-[#0c2444]">{line.index}</td>
-                        <td className="border-t border-[#e2e8f0] px-4 py-3 font-bold text-slate-800">{line.statement}</td>
-                        <td className="border-t border-[#e2e8f0] px-4 py-3 text-slate-600">{line.category}</td>
-                        <td className="border-t border-[#e2e8f0] px-4 py-3 text-slate-700">{formatInteger(line.quantity)}</td>
-                        <td className="border-t border-[#e2e8f0] px-4 py-3 text-slate-700">{formatCurrency(line.unitPrice)}</td>
-                        <td className="border-t border-[#e2e8f0] px-4 py-3 font-black text-[#0c2444]">{formatCurrency(line.total)}</td>
+                      <tr key={line.id} className={index % 2 === 0 ? "bg-white" : "bg-[#fafbfc]"}>
+                        <td className="border-t border-[#e2e8f0] px-2 py-2 font-bold text-[#0c2444]">{line.index}</td>
+                        <td className="border-t border-[#e2e8f0] px-2 py-2 font-semibold text-slate-800">{line.statement}</td>
+                        <td className="border-t border-[#e2e8f0] px-2 py-2 text-slate-600">{line.category}</td>
+                        <td className="border-t border-[#e2e8f0] px-2 py-2 text-slate-700">{formatInteger(line.quantity)}</td>
+                        <td className="border-t border-[#e2e8f0] px-2 py-2 font-black text-[#0c2444]">{formatCurrency(line.total)}</td>
                       </tr>
                     ))
                   )}
@@ -355,83 +310,54 @@ const TreatmentInvoice = forwardRef<HTMLElement, {
             </div>
           </section>
 
-          <section className="mt-5 grid gap-4 lg:grid-cols-[0.95fr_1.05fr]">
-            <InvoicePanel title="توزيع المصروفات" className="invoice-avoid-break">
-              <div className="grid gap-3 sm:grid-cols-2">
-                {(distribution.length > 0 ? distribution : summarizeFromLines(invoiceLines)).map((bucket) => (
-                  <div key={bucket.category} className="rounded-[1.3rem] border border-[#e2e8f0] bg-[#fcfaf3] px-4 py-4">
-                    <p className="text-sm text-slate-500">{translateCategory(bucket.category)}</p>
-                    <p className="mt-2 text-lg font-black text-[#0c2444]">{formatCurrency(bucket.total)}</p>
+          <section className="invoice-avoid-break grid gap-3 md:grid-cols-[1fr_auto]">
+            <CompactPanel title="توزيع مختصر">
+              <div className="grid gap-2 sm:grid-cols-2">
+                {compactDistribution.map((bucket) => (
+                  <div key={bucket.category} className="rounded-xl border border-[#e2e8f0] bg-[#fafbfc] px-3 py-2">
+                    <p className="text-[11px] text-slate-500">{translateCategory(bucket.category)}</p>
+                    <p className="mt-1 text-sm font-black text-[#0c2444]">{formatCurrency(bucket.total)}</p>
                   </div>
                 ))}
+                {!compactDistribution.length ? (
+                  <div className="rounded-xl border border-dashed border-[#d9e2ec] px-3 py-2 text-xs text-slate-500">
+                    لا يوجد توزيع إضافي.
+                  </div>
+                ) : null}
               </div>
-            </InvoicePanel>
+            </CompactPanel>
 
-            <div className="grid gap-4">
-              <SummaryMetricCard label="إجمالي الخدمات" value={formatCurrency(totalServices)} />
-              <SummaryMetricCard label="الخصم" value={formatCurrency(0)} />
-              <SummaryMetricCard label="صافي الفاتورة" value={formatCurrency(netInvoice)} />
-              <SummaryMetricCard label="المبلغ المعتمد" value={formatCurrency(approvedAmount || summary.approved || 0)} />
-              <SummaryMetricCard label="المتبقي" value={formatCurrency(remainingAmount)} accentClass={statusTone} />
+            <div className="grid min-w-[11rem] gap-2">
+              <TotalCard label="الإجمالي" value={formatCurrency(spentAmount)} />
+              <TotalCard label="فائض الصرف" value={formatCurrency(overrunAmount)} tone={overrunAmount > 0 ? "warning" : "default"} />
             </div>
           </section>
 
-          <section className="mt-5 grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
-            <InvoicePanel title="ملاحظات وختم واعتماد" className="invoice-avoid-break">
-              <div className="grid gap-4 md:grid-cols-[1fr_0.75fr]">
-                <div className="space-y-4">
-                  <div className="rounded-[1.4rem] border border-[#e2e8f0] bg-[#fcfaf3] p-4 text-sm leading-7 text-slate-700">
-                    <p>المدير: عثمان العصيمي</p>
-                    <p>الاسم الكامل: عثمان عبدالله العصيمي</p>
-                    <p>الصفة: المدير العام</p>
-                    <p>هذه الفاتورة صادرة من نظام M.GH.AL ERP وتستخدم لأغراض الدعم العلاجي فقط.</p>
-                  </div>
-                  <div className="grid gap-3 md:grid-cols-3">
-                    <SignatureBox title="إعداد" />
-                    <SignatureBox title="مراجعة مالية" />
-                    <SignatureBox title="اعتماد الجهة المستفيدة" />
-                  </div>
-                </div>
+          <footer className="invoice-avoid-break grid gap-3 border-t border-[#d9e2ec] pt-3 sm:grid-cols-[1fr_auto] sm:items-end">
+            <div className="text-xs leading-6 text-slate-600">
+              <p>هذه الفاتورة صادرة من نظام المؤسسة لأغراض الدعم العلاجي فقط.</p>
+              <p>هاتف التواصل: {resolvedPhone}</p>
+            </div>
 
-                <div className="flex flex-col items-center justify-between gap-4">
-                  {stampUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={stampUrl}
-                      alt="ختم"
-                      className="h-40 w-40 object-contain"
-                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
-                    />
-                  ) : (
-                    <SystemSeal />
-                  )}
-                  {signatureUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={signatureUrl}
-                      alt="توقيع"
-                      className="h-16 w-auto object-contain"
-                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
-                    />
-                  ) : (
-                    <div className="w-full rounded-[1.4rem] border border-[#d4af37]/50 bg-[#0c2444] p-4 text-center text-white">
-                      <p className="text-sm font-bold text-[#f5e7a8]">المدير</p>
-                      <p className="mt-2 text-lg font-black">عثمان العصيمي</p>
-                      <p className="mt-4 text-2xl italic tracking-[0.16em] text-[#f3d978]">Othman Alosaimi</p>
-                      <p className="mt-2 text-xs text-slate-300">عثمان عبدالله العصيمي</p>
-                    </div>
-                  )}
-                </div>
+            <div className="flex items-end gap-3">
+              <div className="text-center text-[11px] text-slate-500">
+                {signatureUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={signatureUrl} alt="توقيع" className="mx-auto h-10 w-auto object-contain" />
+                ) : (
+                  <div className="min-w-[5.5rem] border-t border-dashed border-slate-400 pt-2">التوقيع</div>
+                )}
               </div>
-            </InvoicePanel>
-          </section>
-
-          <footer className="invoice-avoid-break mt-5 overflow-hidden rounded-[1.7rem] bg-[linear-gradient(135deg,#071427_0%,#0c2444_52%,#15345f_100%)] text-white">
-            <div className="grid gap-3 px-5 py-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
-              <FooterCell value={resolvedPhone} />
-              <FooterCell value="m.gh.alaosimi@gmail.com" />
-              <FooterCell value={footerUrl} />
-              <FooterCell value={`${resolvedOrgName} M.GH.AL ERP`} />
+              <div className="text-center text-[11px] text-slate-500">
+                {stampUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={stampUrl} alt="ختم" className="mx-auto h-14 w-14 object-contain" />
+                ) : (
+                  <div className="grid h-14 w-14 place-items-center rounded-full border-2 border-[#d4af37] text-[10px] font-black text-[#7c5f12]">
+                    ختم
+                  </div>
+                )}
+              </div>
             </div>
           </footer>
         </div>
@@ -488,10 +414,9 @@ function buildInvoiceLines({
   });
 
   services.forEach((service) => {
-    const name = service.customName || service.service?.name || "خدمة طبية";
     pushLine({
       id: `service-${service.id}`,
-      statement: name,
+      statement: service.customName || service.service?.name || "خدمة طبية",
       category: translateCategory(service.service?.category || "Medical"),
       quantity: Number(service.quantity || 1) || 1,
       unitPrice: Number(service.unitPrice || 0),
@@ -503,11 +428,21 @@ function buildInvoiceLines({
     (treatment.items ?? []).forEach((item) => {
       const quantity = Number(item.quantity || 1) || 1;
       const total = Number(item.total || 0);
-      const unitPrice = item.unitPrice !== undefined && item.unitPrice !== null ? Number(item.unitPrice) : quantity > 0 ? total / quantity : total;
+      const unitPrice =
+        item.unitPrice !== undefined && item.unitPrice !== null
+          ? Number(item.unitPrice)
+          : quantity > 0
+            ? total / quantity
+            : total;
 
       pushLine({
         id: `treatment-${treatment.id}-${item.id}`,
-        statement: item.medicationName || item.medicineName || item.medicine || treatment.diagnosis || "دواء علاجي",
+        statement:
+          item.medicationName ||
+          item.medicineName ||
+          item.medicine ||
+          treatment.diagnosis ||
+          "دواء علاجي",
         category: "أدوية",
         quantity,
         unitPrice,
@@ -519,127 +454,81 @@ function buildInvoiceLines({
   return lines;
 }
 
-function CornerDecoration({ side }: { side: "top-right" | "top-left" | "bottom-right" | "bottom-left" }) {
-  const position =
-    side === "top-right"
-      ? "right-4 top-4"
-      : side === "top-left"
-        ? "left-4 top-4"
-        : side === "bottom-right"
-          ? "bottom-4 right-4"
-          : "bottom-4 left-4";
-
-  return (
-    <div className={`pointer-events-none absolute ${position} z-0 h-16 w-16 rounded-full border border-[#d4af37]/40`}>
-      <div className="absolute inset-2 rounded-full border border-dashed border-[#0c2444]/20" />
-    </div>
-  );
-}
-
-function InfoRibbonCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-[1.3rem] border border-[#d4af37]/45 bg-[#fbf7ea] px-4 py-3">
-      <p className="text-xs font-bold tracking-[0.2em] text-[#8b6910]">{label}</p>
-      <p className="mt-2 text-sm font-black text-[#0c2444]">{value}</p>
-    </div>
-  );
-}
-
-function InvoicePanel({
+function CompactPanel({
   title,
   children,
-  className = "",
 }: {
   title: string;
   children: ReactNode;
-  className?: string;
 }) {
   return (
-    <section className={`rounded-[1.6rem] border border-[#e2e8f0] bg-white p-4 shadow-[0_12px_28px_rgba(15,23,42,0.05)] ${className}`}>
-      <div className="mb-4 flex items-center gap-3">
-        <span className="h-8 w-1 rounded-full bg-[#d4af37]" />
-        <h2 className="text-lg font-black text-[#0c2444]">{title}</h2>
+    <section className="rounded-[1.2rem] border border-[#d9e2ec] bg-[#fcfdff] p-3">
+      <div className="mb-2 flex items-center gap-2">
+        <span className="h-5 w-1 rounded-full bg-[#d4af37]" />
+        <h2 className="text-sm font-black text-[#0c2444]">{title}</h2>
       </div>
       {children}
     </section>
   );
 }
 
-function InvoiceGrid({ rows }: { rows: Array<[string, string]> }) {
+function CompactGrid({ rows }: { rows: Array<[string, string]> }) {
   return (
-    <div className="space-y-2.5">
+    <div className="grid gap-2 sm:grid-cols-2">
       {rows.map(([label, value], index) => (
-        <div key={`${label}-${index}`} className="grid grid-cols-[0.95fr_1.05fr] gap-3 rounded-[1.2rem] border border-[#edf2f7] bg-[#fafbfd] px-4 py-3">
-          <span className="text-sm text-slate-500">{label}</span>
-          <span className="text-sm font-black text-[#0c2444]">{value}</span>
+        <div key={`${label}-${index}`} className="rounded-xl border border-[#e5ebf1] bg-white px-3 py-2">
+          <p className="text-[11px] text-slate-500">{label}</p>
+          <p className="mt-1 text-xs font-black text-[#0c2444]">{value}</p>
         </div>
       ))}
     </div>
   );
 }
 
-function SpendRatioRing({ value }: { value: number }) {
-  const angle = Math.max(0, Math.min(100, value)) * 3.6;
-
-  return (
-    <div
-      className="relative grid h-28 w-28 place-items-center rounded-full"
-      style={{
-        background: `conic-gradient(#d4af37 0deg ${angle}deg, #0c2444 ${angle}deg 360deg)`,
-      }}
-    >
-      <div className="grid h-[84px] w-[84px] place-items-center rounded-full bg-white text-center shadow-inner">
-        <div>
-          <p className="text-2xl font-black text-[#0c2444]">{value}%</p>
-          <p className="text-[11px] font-bold text-slate-500">نسبة الصرف</p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function SummaryMetricCard({
+function MetricChip({
   label,
   value,
-  accentClass = "bg-[#fbf7ea] text-[#0c2444]",
+  tone = "default",
 }: {
   label: string;
   value: string;
-  accentClass?: string;
+  tone?: "default" | "warning";
 }) {
   return (
-    <div className={`rounded-[1.4rem] border border-[#d4af37]/35 px-4 py-4 shadow-[0_10px_26px_rgba(15,23,42,0.05)] ${accentClass}`}>
-      <p className="text-sm font-bold opacity-80">{label}</p>
-      <p className="mt-2 text-xl font-black">{value}</p>
+    <div
+      className={`rounded-xl border px-3 py-2 ${
+        tone === "warning"
+          ? "border-amber-300 bg-amber-50 text-amber-900"
+          : "border-[#d9e2ec] bg-[#fcfdff] text-[#0c2444]"
+      }`}
+    >
+      <p className="text-[11px] font-bold opacity-75">{label}</p>
+      <p className="mt-1 text-sm font-black">{value}</p>
     </div>
   );
 }
 
-function SignatureBox({ title }: { title: string }) {
+function TotalCard({
+  label,
+  value,
+  tone = "default",
+}: {
+  label: string;
+  value: string;
+  tone?: "default" | "warning";
+}) {
   return (
-    <div className="rounded-[1.3rem] border border-[#e2e8f0] bg-[#fafbfd] px-4 py-4">
-      <p className="text-sm font-bold text-slate-500">{title}</p>
-      <div className="mt-8 border-t border-dashed border-slate-300 pt-3 text-xs text-slate-400">الاسم والتوقيع</div>
+    <div
+      className={`rounded-xl border px-3 py-3 ${
+        tone === "warning"
+          ? "border-amber-300 bg-amber-50 text-amber-900"
+          : "border-[#d9e2ec] bg-[#0c2444] text-white"
+      }`}
+    >
+      <p className="text-[11px] font-bold opacity-75">{label}</p>
+      <p className="mt-1 text-base font-black">{value}</p>
     </div>
   );
-}
-
-function SystemSeal() {
-  return (
-    <div className="grid h-40 w-40 place-items-center rounded-full border-[4px] border-[#d4af37] bg-white text-center shadow-[0_14px_35px_rgba(15,23,42,0.08)]">
-      <div className="grid h-[128px] w-[128px] place-items-center rounded-full border border-dashed border-[#0c2444]/35 px-4">
-        <div>
-          <p className="text-[11px] font-black tracking-[0.18em] text-[#b78a16]">الإنسانية تجمعنا</p>
-          <p className="mt-2 text-sm font-black text-[#0c2444]">M.GH.AL ERP</p>
-          <p className="mt-2 text-[11px] leading-5 text-slate-600">نظام إدارة العمل الإنساني</p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function FooterCell({ value }: { value: string }) {
-  return <p className="text-center text-xs font-semibold text-slate-100">{value}</p>;
 }
 
 function summarizeFromLines(lines: InvoiceLine[]) {
@@ -666,7 +555,6 @@ function translateCategory(category: string) {
   if (normalized.includes("إدار")) return "إداري";
   if (normalized.includes("مراف")) return "مرافق";
   if (normalized.includes("نقل")) return "نقل";
-  if (normalized.includes("other")) return "أخرى";
   if (normalized.includes("lab")) return "فحوصات";
   if (normalized.includes("radio")) return "أشعة";
   if (normalized.includes("medic")) return "أدوية";
@@ -676,7 +564,7 @@ function translateCategory(category: string) {
   if (normalized.includes("compan")) return "مرافق";
   if (normalized.includes("trans")) return "نقل";
   if (normalized.includes("other")) return "أخرى";
-  return "خدمات طبية";
+  return category || "خدمات طبية";
 }
 
 function formatCurrency(value: number) {
@@ -705,7 +593,7 @@ function formatDate(value?: string) {
 
   return parsed.toLocaleDateString("ar-YE", {
     year: "numeric",
-    month: "long",
+    month: "short",
     day: "numeric",
   });
 }

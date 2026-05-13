@@ -1,6 +1,6 @@
-"use client";
+﻿"use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import EmptyState from "@/components/feedback/empty-state";
@@ -108,11 +108,11 @@ type FinanceSummaryResponse = {
 };
 
 const sectionFilters = [
-  { id: "all", label: "كل الحركات" },
-  { id: "patients", label: "المرضى" },
-  { id: "pharmacy", label: "الصيدلية" },
-  { id: "services", label: "الخدمات" },
-  { id: "general", label: "عام" },
+  { id: "all", label: "ظƒظ„ ط§ظ„ط­ط±ظƒط§طھ" },
+  { id: "patients", label: "ط§ظ„ظ…ط±ط¶ظ‰" },
+  { id: "pharmacy", label: "ط§ظ„طµظٹط¯ظ„ظٹط©" },
+  { id: "services", label: "ط§ظ„ط®ط¯ظ…ط§طھ" },
+  { id: "general", label: "ط¹ط§ظ…" },
 ] as const;
 
 export default function FinancePage() {
@@ -129,10 +129,24 @@ export default function FinancePage() {
     total: 0,
     totalPages: 1,
   });
+  const summaryCacheRef = useRef(
+    new Map<string, { data: FinanceSummaryPayload; meta: typeof transactionMeta }>(),
+  );
 
   const canExport = !!user && canUserPerform(user, "finance", "export");
 
-  async function loadSummary(section = transactionFilter, page = transactionPage) {
+  const loadSummary = useCallback(async (section = transactionFilter, page = transactionPage, force = false) => {
+    const cacheKey = `${section}:${page}:${transactionMeta.take}`;
+    if (!force) {
+      const cached = summaryCacheRef.current.get(cacheKey);
+      if (cached) {
+        setSummary(cached.data);
+        setTransactionMeta(cached.meta);
+        setLoading(false);
+        return;
+      }
+    }
+
     setLoading(true);
     setError("");
 
@@ -154,61 +168,63 @@ export default function FinancePage() {
 
       const payload = (await response.json()) as FinanceSummaryResponse;
       if (!response.ok || !payload.data) {
-        throw new Error(payload.error || "تعذر تحميل لوحة المالية.");
+        throw new Error(payload.error || "طھط¹ط°ط± طھط­ظ…ظٹظ„ ظ„ظˆط­ط© ط§ظ„ظ…ط§ظ„ظٹط©.");
       }
 
       setSummary(payload.data);
-      setTransactionMeta({
+      const nextMeta = {
         page: payload.meta?.recentTransactions?.page ?? 1,
         take: payload.meta?.recentTransactions?.take ?? 8,
         total: payload.meta?.recentTransactions?.total ?? 0,
         totalPages: payload.meta?.recentTransactions?.totalPages ?? 1,
-      });
+      };
+      setTransactionMeta(nextMeta);
+      summaryCacheRef.current.set(cacheKey, { data: payload.data, meta: nextMeta });
     } catch (loadFailure) {
-      setError(loadFailure instanceof Error ? loadFailure.message : "تعذر تحميل لوحة المالية.");
+      setError(loadFailure instanceof Error ? loadFailure.message : "طھط¹ط°ط± طھط­ظ…ظٹظ„ ظ„ظˆط­ط© ط§ظ„ظ…ط§ظ„ظٹط©.");
     } finally {
       setLoading(false);
     }
-  }
+  }, [transactionFilter, transactionMeta.take, transactionPage]);
 
   useEffect(() => {
     void loadSummary(transactionFilter, transactionPage);
-  }, [transactionFilter, transactionPage]);
+  }, [loadSummary, transactionFilter, transactionPage]);
 
   return (
     <ProtectedPage section="finance">
       <div className="page-shell space-y-8">
         <section className="hero-panel p-6 lg:p-8">
-          <p className="text-sm font-bold text-[var(--accent-strong)]">الإدارة المالية</p>
+          <p className="text-sm font-bold text-[var(--accent-strong)]">ط§ظ„ط¥ط¯ط§ط±ط© ط§ظ„ظ…ط§ظ„ظٹط©</p>
           <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <h1 className="text-3xl font-black md:text-5xl">لوحة مالية مترابطة مع المرضى والخدمات والصيدلية</h1>
+              <h1 className="text-3xl font-black md:text-5xl">ظ„ظˆط­ط© ظ…ط§ظ„ظٹط© ظ…طھط±ط§ط¨ط·ط© ظ…ط¹ ط§ظ„ظ…ط±ط¶ظ‰ ظˆط§ظ„ط®ط¯ظ…ط§طھ ظˆط§ظ„طµظٹط¯ظ„ظٹط©</h1>
               <p className="mt-4 max-w-4xl leading-8 text-[var(--muted)]">
-                كل رقم هنا مبني على اعتماد الحالة ومصروفاتها وحركاتها المالية وحسابها المحاسبي
-                ومركز تكلفتها من نفس البيانات الفعلية.
+                ظƒظ„ ط±ظ‚ظ… ظ‡ظ†ط§ ظ…ط¨ظ†ظٹ ط¹ظ„ظ‰ ط§ط¹طھظ…ط§ط¯ ط§ظ„ط­ط§ظ„ط© ظˆظ…طµط±ظˆظپط§طھظ‡ط§ ظˆط­ط±ظƒط§طھظ‡ط§ ط§ظ„ظ…ط§ظ„ظٹط© ظˆط­ط³ط§ط¨ظ‡ط§ ط§ظ„ظ…ط­ط§ط³ط¨ظٹ
+                ظˆظ…ط±ظƒط² طھظƒظ„ظپطھظ‡ط§ ظ…ظ† ظ†ظپط³ ط§ظ„ط¨ظٹط§ظ†ط§طھ ط§ظ„ظپط¹ظ„ظٹط©.
               </p>
             </div>
             <div className="flex gap-3">
               <button
                 type="button"
-                onClick={() => void loadSummary()}
+                onClick={() => void loadSummary(transactionFilter, transactionPage, true)}
                 className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-3 text-sm font-bold text-[var(--text-primary)]"
               >
-                تحديث البيانات
+                طھط­ط¯ظٹط« ط§ظ„ط¨ظٹط§ظ†ط§طھ
               </button>
               {canExport ? (
                 <Link
                   href="/reports"
                   className="rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950"
                 >
-                  التقارير المالية
+                  ط§ظ„طھظ‚ط§ط±ظٹط± ط§ظ„ظ…ط§ظ„ظٹط©
                 </Link>
               ) : null}
             </div>
           </div>
         </section>
 
-        {loading ? <LoadingBlock label="جارٍ تحميل لوحة المالية..." /> : null}
+        {loading ? <LoadingBlock label="ط¬ط§ط±ظچ طھط­ظ…ظٹظ„ ظ„ظˆط­ط© ط§ظ„ظ…ط§ظ„ظٹط©..." /> : null}
         {error ? (
           <div className="rounded-[1.6rem] border border-red-500/25 bg-red-500/10 px-5 py-4 text-sm text-red-200">
             {error}
@@ -219,22 +235,22 @@ export default function FinancePage() {
           <>
             <section className="space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-2xl font-black">مالية المرضى</h2>
+                <h2 className="text-2xl font-black">ظ…ط§ظ„ظٹط© ط§ظ„ظ…ط±ط¶ظ‰</h2>
               </div>
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
-                <MetricCard title="إجمالي الاعتمادات" value={formatCurrency(summary.patients.approved)} />
-                <MetricCard title="إجمالي المصروفات" value={formatCurrency(summary.patients.spent)} />
-                <MetricCard title="المتبقي" value={formatCurrency(summary.patients.remaining)} />
-                <MetricCard title="تجاوز السقف" value={String(summary.patients.casesOverLimit)} />
-                <MetricCard title="قريبة من الانتهاء" value={String(summary.patients.casesNearLimit)} />
-                <MetricCard title="عدد الاعتمادات" value={String(summary.patients.approvalCount)} />
+                <MetricCard title="ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ط§ط¹طھظ…ط§ط¯ط§طھ" value={formatCurrency(summary.patients.approved)} />
+                <MetricCard title="ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ظ…طµط±ظˆظپط§طھ" value={formatCurrency(summary.patients.spent)} />
+                <MetricCard title="ط§ظ„ظ…طھط¨ظ‚ظٹ" value={formatCurrency(summary.patients.remaining)} />
+                <MetricCard title="طھط¬ط§ظˆط² ط§ظ„ط³ظ‚ظپ" value={String(summary.patients.casesOverLimit)} />
+                <MetricCard title="ظ‚ط±ظٹط¨ط© ظ…ظ† ط§ظ„ط§ظ†طھظ‡ط§ط،" value={String(summary.patients.casesNearLimit)} />
+                <MetricCard title="ط¹ط¯ط¯ ط§ظ„ط§ط¹طھظ…ط§ط¯ط§طھ" value={String(summary.patients.approvalCount)} />
               </div>
             </section>
 
             <section className="grid gap-5 xl:grid-cols-[1.05fr_0.95fr]">
-              <Card title="تنبيهات المرضى" description="الحالات التي تجاوزت السقف أو قاربت على انتهاء الاعتماد.">
+              <Card title="طھظ†ط¨ظٹظ‡ط§طھ ط§ظ„ظ…ط±ط¶ظ‰" description="ط§ظ„ط­ط§ظ„ط§طھ ط§ظ„طھظٹ طھط¬ط§ظˆط²طھ ط§ظ„ط³ظ‚ظپ ط£ظˆ ظ‚ط§ط±ط¨طھ ط¹ظ„ظ‰ ط§ظ†طھظ‡ط§ط، ط§ظ„ط§ط¹طھظ…ط§ط¯.">
                 {summary.patients.alerts.length === 0 ? (
-                  <EmptyState title="لا توجد تنبيهات حرجة" description="كل الحالات المالية ضمن الوضع الطبيعي حاليًا." />
+                  <EmptyState title="ظ„ط§ طھظˆط¬ط¯ طھظ†ط¨ظٹظ‡ط§طھ ط­ط±ط¬ط©" description="ظƒظ„ ط§ظ„ط­ط§ظ„ط§طھ ط§ظ„ظ…ط§ظ„ظٹط© ط¶ظ…ظ† ط§ظ„ظˆط¶ط¹ ط§ظ„ط·ط¨ظٹط¹ظٹ ط­ط§ظ„ظٹظ‹ط§." />
                 ) : (
                   <div className="space-y-3">
                     {summary.patients.alerts.map((alert) => (
@@ -256,9 +272,9 @@ export default function FinancePage() {
                 )}
               </Card>
 
-              <Card title="توزيع المصروفات" description="إجمالي مصروفات المرضى حسب التصنيف المالي.">
+              <Card title="طھظˆط²ظٹط¹ ط§ظ„ظ…طµط±ظˆظپط§طھ" description="ط¥ط¬ظ…ط§ظ„ظٹ ظ…طµط±ظˆظپط§طھ ط§ظ„ظ…ط±ط¶ظ‰ ط­ط³ط¨ ط§ظ„طھطµظ†ظٹظپ ط§ظ„ظ…ط§ظ„ظٹ.">
                 {summary.patients.distribution.length === 0 ? (
-                  <EmptyState title="لا يوجد توزيع بعد" description="سيظهر التوزيع بعد إنشاء مصروفات وخدمات مرتبطة بالحالات." />
+                  <EmptyState title="ظ„ط§ ظٹظˆط¬ط¯ طھظˆط²ظٹط¹ ط¨ط¹ط¯" description="ط³ظٹط¸ظ‡ط± ط§ظ„طھظˆط²ظٹط¹ ط¨ط¹ط¯ ط¥ظ†ط´ط§ط، ظ…طµط±ظˆظپط§طھ ظˆط®ط¯ظ…ط§طھ ظ…ط±طھط¨ط·ط© ط¨ط§ظ„ط­ط§ظ„ط§طھ." />
                 ) : (
                   <div className="grid gap-3 sm:grid-cols-2">
                     {summary.patients.distribution.map((row) => (
@@ -273,9 +289,9 @@ export default function FinancePage() {
             </section>
 
             <section className="grid gap-5 xl:grid-cols-[1fr_1fr]">
-              <Card title="آخر مصروفات المرضى" description="كل مصروف قابل للوصول إلى ملف المريض مباشرة.">
+              <Card title="ط¢ط®ط± ظ…طµط±ظˆظپط§طھ ط§ظ„ظ…ط±ط¶ظ‰" description="ظƒظ„ ظ…طµط±ظˆظپ ظ‚ط§ط¨ظ„ ظ„ظ„ظˆطµظˆظ„ ط¥ظ„ظ‰ ظ…ظ„ظپ ط§ظ„ظ…ط±ظٹط¶ ظ…ط¨ط§ط´ط±ط©.">
                 {summary.patients.recentExpenses.length === 0 ? (
-                  <EmptyState title="لا توجد مصروفات" description="ستظهر هنا آخر المصروفات المرتبطة بملفات المرضى." />
+                  <EmptyState title="ظ„ط§ طھظˆط¬ط¯ ظ…طµط±ظˆظپط§طھ" description="ط³طھط¸ظ‡ط± ظ‡ظ†ط§ ط¢ط®ط± ط§ظ„ظ…طµط±ظˆظپط§طھ ط§ظ„ظ…ط±طھط¨ط·ط© ط¨ظ…ظ„ظپط§طھ ط§ظ„ظ…ط±ط¶ظ‰." />
                 ) : (
                   <div className="space-y-3">
                     {summary.patients.recentExpenses.map((expense) => (
@@ -284,7 +300,7 @@ export default function FinancePage() {
                           <div>
                             <p className="font-black">{expense.patientName}</p>
                             <p className="mt-1 text-sm text-[var(--muted)]">
-                              {expense.description} · {translateCategory(expense.category)}
+                              {expense.description} آ· {translateCategory(expense.category)}
                             </p>
                           </div>
                           <div className="text-left">
@@ -294,10 +310,10 @@ export default function FinancePage() {
                         </div>
                         <div className="mt-4 flex flex-wrap gap-3">
                           <Link href={`/patients/${expense.patientId}`} className="text-sm font-bold text-[var(--accent-strong)]">
-                            فتح الملف
+                            ظپطھط­ ط§ظ„ظ…ظ„ظپ
                           </Link>
                           <Link href={`/patients/${expense.patientId}?tab=report&invoice=1`} className="text-sm font-bold text-[var(--accent)]">
-                            فتح الفاتورة
+                            ظپطھط­ ط§ظ„ظپط§طھظˆط±ط©
                           </Link>
                         </div>
                       </MobileListCard>
@@ -306,9 +322,9 @@ export default function FinancePage() {
                 )}
               </Card>
 
-              <Card title="الحالات الأحدث" description="ملخص سريع لآخر الحالات العلاجية وحركتها المالية.">
+              <Card title="ط§ظ„ط­ط§ظ„ط§طھ ط§ظ„ط£ط­ط¯ط«" description="ظ…ظ„ط®طµ ط³ط±ظٹط¹ ظ„ط¢ط®ط± ط§ظ„ط­ط§ظ„ط§طھ ط§ظ„ط¹ظ„ط§ط¬ظٹط© ظˆط­ط±ظƒطھظ‡ط§ ط§ظ„ظ…ط§ظ„ظٹط©.">
                 {summary.patients.recentCases.length === 0 ? (
-                  <EmptyState title="لا توجد حالات" description="سيظهر هنا آخر ملفات المرضى المرتبطة بمالية فعلية." />
+                  <EmptyState title="ظ„ط§ طھظˆط¬ط¯ ط­ط§ظ„ط§طھ" description="ط³ظٹط¸ظ‡ط± ظ‡ظ†ط§ ط¢ط®ط± ظ…ظ„ظپط§طھ ط§ظ„ظ…ط±ط¶ظ‰ ط§ظ„ظ…ط±طھط¨ط·ط© ط¨ظ…ط§ظ„ظٹط© ظپط¹ظ„ظٹط©." />
                 ) : (
                   <div className="space-y-3">
                     {summary.patients.recentCases.map((patientCase) => (
@@ -326,10 +342,10 @@ export default function FinancePage() {
                         </div>
                         <div className="mt-4 flex flex-wrap gap-3">
                           <Link href={`/patients/${patientCase.patientId}`} className="text-sm font-bold text-[var(--accent-strong)]">
-                            فتح الملف
+                            ظپطھط­ ط§ظ„ظ…ظ„ظپ
                           </Link>
                           <Link href={`/patients/${patientCase.patientId}?tab=report&invoice=1`} className="text-sm font-bold text-[var(--accent)]">
-                            فتح الفاتورة
+                            ظپطھط­ ط§ظ„ظپط§طھظˆط±ط©
                           </Link>
                         </div>
                       </MobileListCard>
@@ -340,15 +356,15 @@ export default function FinancePage() {
             </section>
 
             <section className="grid gap-5 xl:grid-cols-[0.8fr_1.2fr]">
-              <Card title="مالية السجناء" description="تظهر منفصلة تمامًا عن مالية المرضى عند وجود بيانات.">
+              <Card title="ظ…ط§ظ„ظٹط© ط§ظ„ط³ط¬ظ†ط§ط،" description="طھط¸ظ‡ط± ظ…ظ†ظپطµظ„ط© طھظ…ط§ظ…ظ‹ط§ ط¹ظ† ظ…ط§ظ„ظٹط© ط§ظ„ظ…ط±ط¶ظ‰ ط¹ظ†ط¯ ظˆط¬ظˆط¯ ط¨ظٹط§ظ†ط§طھ.">
                 {!summary.prisoners ? (
-                  <EmptyState title="لا توجد بيانات سجون" description="لم يتم العثور على بيانات مالية مرتبطة بالسجناء حاليًا." />
+                  <EmptyState title="ظ„ط§ طھظˆط¬ط¯ ط¨ظٹط§ظ†ط§طھ ط³ط¬ظˆظ†" description="ظ„ظ… ظٹطھظ… ط§ظ„ط¹ط«ظˆط± ط¹ظ„ظ‰ ط¨ظٹط§ظ†ط§طھ ظ…ط§ظ„ظٹط© ظ…ط±طھط¨ط·ط© ط¨ط§ظ„ط³ط¬ظ†ط§ط، ط­ط§ظ„ظٹظ‹ط§." />
                 ) : (
                   <div className="space-y-4">
                     <div className="grid gap-3 sm:grid-cols-3">
-                      <MetricCard title="إجمالي الاعتماد" value={formatCurrency(summary.prisoners.approved)} compact />
-                      <MetricCard title="إجمالي المصروف" value={formatCurrency(summary.prisoners.spent)} compact />
-                      <MetricCard title="المتبقي" value={formatCurrency(summary.prisoners.remaining)} compact />
+                      <MetricCard title="ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ط§ط¹طھظ…ط§ط¯" value={formatCurrency(summary.prisoners.approved)} compact />
+                      <MetricCard title="ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ظ…طµط±ظˆظپ" value={formatCurrency(summary.prisoners.spent)} compact />
+                      <MetricCard title="ط§ظ„ظ…طھط¨ظ‚ظٹ" value={formatCurrency(summary.prisoners.remaining)} compact />
                     </div>
                     <div className="space-y-3">
                       {summary.prisoners.recent.map((prisoner) => (
@@ -356,7 +372,7 @@ export default function FinancePage() {
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
                               <p className="font-black">{prisoner.name}</p>
-                              <p className="mt-1 text-sm text-[var(--muted)]">ملف سجين مالي مستقل</p>
+                              <p className="mt-1 text-sm text-[var(--muted)]">ظ…ظ„ظپ ط³ط¬ظٹظ† ظ…ط§ظ„ظٹ ظ…ط³طھظ‚ظ„</p>
                             </div>
                             <div className="text-left text-sm">
                               <p>{formatCurrency(prisoner.approved)}</p>
@@ -366,7 +382,7 @@ export default function FinancePage() {
                           </div>
                           <div className="mt-4">
                             <Link href={`/prisoners/${prisoner.id}`} className="text-sm font-bold text-[var(--accent-strong)]">
-                              فتح السجل
+                              ظپطھط­ ط§ظ„ط³ط¬ظ„
                             </Link>
                           </div>
                         </MobileListCard>
@@ -376,20 +392,20 @@ export default function FinancePage() {
                 )}
               </Card>
 
-              <Card title="المالية العامة" description="ملخص الإنفاق العام غير المرتبط مباشرة بملف مريض.">
+              <Card title="ط§ظ„ظ…ط§ظ„ظٹط© ط§ظ„ط¹ط§ظ…ط©" description="ظ…ظ„ط®طµ ط§ظ„ط¥ظ†ظپط§ظ‚ ط§ظ„ط¹ط§ظ… ط؛ظٹط± ط§ظ„ظ…ط±طھط¨ط· ظ…ط¨ط§ط´ط±ط© ط¨ظ…ظ„ظپ ظ…ط±ظٹط¶.">
                 {!summary.general.hasData ? (
-                  <EmptyState title="لا توجد بيانات عامة" description="لا توجد حركات مالية عامة كافية لعرض ملخص منفصل حاليًا." />
+                  <EmptyState title="ظ„ط§ طھظˆط¬ط¯ ط¨ظٹط§ظ†ط§طھ ط¹ط§ظ…ط©" description="ظ„ط§ طھظˆط¬ط¯ ط­ط±ظƒط§طھ ظ…ط§ظ„ظٹط© ط¹ط§ظ…ط© ظƒط§ظپظٹط© ظ„ط¹ط±ط¶ ظ…ظ„ط®طµ ظ…ظ†ظپطµظ„ ط­ط§ظ„ظٹظ‹ط§." />
                 ) : (
                   <div className="grid gap-4 md:grid-cols-3">
-                    <MetricCard title="الصرف المباشر من الصيدلية" value={formatCurrency(summary.general.pharmacyDirectSpent)} compact />
-                    <MetricCard title="العلاج الخارجي" value={formatCurrency(summary.general.externalTreatmentSpent)} compact />
-                    <MetricCard title="المستلزمات" value={formatCurrency(summary.general.suppliesSpent)} compact />
+                    <MetricCard title="ط§ظ„طµط±ظپ ط§ظ„ظ…ط¨ط§ط´ط± ظ…ظ† ط§ظ„طµظٹط¯ظ„ظٹط©" value={formatCurrency(summary.general.pharmacyDirectSpent)} compact />
+                    <MetricCard title="ط§ظ„ط¹ظ„ط§ط¬ ط§ظ„ط®ط§ط±ط¬ظٹ" value={formatCurrency(summary.general.externalTreatmentSpent)} compact />
+                    <MetricCard title="ط§ظ„ظ…ط³طھظ„ط²ظ…ط§طھ" value={formatCurrency(summary.general.suppliesSpent)} compact />
                   </div>
                 )}
               </Card>
             </section>
 
-            <Card title="آخر الحركات المالية" description="فلترة سريعة بين المرضى والصيدلية والخدمات والعام مع pagination واضح.">
+            <Card title="ط¢ط®ط± ط§ظ„ط­ط±ظƒط§طھ ط§ظ„ظ…ط§ظ„ظٹط©" description="ظپظ„طھط±ط© ط³ط±ظٹط¹ط© ط¨ظٹظ† ط§ظ„ظ…ط±ط¶ظ‰ ظˆط§ظ„طµظٹط¯ظ„ظٹط© ظˆط§ظ„ط®ط¯ظ…ط§طھ ظˆط§ظ„ط¹ط§ظ… ظ…ط¹ pagination ظˆط§ط¶ط­.">
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap gap-3">
                   {sectionFilters.map((filter) => (
@@ -411,24 +427,24 @@ export default function FinancePage() {
                   ))}
                 </div>
                 <div className="text-sm text-[var(--muted)]">
-                  الإجمالي: <span className="font-black text-[var(--text-primary)]">{transactionMeta.total}</span>
-                  {" · "}
-                  الصفحة: <span className="font-black text-[var(--text-primary)]">{transactionMeta.page}/{transactionMeta.totalPages}</span>
+                  ط§ظ„ط¥ط¬ظ…ط§ظ„ظٹ: <span className="font-black text-[var(--text-primary)]">{transactionMeta.total}</span>
+                  {" آ· "}
+                  ط§ظ„طµظپط­ط©: <span className="font-black text-[var(--text-primary)]">{transactionMeta.page}/{transactionMeta.totalPages}</span>
                 </div>
               </div>
 
               {summary.recentTransactions.length === 0 ? (
-                <EmptyState title="لا توجد حركات" description="لم يتم العثور على حركات مالية ضمن هذا الفلتر." />
+                <EmptyState title="ظ„ط§ طھظˆط¬ط¯ ط­ط±ظƒط§طھ" description="ظ„ظ… ظٹطھظ… ط§ظ„ط¹ط«ظˆط± ط¹ظ„ظ‰ ط­ط±ظƒط§طھ ظ…ط§ظ„ظٹط© ط¶ظ…ظ† ظ‡ط°ط§ ط§ظ„ظپظ„طھط±." />
               ) : (
                 <>
                   <>
                     <div className="hidden lg:block">
                       <DataTable
                         columns={[
-                          { key: "details", label: "التفاصيل", align: "right" },
-                          { key: "account", label: "الحساب", align: "right" },
-                          { key: "amount", label: "المبلغ", align: "right" },
-                          { key: "actions", label: "الإجراءات", align: "right" },
+                          { key: "details", label: "ط§ظ„طھظپط§طµظٹظ„", align: "right" },
+                          { key: "account", label: "ط§ظ„ط­ط³ط§ط¨", align: "right" },
+                          { key: "amount", label: "ط§ظ„ظ…ط¨ظ„ط؛", align: "right" },
+                          { key: "actions", label: "ط§ظ„ط¥ط¬ط±ط§ط،ط§طھ", align: "right" },
                         ]}
                       >
                         {summary.recentTransactions.map((transaction) => {
@@ -442,16 +458,16 @@ export default function FinancePage() {
                           return (
                             <tr key={transaction.id} className="border-b border-[var(--border-color)]/70 align-top last:border-b-0 hover:bg-white/5 transition-colors">
                               <td className="px-4 py-4">
-                                <p className="font-black text-[var(--text-primary)]">{transaction.label || transaction.notes || "حركة مالية"}</p>
+                                <p className="font-black text-[var(--text-primary)]">{transaction.label || transaction.notes || "ط­ط±ظƒط© ظ…ط§ظ„ظٹط©"}</p>
                                 <p className="mt-1 text-xs text-[var(--muted)]">
-                                  {transaction.patientName || "حركة عامة"} · {sectionLabel(transaction.section)}
+                                  {transaction.patientName || "ط­ط±ظƒط© ط¹ط§ظ…ط©"} آ· {sectionLabel(transaction.section)}
                                 </p>
                               </td>
                               <td className="px-4 py-4">
                                 <p className="font-bold text-[var(--text-primary)]">{transaction.account.name}</p>
                                 <p className="mt-1 text-xs text-[var(--muted)]">
                                   {transaction.account.code}
-                                  {transaction.costCenter ? ` · ${transaction.costCenter.name}` : ""}
+                                  {transaction.costCenter ? ` آ· ${transaction.costCenter.name}` : ""}
                                 </p>
                               </td>
                               <td className="px-4 py-4 text-left">
@@ -462,11 +478,11 @@ export default function FinancePage() {
                                 {href ? (
                                   <div className="flex flex-wrap gap-2">
                                     <Link href={href} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-2 text-xs font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-4)]">
-                                      {patientHref ? "فتح الملف" : "فتح السجل"}
+                                      {patientHref ? "ظپطھط­ ط§ظ„ظ…ظ„ظپ" : "ظپطھط­ ط§ظ„ط³ط¬ظ„"}
                                     </Link>
                                     {patientHref ? (
                                       <Link href={`${patientHref}?tab=report&invoice=1`} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-2 text-xs font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-4)]">
-                                        فتح الفاتورة
+                                        ظپطھط­ ط§ظ„ظپط§طھظˆط±ط©
                                       </Link>
                                     ) : null}
                                   </div>
@@ -490,13 +506,13 @@ export default function FinancePage() {
                           <MobileListCard key={transaction.id}>
                             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                               <div>
-                                <p className="font-black">{transaction.label || transaction.notes || "حركة مالية"}</p>
+                                <p className="font-black">{transaction.label || transaction.notes || "ط­ط±ظƒط© ظ…ط§ظ„ظٹط©"}</p>
                                 <p className="mt-1 text-sm text-[var(--muted)]">
-                                  {transaction.patientName || "حركة عامة"} · {sectionLabel(transaction.section)}
+                                  {transaction.patientName || "ط­ط±ظƒط© ط¹ط§ظ…ط©"} آ· {sectionLabel(transaction.section)}
                                 </p>
                                 <p className="mt-2 text-sm text-[var(--muted)]">
                                   {transaction.account.name} - {transaction.account.code}
-                                  {transaction.costCenter ? ` · ${transaction.costCenter.name}` : ""}
+                                  {transaction.costCenter ? ` آ· ${transaction.costCenter.name}` : ""}
                                 </p>
                               </div>
                               <div className="sm:text-left">
@@ -507,11 +523,11 @@ export default function FinancePage() {
                             {href ? (
                               <div className="mt-4 flex flex-wrap gap-2">
                                 <Link href={href} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-4 py-2 text-sm font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-4)]">
-                                  {patientHref ? "فتح الملف" : "فتح السجل"}
+                                  {patientHref ? "ظپطھط­ ط§ظ„ظ…ظ„ظپ" : "ظپطھط­ ط§ظ„ط³ط¬ظ„"}
                                 </Link>
                                 {patientHref ? (
                                   <Link href={`${patientHref}?tab=report&invoice=1`} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-4 py-2 text-sm font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-4)]">
-                                    فتح الفاتورة
+                                    ظپطھط­ ط§ظ„ظپط§طھظˆط±ط©
                                   </Link>
                                 ) : null}
                               </div>
@@ -580,22 +596,22 @@ function MetricCard({
 
 function translateCategory(category: string) {
   const normalized = category.trim().toLowerCase();
-  if (normalized.includes("lab")) return "فحوصات";
-  if (normalized.includes("radio")) return "أشعة";
-  if (normalized.includes("medic")) return "أدوية";
-  if (normalized.includes("surg")) return "عمليات";
-  if (normalized.includes("emer")) return "طوارئ";
-  if (normalized.includes("compan")) return "مرافق";
-  if (normalized.includes("admin")) return "إداري";
-  if (normalized.includes("trans")) return "نقل";
-  return "مصروفات أخرى";
+  if (normalized.includes("lab")) return "ظپط­ظˆطµط§طھ";
+  if (normalized.includes("radio")) return "ط£ط´ط¹ط©";
+  if (normalized.includes("medic")) return "ط£ط¯ظˆظٹط©";
+  if (normalized.includes("surg")) return "ط¹ظ…ظ„ظٹط§طھ";
+  if (normalized.includes("emer")) return "ط·ظˆط§ط±ط¦";
+  if (normalized.includes("compan")) return "ظ…ط±ط§ظپظ‚";
+  if (normalized.includes("admin")) return "ط¥ط¯ط§ط±ظٹ";
+  if (normalized.includes("trans")) return "ظ†ظ‚ظ„";
+  return "ظ…طµط±ظˆظپط§طھ ط£ط®ط±ظ‰";
 }
 
 function sectionLabel(section: FinanceSummaryPayload["recentTransactions"][number]["section"]) {
-  if (section === "patients") return "المرضى";
-  if (section === "pharmacy") return "الصيدلية";
-  if (section === "services") return "الخدمات";
-  return "عام";
+  if (section === "patients") return "ط§ظ„ظ…ط±ط¶ظ‰";
+  if (section === "pharmacy") return "ط§ظ„طµظٹط¯ظ„ظٹط©";
+  if (section === "services") return "ط§ظ„ط®ط¯ظ…ط§طھ";
+  return "ط¹ط§ظ…";
 }
 
 function formatCurrency(value: number) {
@@ -615,3 +631,4 @@ function formatDate(value: string) {
     minute: "2-digit",
   });
 }
+

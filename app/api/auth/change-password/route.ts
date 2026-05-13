@@ -62,6 +62,7 @@ export async function POST(request: NextRequest) {
     firstLoginCompleted: updatedUser.firstLoginCompleted,
     mustChangePassword: updatedUser.mustChangePassword,
     lastLoginAt: updatedUser.lastLoginAt?.toISOString() ?? null,
+    profileImageUrl: updatedUser.profileImageUrl ?? null,
     permissions: updatedUser.permissions.map((permission) => ({
       id: permission.id,
       userId: permission.userId,

@@ -21,6 +21,23 @@ interface CurrentUserContextValue {
 
 const CurrentUserContext = createContext<CurrentUserContextValue | null>(null);
 
+const SESSION_REFRESH_TTL_MS = 45_000;
+let inFlightSessionRefresh: Promise<AuthSession | null> | null = null;
+let lastSuccessfulSessionRefreshAt = 0;
+
+function isSessionFresh(session: AuthSession | null) {
+  if (!session?.issuedAt) {
+    return false;
+  }
+
+  const issuedAt = new Date(session.issuedAt).getTime();
+  if (!Number.isFinite(issuedAt)) {
+    return false;
+  }
+
+  return Date.now() - issuedAt < SESSION_REFRESH_TTL_MS;
+}
+
 export function CurrentUserProvider({
   children,
 }: {
@@ -32,7 +49,15 @@ export function CurrentUserProvider({
   const user = storedUser;
 
   const refresh = useCallback(async (silent = false) => {
-    // Only show loading indicator if we aren't silently refreshing, or if we haven't resolved yet
+    if (silent && user && Date.now() - lastSuccessfulSessionRefreshAt < SESSION_REFRESH_TTL_MS) {
+      setHasResolved(true);
+      return user;
+    }
+
+    if (inFlightSessionRefresh) {
+      return inFlightSessionRefresh;
+    }
+
     if (!silent) {
       setIsLoading(true);
     }
@@ -50,48 +75,63 @@ export function CurrentUserProvider({
         return session;
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
-          throw error; // Unauthorized, fail immediately
+          throw error;
         }
         if (currentAttempt < maxAttempts) {
           await new Promise((resolve) => setTimeout(resolve, 1500));
           return tryFetch();
         }
-        throw error; // Retries exhausted
+        throw error;
       }
     };
 
-    try {
-      const session = await tryFetch();
-      if (session) {
-        setStoredUser(session);
-      } else {
-        clearStoredUser();
-      }
-      return session;
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
-        clearStoredUser();
-      } else {
-        console.error("Network or temporary error verifying session:", error);
-        if (typeof window !== "undefined") {
-          window.dispatchEvent(
-            new CustomEvent("session-error", {
-              detail: "تعذر التحقق من الجلسة بسبب مشكلة في الاتصال، أعد المحاولة.",
-            }),
-          );
+    inFlightSessionRefresh = (async () => {
+      try {
+        const session = await tryFetch();
+        if (session) {
+          lastSuccessfulSessionRefreshAt = Date.now();
+          setStoredUser(session);
+        } else {
+          clearStoredUser();
         }
+        return session;
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          clearStoredUser();
+        } else {
+          console.error("Network or temporary error verifying session:", error);
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(
+              new CustomEvent("session-error", {
+                detail:
+                  "تعذر التحقق من الجلسة بسبب مشكلة في الاتصال، أعد المحاولة.",
+              }),
+            );
+          }
+        }
+        return null;
+      } finally {
+        setIsLoading(false);
+        setHasResolved(true);
+        inFlightSessionRefresh = null;
       }
-      return null;
-    } finally {
-      setIsLoading(false);
-      setHasResolved(true);
-    }
-  }, []);
+    })();
+
+    return inFlightSessionRefresh;
+  }, [user]);
 
   useEffect(() => {
+    if (storedUser) {
+      setIsLoading(false);
+      setHasResolved(true);
+      if (!isSessionFresh(storedUser)) {
+        void refresh(true);
+      }
+      return;
+    }
+
     void refresh();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [refresh, storedUser]);
 
   useEffect(() => {
     const handleFocus = () => {

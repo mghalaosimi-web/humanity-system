@@ -28,6 +28,7 @@ export async function GET(request: NextRequest) {
     firstLoginCompleted: user.firstLoginCompleted,
     mustChangePassword: user.mustChangePassword,
     lastLoginAt: user.lastLoginAt ?? null,
+    profileImageUrl: user.profileImageUrl ?? null,
     permissions: (user.permissions ?? []).map((permission) => ({
       id: permission.id,
       userId: permission.userId,

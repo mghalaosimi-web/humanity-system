@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import EmptyState from "@/components/feedback/empty-state";
@@ -182,6 +182,8 @@ export default function ReportsPage() {
   const [pharmacy, setPharmacy] = useState(defaultAsyncState<PharmacyData>());
   const [finance, setFinance] = useState(defaultAsyncState<FinanceData>());
   const [search, setSearch] = useState(defaultAsyncState<SearchResponse>());
+  const sectionCacheRef = useRef(new Map<string, AsyncState<OverviewData | PatientsData | ServicesData | PharmacyData | FinanceData>>());
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
 
   const canViewPatients = !!user && canUserPerform(user, "patients", "read");
   const canViewPharmacy = !!user && canUserPerform(user, "pharmacy", "read");
@@ -213,37 +215,80 @@ export default function ReportsPage() {
   }, [from, period, to]);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery.trim());
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  useEffect(() => {
     const controller = new AbortController();
 
     const load = async () => {
       if (activeTab === "overview") {
+        const cacheKey = `overview:${periodQuery}`;
+        const cached = sectionCacheRef.current.get(cacheKey) as AsyncState<OverviewData> | undefined;
+        if (cached) {
+          setOverview(cached);
+          return;
+        }
         setOverview((current) => ({ ...current, loading: true, error: "" }));
         const result = await fetchSection<OverviewData>(`/api/reports/overview?${periodQuery}`, controller.signal);
         setOverview(result);
+        if (!result.error && result.data) sectionCacheRef.current.set(cacheKey, result as AsyncState<OverviewData | PatientsData | ServicesData | PharmacyData | FinanceData>);
       }
 
       if (activeTab === "patients" && canViewPatients) {
+        const cacheKey = `patients:${periodQuery}`;
+        const cached = sectionCacheRef.current.get(cacheKey) as AsyncState<PatientsData> | undefined;
+        if (cached) {
+          setPatients(cached);
+          return;
+        }
         setPatients((current) => ({ ...current, loading: true, error: "" }));
         const result = await fetchSection<PatientsData>(`/api/reports/patients?${periodQuery}`, controller.signal);
         setPatients(result);
+        if (!result.error && result.data) sectionCacheRef.current.set(cacheKey, result as AsyncState<OverviewData | PatientsData | ServicesData | PharmacyData | FinanceData>);
       }
 
       if (activeTab === "services" && canViewPatients) {
+        const cacheKey = `services:${periodQuery}`;
+        const cached = sectionCacheRef.current.get(cacheKey) as AsyncState<ServicesData> | undefined;
+        if (cached) {
+          setServices(cached);
+          return;
+        }
         setServices((current) => ({ ...current, loading: true, error: "" }));
         const result = await fetchSection<ServicesData>(`/api/reports/services?${periodQuery}`, controller.signal);
         setServices(result);
+        if (!result.error && result.data) sectionCacheRef.current.set(cacheKey, result as AsyncState<OverviewData | PatientsData | ServicesData | PharmacyData | FinanceData>);
       }
 
       if (activeTab === "pharmacy" && canViewPharmacy) {
+        const cacheKey = `pharmacy:${periodQuery}`;
+        const cached = sectionCacheRef.current.get(cacheKey) as AsyncState<PharmacyData> | undefined;
+        if (cached) {
+          setPharmacy(cached);
+          return;
+        }
         setPharmacy((current) => ({ ...current, loading: true, error: "" }));
         const result = await fetchSection<PharmacyData>(`/api/reports/pharmacy?${periodQuery}`, controller.signal);
         setPharmacy(result);
+        if (!result.error && result.data) sectionCacheRef.current.set(cacheKey, result as AsyncState<OverviewData | PatientsData | ServicesData | PharmacyData | FinanceData>);
       }
 
       if (activeTab === "finance" && canViewFinance) {
+        const cacheKey = `finance:${periodQuery}`;
+        const cached = sectionCacheRef.current.get(cacheKey) as AsyncState<FinanceData> | undefined;
+        if (cached) {
+          setFinance(cached);
+          return;
+        }
         setFinance((current) => ({ ...current, loading: true, error: "" }));
         const result = await fetchSection<FinanceData>(`/api/reports/finance?${periodQuery}`, controller.signal);
         setFinance(result);
+        if (!result.error && result.data) sectionCacheRef.current.set(cacheKey, result as AsyncState<OverviewData | PatientsData | ServicesData | PharmacyData | FinanceData>);
       }
     };
 
@@ -254,7 +299,7 @@ export default function ReportsPage() {
   const fetchSearch = async (pageToFetch: number = 1) => {
     setSearch((current) => ({ ...current, loading: true, error: "" }));
     const params = new URLSearchParams();
-    if (searchQuery.trim()) params.set("q", searchQuery.trim());
+    if (debouncedSearchQuery) params.set("q", debouncedSearchQuery);
     if (searchType) params.set("type", searchType);
     if (searchSection) params.set("section", searchSection);
     if (searchFrom) params.set("dateFrom", searchFrom);
@@ -269,6 +314,18 @@ export default function ReportsPage() {
   };
 
   const handleSearch = () => fetchSearch(1);
+
+  useEffect(() => {
+    if (activeTab !== "search") {
+      return;
+    }
+
+    if (!debouncedSearchQuery && !searchType && !searchSection && !searchFrom && !searchTo) {
+      return;
+    }
+
+    void fetchSearch(1);
+  }, [activeTab, debouncedSearchQuery, searchFrom, searchSection, searchTo, searchType]);
 
   const handleReset = () => {
     setSearchQuery("");

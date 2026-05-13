@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import MgBrand from "@/components/branding/mg-brand";
 import NavIcon from "@/components/layout/nav-icon";
+import UserAvatar from "@/components/shared/user-avatar";
 import { getPageTitle } from "@/config/navigation";
 import { useNotifications } from "@/hooks/use-notifications";
 import { logoutSession } from "@/lib/api-client";
@@ -136,20 +137,35 @@ export default function TopHeader({
 
             <details className="relative">
               <summary className="flex cursor-pointer list-none items-center gap-2 rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-3 py-2">
-                <span className="grid h-8 w-8 place-items-center rounded-xl bg-[linear-gradient(135deg,var(--accent),var(--accent-strong))] text-slate-950">
-                  <NavIcon name="users" className="h-4 w-4" />
-                </span>
+                <UserAvatar
+                  name={user?.name ?? "ضيف"}
+                  imageUrl={user?.profileImageUrl ?? null}
+                  size="sm"
+                  className="shadow-none"
+                />
                 <div className="hidden text-right md:block">
                   <p className="max-w-[9rem] truncate text-sm font-black">{user?.name ?? "ضيف"}</p>
                   <p className="text-xs text-[var(--text-muted)]">{user?.role ?? "غير مسجل"}</p>
                 </div>
               </summary>
               <div className="absolute left-0 mt-3 w-64 rounded-[1.5rem] border border-[var(--border-color)] bg-[var(--surface-1)] p-4 shadow-2xl">
-                <div className="border-b border-[var(--border-color)] pb-3">
-                  <p className="font-black">{user?.name ?? "ضيف"}</p>
-                  <p className="text-sm text-[var(--text-muted)]">{user?.role ?? "غير مسجل"}</p>
+                <div className="flex items-center gap-3 border-b border-[var(--border-color)] pb-3">
+                  <UserAvatar
+                    name={user?.name ?? "ضيف"}
+                    imageUrl={user?.profileImageUrl ?? null}
+                    size="md"
+                    className="shrink-0 shadow-none"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate font-black">{user?.name ?? "ضيف"}</p>
+                    <p className="truncate text-sm text-[var(--text-muted)]">{user?.role ?? "غير مسجل"}</p>
+                  </div>
                 </div>
                 <div className="mt-3 space-y-2">
+                  <Link href="/account-status" className="flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-bold text-[var(--text-soft)] transition hover:bg-[var(--surface-2)]">
+                    <NavIcon name="users" className="h-4 w-4" />
+                    حسابي
+                  </Link>
                   <Link href="/settings" className="flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-bold text-[var(--text-soft)] transition hover:bg-[var(--surface-2)]">
                     <NavIcon name="settings" className="h-4 w-4" />
                     الإعدادات

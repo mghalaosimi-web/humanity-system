@@ -27,6 +27,7 @@ export function toAuthSession(user: AppUser): AuthSession {
     firstLoginCompleted: user.firstLoginCompleted,
     mustChangePassword: user.mustChangePassword,
     lastLoginAt: user.lastLoginAt ?? null,
+    profileImageUrl: user.profileImageUrl ?? null,
     permissions: user.permissions ?? [],
     token: createSessionToken(),
     issuedAt: issuedAt.toISOString(),

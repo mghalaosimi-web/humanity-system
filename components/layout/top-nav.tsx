@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import MgBrand from "@/components/branding/mg-brand";
+import UserAvatar from "@/components/shared/user-avatar";
 import ThemeToggle from "@/components/theme/theme-toggle";
 import { useNotifications } from "@/hooks/use-notifications";
 import { logoutSession } from "@/lib/api-client";
@@ -38,11 +39,7 @@ export default function TopNav({ placement, visible, positionClass }: TopNavProp
     !user.mustChangePassword;
 
   const sections = isOperationalUser
-    ? getAllowedSections(
-        user.role,
-        user.permissions ?? [],
-        user.allowedModules ?? [],
-      )
+    ? getAllowedSections(user.role, user.permissions ?? [], user.allowedModules ?? [])
     : [];
 
   const headerToneClass =
@@ -178,11 +175,19 @@ export default function TopNav({ placement, visible, positionClass }: TopNavProp
                 </details>
 
                 {user ? (
-                  <div className="rounded-[1.5rem] border border-[var(--border-color)] bg-[var(--surface-1)] px-4 py-2 text-sm shadow-[0_18px_50px_rgba(2,8,23,0.14)]">
-                    <div className="font-bold">{user.name}</div>
-                    <div className="text-[var(--text-muted)]">
-                      {user.role}
-                      {user.jobTitle ? ` - ${user.jobTitle}` : ""}
+                  <div className="flex items-center gap-3 rounded-[1.5rem] border border-[var(--border-color)] bg-[var(--surface-1)] px-4 py-2 text-sm shadow-[0_18px_50px_rgba(2,8,23,0.14)]">
+                    <UserAvatar
+                      name={user.name}
+                      imageUrl={user.profileImageUrl ?? null}
+                      size="sm"
+                      className="shrink-0 shadow-none"
+                    />
+                    <div className="min-w-0">
+                      <div className="truncate font-bold">{user.name}</div>
+                      <div className="truncate text-[var(--text-muted)]">
+                        {user.role}
+                        {user.jobTitle ? ` - ${user.jobTitle}` : ""}
+                      </div>
                     </div>
                   </div>
                 ) : (

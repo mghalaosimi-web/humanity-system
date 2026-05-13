@@ -175,6 +175,7 @@ type SessionUserInput = {
   firstLoginCompleted: boolean;
   mustChangePassword: boolean;
   lastLoginAt?: string | null;
+  profileImageUrl?: string | null;
   permissions?: AuthSession["permissions"];
 };
 
@@ -194,6 +195,7 @@ export function toAuthSession(user: SessionUserInput, claims: SessionClaims): Au
     firstLoginCompleted: user.firstLoginCompleted,
     mustChangePassword: user.mustChangePassword,
     lastLoginAt: user.lastLoginAt ?? null,
+    profileImageUrl: user.profileImageUrl ?? null,
     permissions: user.permissions ?? [],
     token: claims.token,
     issuedAt: new Date(claims.iat).toISOString(),

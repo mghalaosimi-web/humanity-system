@@ -60,6 +60,7 @@ export async function POST(request: NextRequest) {
     firstLoginCompleted: updatedUser.firstLoginCompleted,
     mustChangePassword: updatedUser.mustChangePassword,
     lastLoginAt: updatedUser.lastLoginAt?.toISOString() ?? null,
+    profileImageUrl: updatedUser.profileImageUrl ?? null,
   });
 
   const response = NextResponse.json(session);

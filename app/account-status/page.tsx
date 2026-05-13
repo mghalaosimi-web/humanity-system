@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo } from "react";
+import UserAvatar from "@/components/shared/user-avatar";
 import { logoutSession } from "@/lib/api-client";
 import { useCurrentUser } from "@/providers/current-user-provider";
 
@@ -79,7 +80,9 @@ export default function AccountStatusPage() {
   const handleLogout = async () => {
     try {
       await logoutSession();
-    } catch {}
+    } catch {
+      // ignore
+    }
 
     await refresh();
     router.replace("/login");
@@ -97,6 +100,24 @@ export default function AccountStatusPage() {
         </section>
 
         <section className="glass-panel rounded-[2rem] p-6">
+          <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center">
+            <UserAvatar
+              name={user.name}
+              imageUrl={user.profileImageUrl ?? null}
+              size="lg"
+              rounded="full"
+              className="ring-2 ring-white/10"
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-[var(--accent)]">بطاقة المستخدم</p>
+              <h2 className="mt-2 truncate text-2xl font-black">{user.name}</h2>
+              <p className="mt-1 text-sm text-[var(--text-muted)]">
+                {user.role}
+                {user.jobTitle ? ` • ${user.jobTitle}` : ""}
+              </p>
+            </div>
+          </div>
+
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             <StatusMetric label="الاسم" value={user.name} />
             <StatusMetric label="الرقم الوظيفي" value={user.employeeNumber} />
