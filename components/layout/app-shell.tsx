@@ -4,12 +4,8 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import Sidebar from "@/components/layout/sidebar";
 import TopHeader from "@/components/layout/top-header";
-import {
-  MobileBottomNav,
-  MobileMenuSheet,
-} from "@/components/layout/mobile-navigation";
+import { MobileBottomNav, MobileMenuSheet } from "@/components/layout/mobile-navigation";
 import { useCurrentUser } from "@/providers/current-user-provider";
-
 import { useToast } from "@/components/feedback/toast-provider";
 
 const SIDEBAR_STORAGE_KEY = "sidebarCollapsed";
@@ -44,6 +40,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     const handleDragOver = (e: DragEvent) => {
       e.preventDefault();
     };
+
     const handleDrop = (e: DragEvent) => {
       e.preventDefault();
     };
@@ -82,19 +79,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="md:hidden">
         <TopHeader onOpenMobileMenu={() => setMobileMenuOpen(true)} />
-        <main className="app-content-stage px-3 py-4 pb-24">{children}</main>
-        {pathname !== "/" && pathname !== "/login" ? (
-          <button
-            type="button"
-            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-            className="fixed bottom-24 left-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-[linear-gradient(135deg,var(--accent),var(--accent-strong))] text-slate-950 shadow-[0_18px_40px_var(--accent-ring)]"
-            aria-label="إضافة أو انتقال سريع للأعلى"
-          >
-            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M12 5v14M5 12h14" strokeLinecap="round" />
-            </svg>
-          </button>
-        ) : null}
+        <main className="app-content-stage px-3 py-3 pb-[calc(var(--mobile-bottom-offset)+1rem)]">{children}</main>
         <MobileBottomNav user={user} />
         <MobileMenuSheet open={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)}>
           <Sidebar

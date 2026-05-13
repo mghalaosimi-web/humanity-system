@@ -36,20 +36,20 @@ export function MobileBottomNav({ user }: { user: AuthSession | null }) {
     .filter(Boolean);
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-color)] bg-[color-mix(in_srgb,var(--surface-1)_96%,transparent)] px-3 py-2 backdrop-blur-2xl md:hidden">
-      <div className="mx-auto flex max-w-xl items-center justify-around gap-2">
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-color)] bg-[color-mix(in_srgb,var(--surface-1)_94%,#020617)] px-2 pb-[calc(env(safe-area-inset-bottom,0px)+0.55rem)] pt-2 shadow-[0_-12px_40px_rgba(2,8,23,0.42)] backdrop-blur-2xl md:hidden">
+      <div className="mx-auto flex max-w-xl items-center justify-around gap-1 rounded-[1.25rem] border border-white/5 bg-[color-mix(in_srgb,var(--surface-2)_82%,transparent)] px-1.5 py-1.5">
         {items.map((item) => (
           <Link
             key={`${item!.section}-${item!.href}`}
             href={item!.href}
-            className={`flex min-w-[4.5rem] flex-col items-center gap-1 rounded-2xl px-3 py-2 text-xs font-black transition ${
+            className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-[1rem] px-2 py-2 text-[10px] font-black transition ${
               isActivePath(pathname, item!.href)
-                ? "bg-[var(--accent)] text-slate-950 shadow-[0_14px_30px_var(--accent-ring)]"
-                : "text-[var(--text-muted)]"
+                ? "bg-[var(--accent)] text-slate-950 shadow-[0_12px_24px_var(--accent-ring)]"
+                : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             }`}
           >
-            <NavIcon name={item!.icon} className="h-5 w-5" />
-            <span>{item!.shortLabel ?? item!.label}</span>
+            <NavIcon name={item!.icon} className="h-4.5 w-4.5" />
+            <span className="compact-clamp-1 max-w-full">{item!.shortLabel ?? item!.label}</span>
           </Link>
         ))}
       </div>

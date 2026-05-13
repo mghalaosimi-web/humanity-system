@@ -5,6 +5,8 @@ import Link from "next/link";
 import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
 import ProtectedPage from "@/components/layout/protected-page";
+import MobileListCard from "@/components/shared/mobile-list-card";
+import UserAvatar from "@/components/shared/user-avatar";
 import { useNotifications } from "@/hooks/use-notifications";
 import { fetchPatients } from "@/lib/api-client";
 import { SECTION_LABELS, SECTION_PATHS, getAllowedSections } from "@/lib/permissions";
@@ -69,78 +71,92 @@ export default function Home() {
       suppliesRecords: supplies.length,
       lowStock: 0,
     };
-  }, [cases, patients.length, pharmacy, prisoners, supplies.length]);
+  }, [cases, patients.length, pharmacy.length, prisoners, supplies.length]);
 
   const isReady = casesReady && prisonersReady && pharmacyReady && suppliesReady && patientsReady;
 
   return (
     <ProtectedPage section="dashboard">
-      <div className="page-shell space-y-8">
-        <section className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-          <div className="hero-panel p-7">
-            <p className="text-sm font-bold text-[var(--accent-strong)]">M.GH.AL ERP</p>
-            <h1 className="mt-3 text-3xl font-black md:text-5xl">لوحة التحكم التنفيذية</h1>
-            <p className="mt-4 max-w-4xl leading-8 text-[var(--muted)]">
-              عرض موحد لعمل المؤسسة مع مسار يومي أوضح للمرضى والحالات الطبية داخل ملف مريض واحد،
-              مع فصل واضح عن السجناء والمالية والصيدلية حسب الصلاحيات.
-            </p>
+      <div className="page-shell space-y-4 sm:space-y-6">
+        <section className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
+          <div className="hero-panel p-4 sm:p-5 lg:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] font-black uppercase tracking-[0.24em] text-[var(--accent-strong)]">
+                  M.GH.AL ERP
+                </p>
+                <h1 className="mt-2 text-xl font-black sm:text-2xl lg:text-4xl">لوحة التحكم التنفيذية</h1>
+                <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted)] compact-clamp-2">
+                  ملخص يومي سريع للمرضى والسجناء والمالية والصيدلية مع وصول مباشر للأقسام الأكثر استخدامًا.
+                </p>
+              </div>
+              <UserAvatar
+                name={user?.name || "مستخدم النظام"}
+                imageUrl={user?.profileImageUrl ?? null}
+                size="md"
+                className="shrink-0 shadow-none"
+              />
+            </div>
 
-            <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <DashboardCard title="المرضى والحالات الطبية" value={String(dashboardStats.totalPatients)} href="/patients" />
-              <DashboardCard title="ملفات علاجية نشطة" value={String(dashboardStats.totalCases)} href="/patients" />
-              <DashboardCard title="السجناء" value={String(dashboardStats.totalPrisoners)} href="/prisoners" />
-              <DashboardCard title="إشعارات جديدة" value={String(unreadCount)} href="/notifications" />
-              <DashboardCard title="اعتماد المرضى" value={formatCurrency(dashboardStats.patientFinanceApproved)} href="/finance" />
-              <DashboardCard title="مصروف المرضى" value={formatCurrency(dashboardStats.patientFinanceUsed)} href="/finance" />
-              <DashboardCard title="اعتماد السجناء" value={formatCurrency(dashboardStats.prisonerFinanceApproved)} href="/finance" />
-              <DashboardCard title="مصروف السجناء" value={formatCurrency(dashboardStats.prisonerFinanceUsed)} href="/finance" />
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+              <DashboardCard title="المرضى" value={String(dashboardStats.totalPatients)} hint="حالات نشطة" href="/patients" />
+              <DashboardCard title="الحالات" value={String(dashboardStats.totalCases)} hint="ملفات علاجية" href="/patients" />
+              <DashboardCard title="السجناء" value={String(dashboardStats.totalPrisoners)} hint="سجلات" href="/prisoners" />
+              <DashboardCard title="الإشعارات" value={String(unreadCount)} hint="غير مقروء" href="/notifications" />
+              <DashboardCard title="اعتماد المرضى" value={formatCurrency(dashboardStats.patientFinanceApproved)} hint="مالية" href="/finance" />
+              <DashboardCard title="مصروف المرضى" value={formatCurrency(dashboardStats.patientFinanceUsed)} hint="مالية" href="/finance" />
+              <DashboardCard title="اعتماد السجناء" value={formatCurrency(dashboardStats.prisonerFinanceApproved)} hint="سجون" href="/finance" />
+              <DashboardCard title="مصروف السجناء" value={formatCurrency(dashboardStats.prisonerFinanceUsed)} hint="سجون" href="/finance" />
             </div>
           </div>
 
-          <div className="glass-panel p-7">
-            <p className="text-sm font-bold text-[var(--accent-strong)]">الحساب الحالي</p>
-            <h2 className="mt-3 text-2xl font-black">{user?.name || "مستخدم النظام"}</h2>
-            <p className="mt-1 text-[var(--muted)]">{user?.role || "-"}</p>
-            <div className="mt-6 space-y-3">
+          <div className="glass-panel p-4 sm:p-5">
+            <p className="text-[11px] font-black uppercase tracking-[0.24em] text-[var(--accent-strong)]">الحساب الحالي</p>
+            <h2 className="mt-2 text-lg font-black sm:text-xl">{user?.name || "مستخدم النظام"}</h2>
+            <p className="mt-1 text-xs text-[var(--muted)]">{user?.role || "-"}</p>
+            <div className="mt-4 grid grid-cols-2 gap-2">
               <PanelRow label="الحالة" value={user?.accountStatus || "-"} />
               <PanelRow label="القسم" value={user?.department || "-"} />
-              <PanelRow label="الإشعارات غير المقروءة" value={String(unreadCount)} />
-              <PanelRow label="حركات الصيدلية" value={String(dashboardStats.pharmacyRecords)} />
-              <PanelRow label="تنبيهات المخزون" value={String(dashboardStats.lowStock)} />
+              <PanelRow label="إشعارات" value={String(unreadCount)} />
+              <PanelRow label="الصيدلية" value={String(dashboardStats.pharmacyRecords)} />
+              <PanelRow label="المستلزمات" value={String(dashboardStats.suppliesRecords)} />
+              <PanelRow label="تنبيهات" value={String(dashboardStats.lowStock)} />
             </div>
           </div>
         </section>
 
-        {!isReady ? <LoadingBlock label="جارٍ تحميل لوحة التحكم..." /> : null}
+        {!isReady ? <LoadingBlock label="جاري تحميل لوحة التحكم..." /> : null}
 
-        <section className="glass-panel p-6">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <section className="glass-panel p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-bold text-[var(--accent-strong)]">الوصول السريع</p>
-              <h2 className="text-2xl font-black">الوحدات المتاحة لك</h2>
+              <p className="text-[11px] font-black uppercase tracking-[0.24em] text-[var(--accent-strong)]">الوصول السريع</p>
+              <h2 className="mt-1 text-lg font-black sm:text-xl">أقسامك الأساسية</h2>
             </div>
           </div>
 
-          <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+          <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-5">
             {quickSections.filter((section) => section !== "cases").map((section) => (
               <Link
                 key={section}
                 href={SECTION_PATHS[section]}
-                className="rounded-[1.75rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-5 transition hover:border-[var(--accent)]/40 hover:bg-[var(--surface-1)]"
+                className="flex min-h-[5.4rem] flex-col justify-between rounded-[1.15rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-3 transition hover:border-[var(--accent)]/40 hover:bg-[var(--surface-1)]"
               >
-                <p className="text-sm text-[var(--muted)]">قسم النظام</p>
-                <h3 className="mt-3 text-xl font-black">{SECTION_LABELS[section]}</h3>
+                <span className="text-[11px] text-[var(--muted)]">قسم</span>
+                <h3 className="compact-clamp-2 text-sm font-black">{SECTION_LABELS[section]}</h3>
               </Link>
             ))}
           </div>
         </section>
 
-        <section className="grid gap-6 xl:grid-cols-3">
+        <section className="grid gap-4 xl:grid-cols-3">
           <SimpleList
             title="آخر المرضى"
             items={patients.slice(0, 5).map((item) => ({
+              key: item.id,
               title: item.fullName,
-              subtitle: item.city || item.phone || "بدون بيانات إضافية",
+              subtitle: `${item.city || "مريض"} • ${item.phone || "بدون هاتف"}`,
+              meta: "اليوم",
               href: `/patients/${item.id}`,
             }))}
             emptyTitle="لا توجد سجلات مرضى بعد."
@@ -148,8 +164,10 @@ export default function Home() {
           <SimpleList
             title="آخر السجناء"
             items={prisoners.slice(0, 5).map((item) => ({
+              key: item.id,
               title: item.name,
-              subtitle: `${item.prisonName} - ${item.hospital}`,
+              subtitle: `${item.prisonName} • ${item.hospital}`,
+              meta: item.prisonCity || "سجين",
               href: `/prisoners/${item.id}`,
             }))}
             emptyTitle="لا توجد سجلات سجناء بعد."
@@ -157,8 +175,10 @@ export default function Home() {
           <SimpleList
             title="آخر الإشعارات"
             items={notifications.slice(0, 5).map((item) => ({
+              key: item.id,
               title: item.title,
               subtitle: item.description,
+              meta: unreadCount ? "جديد" : "مقروء",
               href: item.href || "/notifications",
             }))}
             emptyTitle="لا توجد إشعارات حالية."
@@ -172,28 +192,31 @@ export default function Home() {
 function DashboardCard({
   title,
   value,
+  hint,
   href,
 }: {
   title: string;
   value: string;
+  hint: string;
   href: string;
 }) {
   return (
     <Link
       href={href}
-      className="rounded-[1.5rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4 transition hover:border-[var(--accent)]/40 hover:bg-[var(--surface-1)]"
+      className="rounded-[1.1rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-3 transition hover:border-[var(--accent)]/40 hover:bg-[var(--surface-1)]"
     >
-      <p className="text-sm text-[var(--muted)]">{title}</p>
-      <h2 className="mt-2 text-lg font-black">{value}</h2>
+      <p className="compact-clamp-1 text-[11px] text-[var(--muted)]">{title}</p>
+      <h2 className="mt-1.5 compact-clamp-1 text-sm font-black sm:text-base">{value}</h2>
+      <p className="mt-1 text-[10px] text-[var(--accent-strong)]">{hint}</p>
     </Link>
   );
 }
 
 function PanelRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-4">
-      <p className="text-sm text-[var(--muted)]">{label}</p>
-      <p className="mt-1 font-black">{value}</p>
+    <div className="rounded-[1rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-3 py-3">
+      <p className="text-[11px] text-[var(--muted)]">{label}</p>
+      <p className="mt-1 compact-clamp-2 text-sm font-black">{value}</p>
     </div>
   );
 }
@@ -204,25 +227,40 @@ function SimpleList({
   emptyTitle,
 }: {
   title: string;
-  items: Array<{ title: string; subtitle: string; href: string }>;
+  items: Array<{ key: number | string; title: string; subtitle: string; meta: string; href: string }>;
   emptyTitle: string;
 }) {
   return (
-    <div className="glass-panel p-6">
-      <h2 className="text-2xl font-black">{title}</h2>
-      <div className="mt-5 space-y-3">
+    <div className="glass-panel p-4 sm:p-5">
+      <h2 className="text-lg font-black sm:text-xl">{title}</h2>
+      <div className="mt-4 space-y-2.5">
         {items.length === 0 ? (
           <EmptyState title={emptyTitle} description="" />
         ) : (
-          items.map((item, index) => (
-            <Link
-              key={`${item.title}-${index}`}
-              href={item.href}
-              className="block rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] p-4 transition hover:border-[var(--accent)]/40"
-            >
-              <h3 className="font-black">{item.title}</h3>
-              <p className="mt-1 text-sm text-[var(--muted)]">{item.subtitle}</p>
-            </Link>
+          items.map((item) => (
+            <MobileListCard
+              key={item.key}
+              leading={<UserAvatar name={item.title} size="sm" rounded="full" className="shadow-none" />}
+              title={item.title}
+              subtitle={item.subtitle}
+              meta={item.meta}
+              primaryAction={
+                <Link
+                  href={item.href}
+                  className="rounded-xl bg-[var(--accent)] px-2.5 py-1.5 text-[10px] font-black text-slate-950"
+                >
+                  فتح
+                </Link>
+              }
+              details={
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-xs text-[var(--text-muted)] compact-clamp-2">{item.subtitle}</p>
+                  <Link href={item.href} className="text-xs font-bold text-[var(--accent)]">
+                    الانتقال إلى السجل
+                  </Link>
+                </div>
+              }
+            />
           ))
         )}
       </div>

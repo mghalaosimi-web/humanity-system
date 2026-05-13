@@ -38,7 +38,7 @@ export default function SmartFilterBar({
   const hasExport = !!onExportPdf || !!onExportExcel;
 
   return (
-    <div className="flex w-full flex-col gap-3 lg:flex-row lg:items-end lg:justify-end">
+    <div className="flex w-full flex-col gap-2.5 lg:flex-row lg:items-end lg:justify-end">
       {hasExport ? (
         <ExportActions onExportPdf={onExportPdf || (() => {})} onExportExcel={onExportExcel || (() => {})} />
       ) : null}
@@ -48,23 +48,54 @@ export default function SmartFilterBar({
         value={searchQuery}
         onChange={(event) => onSearchChange(event.target.value)}
         placeholder={searchPlaceholder}
-        className="w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]/60 lg:max-w-md"
+        className="w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]/60 lg:max-w-md"
       />
 
       {filters.map((filter) => (
-        <select
-          key={filter.key}
-          value={filter.value}
-          onChange={(event) => filter.onChange(event.target.value)}
-          className="w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)]/60 lg:w-auto"
-        >
-          <option value="all">{filter.label}</option>
-          {filter.options.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+        <div key={filter.key} className="w-full lg:w-auto">
+          <select
+            value={filter.value}
+            onChange={(event) => filter.onChange(event.target.value)}
+            className="hidden w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)]/60 lg:block"
+          >
+            <option value="all">{filter.label}</option>
+            {filter.options.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          <div className="compact-chip-row lg:hidden">
+            <button
+              type="button"
+              onClick={() => filter.onChange("all")}
+              className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                !filter.value || filter.value === "all"
+                  ? "border-[var(--accent)]/45 bg-[var(--accent)]/15 text-[var(--accent)]"
+                  : "border-[var(--border-color)] bg-[var(--surface-2)] text-[var(--text-muted)]"
+              }`}
+            >
+              {filter.label}
+            </button>
+            {filter.options.map((opt) => {
+              const active = filter.value === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => filter.onChange(active ? "all" : opt.value)}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                    active
+                      ? "border-[var(--accent)]/45 bg-[var(--accent)]/15 text-[var(--accent)]"
+                      : "border-[var(--border-color)] bg-[var(--surface-2)] text-[var(--text-muted)]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       ))}
 
       {actions}

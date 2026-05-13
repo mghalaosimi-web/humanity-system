@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAuditLog } from "@/lib/audit-server";
 import { getAuthenticatedUser } from "@/lib/guards";
-import { clearSessionCookie, SESSION_COOKIE_NAME } from "@/lib/session";
-import { prisma } from "@/lib/prisma";
+import {
+  clearSessionCookie,
+  decodeSessionCookie,
+  deleteDatabaseSessionByToken,
+  SESSION_COOKIE_NAME,
+} from "@/lib/session";
 
 export const runtime = "nodejs";
 
@@ -25,9 +29,8 @@ export async function POST(request: NextRequest) {
   const cookieValue = request.cookies.get(SESSION_COOKIE_NAME)?.value;
   if (cookieValue) {
     try {
-      await prisma.session.delete({
-        where: { token: cookieValue },
-      });
+      const claims = await decodeSessionCookie(cookieValue);
+      await deleteDatabaseSessionByToken(claims?.token);
     } catch {
       // Ignore if session already deleted or doesn't exist
     }

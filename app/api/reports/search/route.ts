@@ -13,6 +13,26 @@ function containsInsensitive(value: string) {
   };
 }
 
+function buildDayStart(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+
+function buildDayEnd(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+
+  date.setHours(23, 59, 59, 999);
+  return date;
+}
+
 export async function GET(request: NextRequest) {
   const reportsActor = await requireApiAccess(request, "reports", "read").catch(() => null);
   if (reportsActor instanceof NextResponse) {
@@ -39,50 +59,92 @@ export async function GET(request: NextRequest) {
   const skip = (page - 1) * take;
 
   const where: Prisma.PatientCaseWhereInput = {};
+  const andFilters: Prisma.PatientCaseWhereInput[] = [];
+  const dateRange: Prisma.DateTimeFilter = {};
+  const fromDate = dateFrom ? buildDayStart(dateFrom) : null;
+  const toDate = dateTo ? buildDayEnd(dateTo) : null;
+
+  if (fromDate) {
+    dateRange.gte = fromDate;
+  }
+
+  if (toDate) {
+    dateRange.lte = toDate;
+  }
 
   if (q) {
-    where.OR = [
-      { patient: { fullName: containsInsensitive(q) } },
-      { patient: { phone: containsInsensitive(q) } },
-      { hospital: containsInsensitive(q) },
-      { doctor: containsInsensitive(q) },
-      { caseType: containsInsensitive(q) },
-      { disease: { name: containsInsensitive(q) } },
-      { services: { some: { service: { name: containsInsensitive(q) } } } },
-      { prescriptions: { some: { items: { some: { medicineName: containsInsensitive(q) } } } } },
-    ];
+    andFilters.push({
+      OR: [
+        { patient: { is: { fullName: containsInsensitive(q) } } },
+        { patient: { is: { phone: containsInsensitive(q) } } },
+        { hospital: containsInsensitive(q) },
+        { doctor: containsInsensitive(q) },
+        { caseType: containsInsensitive(q) },
+        { disease: { is: { name: containsInsensitive(q) } } },
+        { services: { some: { OR: [{ customName: containsInsensitive(q) }, { service: { is: { name: containsInsensitive(q) } } }] } } },
+        { prescriptions: { some: { items: { some: { medicineName: containsInsensitive(q) } } } } },
+      ],
+    });
   }
 
   if (type) {
-    where.caseType = type;
-  }
-
-  if (dateFrom || dateTo) {
-    where.createdAt = {};
-    if (dateFrom) {
-      const fromDate = new Date(dateFrom);
-      if (!Number.isNaN(fromDate.getTime())) {
-        fromDate.setHours(0, 0, 0, 0);
-        where.createdAt.gte = fromDate;
-      }
-    }
-    if (dateTo) {
-      const toDate = new Date(dateTo);
-      if (!Number.isNaN(toDate.getTime())) {
-        toDate.setHours(23, 59, 59, 999);
-        where.createdAt.lte = toDate;
-      }
-    }
+    andFilters.push({
+      OR: [
+        { caseType: containsInsensitive(type) },
+        { disease: { is: { name: containsInsensitive(type) } } },
+        { services: { some: { OR: [{ customName: containsInsensitive(type) }, { service: { is: { name: containsInsensitive(type) } } }] } } },
+        { approvals: { some: { type: containsInsensitive(type) } } },
+      ],
+    });
   }
 
   if (section) {
     if (section === "pharmacy") {
-      where.prescriptions = { some: {} };
+      andFilters.push({
+        OR: [
+          {
+            prescriptions: {
+              some: Object.keys(dateRange).length ? { createdAt: dateRange } : {},
+            },
+          },
+          {
+            stockMovements: {
+              some: Object.keys(dateRange).length ? { createdAt: dateRange } : {},
+            },
+          },
+        ],
+      });
     } else if (section === "finance") {
-      where.expenses = { some: {} };
+      andFilters.push({
+        expenses: {
+          some: Object.keys(dateRange).length ? { spentAt: dateRange } : {},
+        },
+      });
     } else if (section === "services") {
-      where.services = { some: {} };
+      andFilters.push({
+        services: {
+          some: Object.keys(dateRange).length ? { date: dateRange } : {},
+        },
+      });
+    } else if (section === "patients" && Object.keys(dateRange).length) {
+      andFilters.push({
+        createdAt: dateRange,
+      });
     }
+  } else if (Object.keys(dateRange).length) {
+    andFilters.push({
+      OR: [
+        { createdAt: dateRange },
+        { services: { some: { date: dateRange } } },
+        { expenses: { some: { spentAt: dateRange } } },
+        { prescriptions: { some: { createdAt: dateRange } } },
+        { stockMovements: { some: { createdAt: dateRange } } },
+      ],
+    });
+  }
+
+  if (andFilters.length) {
+    where.AND = andFilters;
   }
 
   try {
@@ -133,7 +195,7 @@ export async function GET(request: NextRequest) {
         total,
         page,
         take,
-        totalPages: Math.ceil(total / take),
+        totalPages: Math.max(1, Math.ceil(total / take)),
       }
     });
   } catch (error) {

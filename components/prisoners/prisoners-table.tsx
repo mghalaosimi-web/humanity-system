@@ -77,17 +77,18 @@ export default function PrisonersTable({
 
   return (
     <>
-      <div className="grid gap-4 lg:hidden">
+      <div className="grid gap-3 lg:hidden">
         {prisoners.map((item) => {
           const remaining = getPrisonerRemainingAmount(item);
           const status = getPrisonerFinancialStatus(item);
           const isOpenApproval = String(item.approvedType).includes("مفتوح");
 
           return (
-            <MobileListCard key={item.id}>
-              <div className="flex items-start gap-3">
+            <MobileListCard
+              key={item.id}
+              leading={
                 <div
-                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-color)] bg-[var(--surface-3)] text-xs font-black text-[var(--text-muted)]"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-color)] bg-[var(--surface-3)] text-[11px] font-black text-[var(--text-muted)]"
                   style={
                     item.profileImageUrl
                       ? {
@@ -98,53 +99,54 @@ export default function PrisonersTable({
                       : undefined
                   }
                 >
-                  {item.profileImageUrl ? "" : "صورة"}
+                  {item.profileImageUrl ? "" : "س"}
                 </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-lg font-black text-white">{item.name}</p>
-                      <p className="mt-1 text-sm text-[var(--text-muted)]">
-                        {item.prisonerNumber || `#${item.id}`}
-                      </p>
-                    </div>
-                    <span
-                      className={`inline-flex rounded-full border px-3 py-1 text-xs font-black ${getPrisonerStatusTone(
-                        status,
-                      )}`}
-                    >
-                      {status}
-                    </span>
+              }
+              title={item.name}
+              subtitle={`${item.prisonName} • ${item.hospital}`}
+              meta={`${item.prisonerNumber || `#${item.id}`} • ${item.prisonCity || "بدون مدينة"}`}
+              statusBadge={
+                <span
+                  className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-black ${getPrisonerStatusTone(
+                    status,
+                  )}`}
+                >
+                  {status}
+                </span>
+              }
+              primaryAction={
+                <button
+                  type="button"
+                  onClick={() => onEdit(item)}
+                  className="rounded-xl bg-sky-500/15 px-2.5 py-1.5 text-[10px] font-black text-sky-300"
+                >
+                  تعديل
+                </button>
+              }
+              details={
+                <>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <InfoCard label="الجهة" value={item.authority} />
+                    <InfoCard label="التشخيص" value={item.diagnosis} />
+                    <InfoCard
+                      label="الاعتماد"
+                      value={isOpenApproval ? "مفتوح" : formatCurrency(item.approvedAmount)}
+                    />
+                    <InfoCard label="المصروف" value={formatCurrency(item.usedAmount)} />
+                    <InfoCard label="المتبقي" value={remaining === null ? "مفتوح" : formatCurrency(remaining)} />
+                    <InfoCard label="المرفقات" value={String(attachmentCounts[item.id] ?? 0)} />
                   </div>
-                  <p className="mt-2 text-sm text-[var(--text-muted)]">
-                    {item.prisonName} - {item.prisonCity}
-                  </p>
-                  <p className="mt-1 text-sm text-[var(--text-muted)]">{item.hospital}</p>
-                </div>
-              </div>
 
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <InfoCard label="الجهة" value={item.authority} />
-                <InfoCard label="التشخيص" value={item.diagnosis} />
-                <InfoCard
-                  label="الاعتماد"
-                  value={isOpenApproval ? "مفتوح" : formatCurrency(item.approvedAmount)}
-                />
-                <InfoCard label="المصروف" value={formatCurrency(item.usedAmount)} />
-                <InfoCard label="المتبقي" value={remaining === null ? "مفتوح" : formatCurrency(remaining)} />
-                <InfoCard label="المرفقات" value={String(attachmentCounts[item.id] ?? 0)} />
-              </div>
+                  {item.treatmentReason ? (
+                    <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface)] px-3 py-3 text-xs text-[var(--text-muted)]">
+                      سبب الخروج: <span className="font-bold text-[var(--text-primary)]">{item.treatmentReason}</span>
+                    </div>
+                  ) : null}
 
-              {item.treatmentReason ? (
-                <div className="mt-4 rounded-2xl border border-[var(--border-color)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--text-muted)]">
-                  سبب الخروج: <span className="font-bold text-[var(--text-primary)]">{item.treatmentReason}</span>
-                </div>
-              ) : null}
-
-              <div className="mt-4">
-                <Actions item={item} onEdit={onEdit} onDelete={onDelete} />
-              </div>
-            </MobileListCard>
+                  <Actions item={item} onEdit={onEdit} onDelete={onDelete} />
+                </>
+              }
+            />
           );
         })}
       </div>
@@ -156,7 +158,7 @@ export default function PrisonersTable({
           const isOpenApproval = String(item.approvedType).includes("مفتوح");
 
           return (
-            <tr key={item.id} className="border-t border-[var(--border-color)] align-top hover:bg-white/5 transition-colors">
+            <tr key={item.id} className="border-t border-[var(--border-color)] align-top transition-colors hover:bg-white/5">
               <td className="px-4 py-4">
                 <div className="flex items-center gap-3">
                   <div
@@ -229,9 +231,9 @@ export default function PrisonersTable({
 
 function InfoCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[1.1rem] border border-[var(--border-color)] bg-[var(--surface)] p-3">
-      <p className="text-xs font-bold text-[var(--text-muted)]">{label}</p>
-      <p className="mt-1 text-sm font-black text-white">{value || "غير محدد"}</p>
+    <div className="rounded-[1.05rem] border border-[var(--border-color)] bg-[var(--surface)] p-3">
+      <p className="text-[11px] font-bold text-[var(--text-muted)]">{label}</p>
+      <p className="mt-1 compact-clamp-2 text-sm font-black text-white">{value || "غير محدد"}</p>
     </div>
   );
 }

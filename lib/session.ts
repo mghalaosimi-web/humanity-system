@@ -6,6 +6,13 @@ import { prisma } from "@/lib/prisma";
 export const SESSION_COOKIE_NAME = "humanity-system.session";
 export const SESSION_DURATION_MS = 8 * 60 * 60 * 1000; // 8 hours
 
+const SESSION_COOKIE_OPTIONS = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: process.env.NODE_ENV === "production",
+  path: "/",
+};
+
 export interface SessionClaims {
   sub: number;
   role: string;
@@ -123,6 +130,18 @@ export async function createDatabaseSession(userId: number, token: string, expir
   return session;
 }
 
+export async function deleteDatabaseSessionByToken(token?: string | null) {
+  if (!token) {
+    return 0;
+  }
+
+  const result = await prisma.session.deleteMany({
+    where: { token },
+  });
+
+  return result.count;
+}
+
 export async function verifyDatabaseSession(cookieValue?: string | null) {
   const claims = await decodeSessionCookie(cookieValue);
   if (!claims) {
@@ -223,10 +242,7 @@ type CookieTarget = NextResponse | { set: (name: string, value: string, options:
 export function applySessionCookie(target: CookieTarget, cookieValue: string, expiresAt: Date) {
   const cookies = "cookies" in target ? target.cookies : target;
   cookies.set(SESSION_COOKIE_NAME, cookieValue, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
+    ...SESSION_COOKIE_OPTIONS,
     expires: expiresAt,
   });
 }
@@ -234,10 +250,8 @@ export function applySessionCookie(target: CookieTarget, cookieValue: string, ex
 export function clearSessionCookie(target: CookieTarget) {
   const cookies = "cookies" in target ? target.cookies : target;
   cookies.set(SESSION_COOKIE_NAME, "", {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
+    ...SESSION_COOKIE_OPTIONS,
+    maxAge: 0,
     expires: new Date(0),
   });
 }

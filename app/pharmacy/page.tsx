@@ -831,7 +831,7 @@ export default function PharmacyPage() {
           <LoadingBlock label="ط¬ط§ط±ظچ طھط­ظ…ظٹظ„ ظ…ط±ظƒط² ط§ظ„طµظٹط¯ظ„ظٹط©..." />
         ) : (
           <>
-            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
+            <section className="grid grid-cols-2 gap-2 sm:grid-cols-2 xl:grid-cols-6">
               <MetricCard title="ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ط£ط¯ظˆظٹط©" value={String(medicines.length)} />
               <MetricCard title="ظ…ظ†ط®ظپط¶ط© ط§ظ„ظ…ط®ط²ظˆظ†" value={String(lowStockMedicines.length)} tone="warning" />
               <MetricCard title="ظ‚ط±ط¨ ط§ظ„ط§ظ†طھظ‡ط§ط،" value={String(expiringMedicines.length)} tone="warning" />
@@ -874,11 +874,11 @@ export default function PharmacyPage() {
             </section>
 
             <section className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
-              <div className="glass-panel p-6">
+              <div className="glass-panel p-4 sm:p-5 lg:p-6">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                   <div>
-                    <h2 className="text-2xl font-black">ط¥ط¯ط§ط±ط© ط§ظ„ط£ط¯ظˆظٹط©</h2>
-                    <p className="mt-2 text-sm text-[var(--muted)]">
+                    <h2 className="text-lg font-black sm:text-2xl">إدارة الأدوية</h2>
+                    <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
                       ط¨ط­ط«طŒ ظپظ„طھط±ط©طŒ طھط¹ط¯ظٹظ„طŒ ظˆطھط¹ط·ظٹظ„ ط£ظˆ طھظپط¹ظٹظ„ ط§ظ„ط£ط¯ظˆظٹط© ظ…ظ† ظ†ظپط³ ط§ظ„ظ„ظˆط­ط©.
                     </p>
                   </div>
@@ -960,7 +960,7 @@ export default function PharmacyPage() {
                 />
               </div>
 
-              <div className="glass-panel p-6">
+              <div className="glass-panel p-4 sm:p-5 lg:p-6">
                 <div className="flex flex-wrap gap-2">
                   <ActionButton active={activePanel === "registered"} onClick={() => setActivePanel("registered")}>
                     طµط±ظپ ظ„ظ…ط±ظٹط¶ ظ…ط³ط¬ظ„
@@ -1440,53 +1440,57 @@ function MedicineCard({
   onToggle: () => void;
 }) {
   return (
-    <MobileListCard>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="text-lg font-black">{medicine.name}</h3>
-          <p className="mt-1 text-sm text-[var(--muted)]">
-            {[medicine.category || "", medicine.unit || ""].filter(Boolean).join(" - ") || "ط¨ط¯ظˆظ† طھطµظ†ظٹظپ"}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+    <MobileListCard
+      title={medicine.name}
+      subtitle={[medicine.category || "", medicine.unit || ""].filter(Boolean).join(" • ") || "بدون تصنيف"}
+      meta={`المخزون ${medicine.stockQuantity} • السعر ${formatCurrency(medicine.defaultPrice)}`}
+      statusBadge={
+        <div className="flex flex-wrap gap-1">
           <Badge tone={medicine.active ? "success" : "neutral"}>
-            {medicine.active ? "ظ†ط´ط·" : "ط؛ظٹط± ظ†ط´ط·"}
+            {medicine.active ? "نشط" : "غير نشط"}
           </Badge>
-          {isExpired(medicine.expiryDate) ? <Badge tone="danger">ظ…ظ†طھظ‡ظٹ</Badge> : null}
+          {isExpired(medicine.expiryDate) ? <Badge tone="danger">منتهي</Badge> : null}
           {!isExpired(medicine.expiryDate) && isExpiringSoon(medicine.expiryDate) ? (
-            <Badge tone="warning">ظ‚ط±ظٹط¨ ط§ظ„ط§ظ†طھظ‡ط§ط،</Badge>
+            <Badge tone="warning">قريب الانتهاء</Badge>
           ) : null}
         </div>
-      </div>
-
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <InfoCard label="ط§ظ„ظ…ط®ط²ظˆظ†" value={String(medicine.stockQuantity)} />
-        <InfoCard label="ط­ط¯ ط§ظ„طھظ†ط¨ظٹظ‡" value={String(medicine.minStockAlert)} />
-        <InfoCard label="ط§ظ„ط³ط¹ط±" value={formatCurrency(medicine.defaultPrice)} />
-        <InfoCard label="ط§ظ„ط§ظ†طھظ‡ط§ط،" value={medicine.expiryDate ? formatDate(medicine.expiryDate) : "-"} />
-      </div>
-
-      {medicine.supplier || medicine.notes ? (
-        <div className="mt-4 rounded-2xl border border-[var(--border-color)] bg-[var(--surface-3)] p-3 text-sm text-[var(--muted)]">
-          {medicine.supplier ? <p>ط§ظ„ظ…ظˆط±ط¯: {medicine.supplier}</p> : null}
-          {medicine.notes ? <p className="mt-1">{medicine.notes}</p> : null}
-        </div>
-      ) : null}
-
-      {canEdit ? (
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" onClick={onEdit} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-2 text-sm font-bold">
-            طھط¹ط¯ظٹظ„
+      }
+      primaryAction={
+        canEdit ? (
+          <button type="button" onClick={onEdit} className="rounded-xl bg-[var(--accent)] px-2.5 py-1.5 text-[10px] font-black text-slate-950">
+            تعديل
           </button>
-          <button type="button" onClick={onStock} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-2 text-sm font-bold">
-            طھط¹ط¯ظٹظ„ ظ…ط®ط²ظˆظ†
-          </button>
-          <button type="button" disabled={saving} onClick={onToggle} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-2 text-sm font-bold disabled:opacity-60">
-            {medicine.active ? "طھط¹ط·ظٹظ„" : "طھظپط¹ظٹظ„"}
-          </button>
-        </div>
-      ) : null}
-    </MobileListCard>
+        ) : undefined
+      }
+      details={
+        <>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <InfoCard label="المخزون" value={String(medicine.stockQuantity)} />
+            <InfoCard label="حد التنبيه" value={String(medicine.minStockAlert)} />
+            <InfoCard label="السعر" value={formatCurrency(medicine.defaultPrice)} />
+            <InfoCard label="الانتهاء" value={medicine.expiryDate ? formatDate(medicine.expiryDate) : "-"} />
+          </div>
+
+          {medicine.supplier || medicine.notes ? (
+            <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-3)] p-3 text-xs text-[var(--muted)]">
+              {medicine.supplier ? <p>المورد: {medicine.supplier}</p> : null}
+              {medicine.notes ? <p className="mt-1">{medicine.notes}</p> : null}
+            </div>
+          ) : null}
+
+          {canEdit ? (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={onStock} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-2 text-sm font-bold">
+                تعديل مخزون
+              </button>
+              <button type="button" disabled={saving} onClick={onToggle} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-2 text-sm font-bold disabled:opacity-60">
+                {medicine.active ? "تعطيل" : "تفعيل"}
+              </button>
+            </div>
+          ) : null}
+        </>
+      }
+    />
   );
 }
 
@@ -1507,9 +1511,9 @@ function RecordsPanel({
     (item) => item !== null && item !== false && item !== undefined,
   );
   return (
-    <div className="glass-panel p-6">
-      <h2 className="text-2xl font-black">{title}</h2>
-      <p className="mt-2 text-sm text-[var(--muted)]">{description}</p>
+    <div className="glass-panel p-4 sm:p-5 lg:p-6">
+      <h2 className="text-lg font-black sm:text-2xl">{title}</h2>
+      <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{description}</p>
       {items.length === 0 ? (
         <div className="mt-5">
           <EmptyState title={emptyTitle} description={emptyDescription} />
@@ -1707,10 +1711,10 @@ function MetricCard({
   tone?: "neutral" | "warning" | "danger";
 }) {
   return (
-    <div className="glass-panel p-5">
-      <p className="text-sm text-[var(--muted)]">{title}</p>
+    <div className="glass-panel p-4">
+      <p className="text-[11px] text-[var(--muted)] compact-clamp-2">{title}</p>
       <h2
-        className={`mt-3 text-3xl font-black ${
+        className={`mt-2 text-lg font-black sm:text-2xl ${
           tone === "danger"
             ? "text-rose-300"
             : tone === "warning"
@@ -1727,8 +1731,8 @@ function MetricCard({
 function InfoCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-3)] p-3">
-      <p className="text-xs text-[var(--muted)]">{label}</p>
-      <p className="mt-2 text-sm font-black">{value}</p>
+      <p className="text-[11px] text-[var(--muted)]">{label}</p>
+      <p className="mt-1 compact-clamp-2 text-sm font-black">{value}</p>
     </div>
   );
 }

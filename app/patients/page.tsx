@@ -185,13 +185,13 @@ export default function PatientsPage() {
 
   return (
     <ProtectedPage section="patients">
-      <div className="page-shell space-y-8">
-        <section className="hero-panel p-6 lg:p-8">
+      <div className="page-shell space-y-5">
+        <section className="hero-panel p-4 lg:p-6">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-4xl">
               <p className="text-sm font-bold text-[var(--accent-strong)]">ظ…ط±ظƒط² ط§ظ„ط¹ظ…ظ„ ط§ظ„ط·ط¨ظٹ</p>
-              <h1 className="mt-3 text-3xl font-black md:text-5xl">ط§ظ„ظ…ط±ط¶ظ‰ ظˆط§ظ„ط­ط§ظ„ط§طھ ط§ظ„ط·ط¨ظٹط©</h1>
-              <p className="mt-4 leading-8 text-[var(--muted)]">
+              <h1 className="mt-3 text-2xl font-black md:text-4xl">المرضى والحالات الطبية</h1>
+              <p className="mt-3 text-sm leading-6 text-[var(--muted)] compact-clamp-2">
                 ظ‚ط§ط¦ظ…ط© ط£ظˆط¶ط­ ظˆط£ط®ظپ ظ„ظ…ظ„ظپط§طھ ط§ظ„ظ…ط±ط¶ظ‰طŒ ظ…ط¹ ط±ط¨ط· ط§ظ„ط¨ط­ط« ظˆط§ظ„ظپظ„طھط±ط© ظˆط§ظ„طµظپط­ط§طھ ط¨ط¨ظٹط§ظ†ط§طھ ط§ظ„ط®ط§ط¯ظ… ظ…ط¨ط§ط´ط±ط© ط¨ط¯ظ„
                 طھط­ظ…ظٹظ„ ظƒظ„ ط§ظ„ط³ط¬ظ„ط§طھ ط¯ظپط¹ط© ظˆط§ط­ط¯ط©.
               </p>
@@ -201,14 +201,14 @@ export default function PatientsPage() {
               <button
                 type="button"
                 onClick={() => setShowFilters((current) => !current)}
-                className="inline-flex items-center justify-center rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-3 text-sm font-black transition hover:border-[var(--accent)]/40 md:hidden"
+                className="inline-flex items-center justify-center rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2.5 text-sm font-black transition hover:border-[var(--accent)]/40 md:hidden"
               >
                 ظپظ„طھط±ط©
               </button>
               {canCreatePatient ? (
                 <Link
                   href="/patients/new"
-                  className="inline-flex items-center justify-center rounded-2xl bg-[var(--accent)] px-6 py-3 text-sm font-black text-slate-950 shadow-[0_18px_40px_var(--accent-ring)] transition hover:opacity-95"
+                  className="inline-flex items-center justify-center rounded-2xl bg-[var(--accent)] px-5 py-2.5 text-sm font-black text-slate-950 shadow-[0_18px_40px_var(--accent-ring)] transition hover:opacity-95"
                 >
                   ط¥ط¶ط§ظپط© ظ…ط±ظٹط¶
                 </Link>
@@ -217,18 +217,18 @@ export default function PatientsPage() {
           </div>
         </section>
 
-        <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <section className="grid grid-cols-2 gap-2 md:grid-cols-2 xl:grid-cols-4">
           <StatCard title="ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ظ…ط±ط¶ظ‰" value={String(stats.totalPatients)} />
           <StatCard title="ظ…ظ„ظپط§طھ ط¹ظ„ط§ط¬ظٹط© ظ†ط´ط·ط©" value={String(stats.activeFiles)} />
           <StatCard title="ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ط­ط§ظ„ط§طھ" value={String(stats.totalCases)} />
           <StatCard title="ظ…طھط¨ظ‚ظچ ظ‚ط§ط¨ظ„ ظ„ظ„طµط±ظپ" value={formatCurrency(stats.totalRemaining)} />
         </section>
 
-        <section className="glass-panel p-6">
+        <section className="glass-panel p-4 sm:p-5 lg:p-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
-              <h2 className="text-2xl font-black">ط§ظ„ط¨ط­ط« ظˆط§ظ„ظ…طھط§ط¨ط¹ط©</h2>
-              <p className="mt-2 text-sm leading-7 text-[var(--muted)]">
+              <h2 className="text-lg font-black sm:text-2xl">البحث والمتابعة</h2>
+              <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
                 ط§ط¨ط­ط« ط¨ط§ظ„ط§ط³ظ… ط£ظˆ ط§ظ„ظ‡ط§طھظپ ط£ظˆ ط±ظ‚ظ… ط§ظ„ظ…ظ„ظپطŒ ظˆظپظ„طھط± ط­ط³ط¨ ط§ظ„ظ…ط¯ظٹظ†ط© ط£ظˆ ط§ظ„ظ…ط³طھط´ظپظ‰ ط£ظˆ ط­ط§ظ„ط© ط§ظ„ظ…ظ„ظپ.
               </p>
             </div>
@@ -534,18 +534,18 @@ function PatientAvatar({
 
 function StatCard({ title, value }: { title: string; value: string }) {
   return (
-    <div className="glass-panel p-5">
-      <p className="text-sm text-[var(--muted)]">{title}</p>
-      <h2 className="mt-3 text-3xl font-black">{value}</h2>
+    <div className="glass-panel p-3.5 sm:p-4">
+      <p className="text-[11px] text-[var(--muted)] compact-clamp-2">{title}</p>
+      <h2 className="mt-2 text-base font-black sm:text-2xl">{value}</h2>
     </div>
   );
 }
 
 function InfoBlock({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-4">
-      <p className="text-xs font-bold text-[var(--muted)]">{label}</p>
-      <p className="mt-2 font-black leading-7">{value}</p>
+    <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-3 py-3">
+      <p className="text-[11px] font-bold text-[var(--muted)]">{label}</p>
+      <p className="mt-1 compact-clamp-2 text-sm font-black leading-6">{value}</p>
     </div>
   );
 }

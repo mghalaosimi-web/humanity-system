@@ -193,13 +193,13 @@ export default function FinancePage() {
 
   return (
     <ProtectedPage section="finance">
-      <div className="page-shell space-y-8">
-        <section className="hero-panel p-6 lg:p-8">
+      <div className="page-shell space-y-5">
+        <section className="hero-panel p-4 lg:p-6">
           <p className="text-sm font-bold text-[var(--accent-strong)]">ط§ظ„ط¥ط¯ط§ط±ط© ط§ظ„ظ…ط§ظ„ظٹط©</p>
           <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <h1 className="text-3xl font-black md:text-5xl">ظ„ظˆط­ط© ظ…ط§ظ„ظٹط© ظ…طھط±ط§ط¨ط·ط© ظ…ط¹ ط§ظ„ظ…ط±ط¶ظ‰ ظˆط§ظ„ط®ط¯ظ…ط§طھ ظˆط§ظ„طµظٹط¯ظ„ظٹط©</h1>
-              <p className="mt-4 max-w-4xl leading-8 text-[var(--muted)]">
+              <h1 className="text-2xl font-black md:text-4xl">لوحة مالية مترابطة مع المرضى والخدمات والصيدلية</h1>
+              <p className="mt-3 max-w-4xl text-sm leading-6 text-[var(--muted)] compact-clamp-2">
                 ظƒظ„ ط±ظ‚ظ… ظ‡ظ†ط§ ظ…ط¨ظ†ظٹ ط¹ظ„ظ‰ ط§ط¹طھظ…ط§ط¯ ط§ظ„ط­ط§ظ„ط© ظˆظ…طµط±ظˆظپط§طھظ‡ط§ ظˆط­ط±ظƒط§طھظ‡ط§ ط§ظ„ظ…ط§ظ„ظٹط© ظˆط­ط³ط§ط¨ظ‡ط§ ط§ظ„ظ…ط­ط§ط³ط¨ظٹ
                 ظˆظ…ط±ظƒط² طھظƒظ„ظپطھظ‡ط§ ظ…ظ† ظ†ظپط³ ط§ظ„ط¨ظٹط§ظ†ط§طھ ط§ظ„ظپط¹ظ„ظٹط©.
               </p>
@@ -208,14 +208,14 @@ export default function FinancePage() {
               <button
                 type="button"
                 onClick={() => void loadSummary(transactionFilter, transactionPage, true)}
-                className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-3 text-sm font-bold text-[var(--text-primary)]"
+                className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2.5 text-sm font-bold text-[var(--text-primary)]"
               >
                 طھط­ط¯ظٹط« ط§ظ„ط¨ظٹط§ظ†ط§طھ
               </button>
               {canExport ? (
                 <Link
                   href="/reports"
-                  className="rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950"
+                  className="rounded-2xl bg-[var(--accent)] px-4 py-2.5 text-sm font-black text-slate-950"
                 >
                   ط§ظ„طھظ‚ط§ط±ظٹط± ط§ظ„ظ…ط§ظ„ظٹط©
                 </Link>
@@ -237,7 +237,7 @@ export default function FinancePage() {
               <div className="flex items-center justify-between">
                 <h2 className="text-2xl font-black">ظ…ط§ظ„ظٹط© ط§ظ„ظ…ط±ط¶ظ‰</h2>
               </div>
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
+              <div className="grid grid-cols-2 gap-2 md:grid-cols-2 xl:grid-cols-6">
                 <MetricCard title="ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ط§ط¹طھظ…ط§ط¯ط§طھ" value={formatCurrency(summary.patients.approved)} />
                 <MetricCard title="ط¥ط¬ظ…ط§ظ„ظٹ ط§ظ„ظ…طµط±ظˆظپط§طھ" value={formatCurrency(summary.patients.spent)} />
                 <MetricCard title="ط§ظ„ظ…طھط¨ظ‚ظٹ" value={formatCurrency(summary.patients.remaining)} />
@@ -295,28 +295,34 @@ export default function FinancePage() {
                 ) : (
                   <div className="space-y-3">
                     {summary.patients.recentExpenses.map((expense) => (
-                      <MobileListCard key={expense.id}>
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <p className="font-black">{expense.patientName}</p>
-                            <p className="mt-1 text-sm text-[var(--muted)]">
-                              {expense.description} آ· {translateCategory(expense.category)}
-                            </p>
-                          </div>
-                          <div className="text-left">
-                            <p className="font-black text-[var(--accent-strong)]">{formatCurrency(expense.total)}</p>
-                            <p className="mt-1 text-xs text-[var(--muted)]">{formatDate(expense.createdAt)}</p>
-                          </div>
-                        </div>
-                        <div className="mt-4 flex flex-wrap gap-3">
-                          <Link href={`/patients/${expense.patientId}`} className="text-sm font-bold text-[var(--accent-strong)]">
-                            ظپطھط­ ط§ظ„ظ…ظ„ظپ
+                      <MobileListCard
+                        key={expense.id}
+                        title={expense.patientName}
+                        subtitle={`${expense.description} • ${translateCategory(expense.category)}`}
+                        meta={`${formatDate(expense.createdAt)} • ${expense.source}`}
+                        statusBadge={<span className="rounded-full bg-sky-500/12 px-2 py-1 text-[10px] font-black text-sky-300">{formatCurrency(expense.total)}</span>}
+                        primaryAction={
+                          <Link href={`/patients/${expense.patientId}`} className="rounded-xl bg-[var(--accent)] px-2.5 py-1.5 text-[10px] font-black text-slate-950">
+                            فتح
                           </Link>
-                          <Link href={`/patients/${expense.patientId}?tab=report&invoice=1`} className="text-sm font-bold text-[var(--accent)]">
-                            ظپطھط­ ط§ظ„ظپط§طھظˆط±ط©
-                          </Link>
-                        </div>
-                      </MobileListCard>
+                        }
+                        details={
+                          <div className="space-y-3">
+                            <div className="grid grid-cols-2 gap-2">
+                              <InfoBlock label="الكمية" value={String(expense.quantity)} />
+                              <InfoBlock label="الإجمالي" value={formatCurrency(expense.total)} />
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              <Link href={`/patients/${expense.patientId}`} className="text-xs font-bold text-[var(--accent-strong)]">
+                                فتح الملف
+                              </Link>
+                              <Link href={`/patients/${expense.patientId}?tab=report&invoice=1`} className="text-xs font-bold text-[var(--accent)]">
+                                فتح الفاتورة
+                              </Link>
+                            </div>
+                          </div>
+                        }
+                      />
                     ))}
                   </div>
                 )}
@@ -328,27 +334,35 @@ export default function FinancePage() {
                 ) : (
                   <div className="space-y-3">
                     {summary.patients.recentCases.map((patientCase) => (
-                      <MobileListCard key={patientCase.id}>
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <p className="font-black">{patientCase.patientName}</p>
-                            <p className="mt-1 text-sm text-[var(--muted)]">{patientCase.caseType}</p>
-                          </div>
-                          <div className="text-left text-sm">
-                            <p>{formatCurrency(patientCase.approved)}</p>
-                            <p className="text-[var(--muted)]">{formatCurrency(patientCase.spent)}</p>
-                            <p className="text-[var(--accent-strong)]">{formatCurrency(patientCase.remaining)}</p>
-                          </div>
-                        </div>
-                        <div className="mt-4 flex flex-wrap gap-3">
-                          <Link href={`/patients/${patientCase.patientId}`} className="text-sm font-bold text-[var(--accent-strong)]">
-                            ظپطھط­ ط§ظ„ظ…ظ„ظپ
+                      <MobileListCard
+                        key={patientCase.id}
+                        title={patientCase.patientName}
+                        subtitle={patientCase.caseType}
+                        meta={`مصروف ${formatCurrency(patientCase.spent)}`}
+                        statusBadge={<span className="rounded-full bg-emerald-500/12 px-2 py-1 text-[10px] font-black text-emerald-300">{formatCurrency(patientCase.remaining)}</span>}
+                        primaryAction={
+                          <Link href={`/patients/${patientCase.patientId}`} className="rounded-xl bg-[var(--accent)] px-2.5 py-1.5 text-[10px] font-black text-slate-950">
+                            فتح
                           </Link>
-                          <Link href={`/patients/${patientCase.patientId}?tab=report&invoice=1`} className="text-sm font-bold text-[var(--accent)]">
-                            ظپطھط­ ط§ظ„ظپط§طھظˆط±ط©
-                          </Link>
-                        </div>
-                      </MobileListCard>
+                        }
+                        details={
+                          <div className="space-y-3">
+                            <div className="grid grid-cols-3 gap-2">
+                              <InfoBlock label="اعتماد" value={formatCurrency(patientCase.approved)} />
+                              <InfoBlock label="مصروف" value={formatCurrency(patientCase.spent)} />
+                              <InfoBlock label="متبقي" value={formatCurrency(patientCase.remaining)} />
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              <Link href={`/patients/${patientCase.patientId}`} className="text-xs font-bold text-[var(--accent-strong)]">
+                                فتح الملف
+                              </Link>
+                              <Link href={`/patients/${patientCase.patientId}?tab=report&invoice=1`} className="text-xs font-bold text-[var(--accent)]">
+                                فتح الفاتورة
+                              </Link>
+                            </div>
+                          </div>
+                        }
+                      />
                     ))}
                   </div>
                 )}
@@ -368,24 +382,25 @@ export default function FinancePage() {
                     </div>
                     <div className="space-y-3">
                       {summary.prisoners.recent.map((prisoner) => (
-                        <MobileListCard key={prisoner.id}>
-                          <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div>
-                              <p className="font-black">{prisoner.name}</p>
-                              <p className="mt-1 text-sm text-[var(--muted)]">ظ…ظ„ظپ ط³ط¬ظٹظ† ظ…ط§ظ„ظٹ ظ…ط³طھظ‚ظ„</p>
-                            </div>
-                            <div className="text-left text-sm">
-                              <p>{formatCurrency(prisoner.approved)}</p>
-                              <p className="text-[var(--muted)]">{formatCurrency(prisoner.spent)}</p>
-                              <p className="text-[var(--accent-strong)]">{formatCurrency(prisoner.remaining)}</p>
-                            </div>
-                          </div>
-                          <div className="mt-4">
-                            <Link href={`/prisoners/${prisoner.id}`} className="text-sm font-bold text-[var(--accent-strong)]">
-                              ظپطھط­ ط§ظ„ط³ط¬ظ„
+                        <MobileListCard
+                          key={prisoner.id}
+                          title={prisoner.name}
+                          subtitle="ملف سجين مالي مستقل"
+                          meta={`مصروف ${formatCurrency(prisoner.spent)}`}
+                          statusBadge={<span className="rounded-full bg-emerald-500/12 px-2 py-1 text-[10px] font-black text-emerald-300">{formatCurrency(prisoner.remaining)}</span>}
+                          primaryAction={
+                            <Link href={`/prisoners/${prisoner.id}`} className="rounded-xl bg-[var(--accent)] px-2.5 py-1.5 text-[10px] font-black text-slate-950">
+                              فتح
                             </Link>
-                          </div>
-                        </MobileListCard>
+                          }
+                          details={
+                            <div className="grid grid-cols-3 gap-2">
+                              <InfoBlock label="اعتماد" value={formatCurrency(prisoner.approved)} />
+                              <InfoBlock label="مصروف" value={formatCurrency(prisoner.spent)} />
+                              <InfoBlock label="متبقي" value={formatCurrency(prisoner.remaining)} />
+                            </div>
+                          }
+                        />
                       ))}
                     </div>
                   </div>
@@ -503,36 +518,40 @@ export default function FinancePage() {
                         const href = patientHref || prisonerHref;
 
                         return (
-                          <MobileListCard key={transaction.id}>
-                            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                              <div>
-                                <p className="font-black">{transaction.label || transaction.notes || "ط­ط±ظƒط© ظ…ط§ظ„ظٹط©"}</p>
-                                <p className="mt-1 text-sm text-[var(--muted)]">
-                                  {transaction.patientName || "ط­ط±ظƒط© ط¹ط§ظ…ط©"} آ· {sectionLabel(transaction.section)}
-                                </p>
-                                <p className="mt-2 text-sm text-[var(--muted)]">
-                                  {transaction.account.name} - {transaction.account.code}
-                                  {transaction.costCenter ? ` آ· ${transaction.costCenter.name}` : ""}
-                                </p>
-                              </div>
-                              <div className="sm:text-left">
-                                <p className="font-black text-[var(--accent-strong)]">{formatCurrency(transaction.amount)}</p>
-                                <p className="mt-1 text-xs text-[var(--muted)]">{formatDate(transaction.date)}</p>
-                              </div>
-                            </div>
-                            {href ? (
-                              <div className="mt-4 flex flex-wrap gap-2">
-                                <Link href={href} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-4 py-2 text-sm font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-4)]">
-                                  {patientHref ? "ظپطھط­ ط§ظ„ظ…ظ„ظپ" : "ظپطھط­ ط§ظ„ط³ط¬ظ„"}
+                          <MobileListCard
+                            key={transaction.id}
+                            title={transaction.label || transaction.notes || "حركة مالية"}
+                            subtitle={`${transaction.patientName || "حركة عامة"} • ${sectionLabel(transaction.section)}`}
+                            meta={`${transaction.account.name} • ${transaction.account.code}`}
+                            statusBadge={<span className="rounded-full bg-sky-500/12 px-2 py-1 text-[10px] font-black text-sky-300">{formatCurrency(transaction.amount)}</span>}
+                            primaryAction={
+                              href ? (
+                                <Link href={href} className="rounded-xl bg-[var(--accent)] px-2.5 py-1.5 text-[10px] font-black text-slate-950">
+                                  {patientHref ? "ملف" : "سجل"}
                                 </Link>
-                                {patientHref ? (
-                                  <Link href={`${patientHref}?tab=report&invoice=1`} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-4 py-2 text-sm font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-4)]">
-                                    ظپطھط­ ط§ظ„ظپط§طھظˆط±ط©
-                                  </Link>
+                              ) : undefined
+                            }
+                            details={
+                              <div className="space-y-3">
+                                <InfoBlock label="التاريخ" value={formatDate(transaction.date)} />
+                                {transaction.costCenter ? (
+                                  <InfoBlock label="مركز التكلفة" value={transaction.costCenter.name} />
+                                ) : null}
+                                {href ? (
+                                  <div className="flex flex-wrap gap-2">
+                                    <Link href={href} className="text-xs font-bold text-[var(--accent-strong)]">
+                                      {patientHref ? "فتح الملف" : "فتح السجل"}
+                                    </Link>
+                                    {patientHref ? (
+                                      <Link href={`${patientHref}?tab=report&invoice=1`} className="text-xs font-bold text-[var(--accent)]">
+                                        فتح الفاتورة
+                                      </Link>
+                                    ) : null}
+                                  </div>
                                 ) : null}
                               </div>
-                            ) : null}
-                          </MobileListCard>
+                            }
+                          />
                         );
                       })}
                     </div>
@@ -567,10 +586,10 @@ function Card({
   children: ReactNode;
 }) {
   return (
-    <section className="glass-panel p-6">
+    <section className="glass-panel p-4 sm:p-5 lg:p-6">
       <div className="mb-5">
-        <h2 className="text-2xl font-black">{title}</h2>
-        <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{description}</p>
+        <h2 className="text-lg font-black sm:text-2xl">{title}</h2>
+        <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{description}</p>
       </div>
       <div className="space-y-4">{children}</div>
     </section>
@@ -587,9 +606,18 @@ function MetricCard({
   compact?: boolean;
 }) {
   return (
-    <div className={`glass-panel ${compact ? "p-4" : "p-5"}`}>
-      <p className="text-sm text-[var(--muted)]">{title}</p>
-      <h3 className={`mt-3 font-black ${compact ? "text-xl" : "text-3xl"}`}>{value}</h3>
+    <div className={`glass-panel ${compact ? "p-3.5" : "p-4"}`}>
+      <p className="text-[11px] text-[var(--muted)] compact-clamp-2">{title}</p>
+      <h3 className={`mt-2 font-black ${compact ? "text-base sm:text-lg" : "text-lg sm:text-2xl"}`}>{value}</h3>
+    </div>
+  );
+}
+
+function InfoBlock({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-[1rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-3 py-2.5">
+      <p className="text-[11px] text-[var(--muted)]">{label}</p>
+      <p className="mt-1 compact-clamp-2 text-sm font-black">{value}</p>
     </div>
   );
 }

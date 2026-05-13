@@ -6,6 +6,7 @@ import Link from "next/link";
 import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
 import ProtectedPage from "@/components/layout/protected-page";
+import MobileListCard from "@/components/shared/mobile-list-card";
 import { canUserPerform } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
 import { usePrintSettings } from "@/hooks/use-print-settings";
@@ -296,10 +297,11 @@ export default function ReportsPage() {
     return () => controller.abort();
   }, [activeTab, canViewFinance, canViewPatients, canViewPharmacy, periodQuery]);
 
-  const fetchSearch = async (pageToFetch: number = 1) => {
+  const fetchSearch = async (pageToFetch: number = 1, explicitQuery?: string) => {
     setSearch((current) => ({ ...current, loading: true, error: "" }));
     const params = new URLSearchParams();
-    if (debouncedSearchQuery) params.set("q", debouncedSearchQuery);
+    const normalizedQuery = (explicitQuery ?? debouncedSearchQuery).trim();
+    if (normalizedQuery) params.set("q", normalizedQuery);
     if (searchType) params.set("type", searchType);
     if (searchSection) params.set("section", searchSection);
     if (searchFrom) params.set("dateFrom", searchFrom);
@@ -313,7 +315,7 @@ export default function ReportsPage() {
     setActiveTab("search");
   };
 
-  const handleSearch = () => fetchSearch(1);
+  const handleSearch = () => fetchSearch(1, searchQuery);
 
   useEffect(() => {
     if (activeTab !== "search") {
@@ -365,9 +367,9 @@ export default function ReportsPage() {
 
   return (
     <ProtectedPage section="reports">
-      <div className="page-shell space-y-8" dir="rtl">
+      <div className="page-shell space-y-5" dir="rtl">
         <PrintHeader />
-        <section className="hero-panel p-6 lg:p-8 no-print">
+        <section className="hero-panel p-4 lg:p-6 no-print">
           <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
             <div>
               <p className="text-sm font-bold text-[var(--accent-strong)]">لوحة التقارير والتحليلات</p>
@@ -399,7 +401,7 @@ export default function ReportsPage() {
           </div>
         </section>
 
-        <section className="glass-panel p-6 space-y-6 no-print">
+        <section className="glass-panel p-4 sm:p-5 lg:p-6 space-y-4 no-print">
           <div className="flex flex-wrap gap-3 xl:justify-start">
             {visibleTabs.map((tab) => (
               <button
@@ -417,7 +419,7 @@ export default function ReportsPage() {
             ))}
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 rounded-2xl border border-[var(--border-color)] bg-black/20 p-5">
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 rounded-2xl border border-[var(--border-color)] bg-black/20 p-4">
             <Field label="بحث عام (بالاسم أو التشخيص)">
               <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="ابحث..." className={fieldClass} />
             </Field>
@@ -449,7 +451,7 @@ export default function ReportsPage() {
             </div>
           </div>
           {activeTab !== "search" && (
-            <div className="flex flex-wrap gap-4 items-end rounded-2xl border border-[var(--border-color)] bg-black/20 p-5">
+            <div className="flex flex-wrap gap-3 items-end rounded-2xl border border-[var(--border-color)] bg-black/20 p-4">
               <Field label="فترة التقرير الحالي">
                 <select value={period} onChange={(event) => setPeriod(event.target.value as ReportPeriod)} className={`${fieldClass} w-48`}>
                   {periodOptions.map((option) => (
@@ -795,7 +797,7 @@ function SearchSection({ results }: { results: SearchResult[] }) {
 
   return (
     <Card title="نتائج البحث" description="نتائج مباشرة من ملفات المرضى العلاجية.">
-      <div className="space-y-3">
+      <div className="hidden space-y-3 lg:block">
         {results.map((row) => (
           <Link key={`${row.patientId}-${row.caseId}`} href={row.patientUrl} className="block rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4 transition-all hover:bg-[var(--surface)] hover:border-[var(--accent)]/50 hover:shadow-lg hover:shadow-[var(--accent)]/5">
             <div className="grid gap-3 xl:grid-cols-[1.1fr_0.9fr]">
@@ -813,16 +815,39 @@ function SearchSection({ results }: { results: SearchResult[] }) {
           </Link>
         ))}
       </div>
+      <div className="space-y-3 lg:hidden">
+        {results.map((row) => (
+          <MobileListCard
+            key={`${row.patientId}-${row.caseId}`}
+            title={row.patientName}
+            subtitle={row.diagnosis}
+            meta={row.hospital || row.phone || "-"}
+            statusBadge={<span className="rounded-full bg-emerald-500/12 px-2 py-1 text-[10px] font-black text-emerald-300">{formatCurrency(row.remaining)}</span>}
+            primaryAction={
+              <Link href={row.patientUrl} className="rounded-xl bg-[var(--accent)] px-2.5 py-1.5 text-[10px] font-black text-slate-950">
+                فتح
+              </Link>
+            }
+            details={
+              <div className="grid gap-2 sm:grid-cols-3">
+                <MiniStat title="الاعتماد" value={formatCurrency(row.totalApproved)} />
+                <MiniStat title="المصروف" value={formatCurrency(row.totalSpent)} />
+                <MiniStat title="المتبقي" value={formatCurrency(row.remaining)} />
+              </div>
+            }
+          />
+        ))}
+      </div>
     </Card>
   );
 }
 
 function Card({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
-    <section className="glass-panel p-6">
+    <section className="glass-panel p-4 sm:p-5 lg:p-6">
       <div className="mb-5">
-        <h2 className="text-2xl font-black">{title}</h2>
-        <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{description}</p>
+        <h2 className="text-lg font-black sm:text-2xl">{title}</h2>
+        <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{description}</p>
       </div>
       {children}
     </section>
@@ -840,9 +865,9 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 function MetricCard({ title, value }: { title: string; value: string | number }) {
   return (
-    <div className="glass-panel p-5">
-      <p className="text-sm text-[var(--muted)]">{title}</p>
-      <h3 className="mt-3 text-2xl font-black">{value}</h3>
+    <div className="glass-panel p-3.5 sm:p-4">
+      <p className="text-[11px] text-[var(--muted)] compact-clamp-2">{title}</p>
+      <h3 className="mt-2 text-base font-black sm:text-xl">{value}</h3>
     </div>
   );
 }
@@ -850,8 +875,8 @@ function MetricCard({ title, value }: { title: string; value: string | number })
 function MiniStat({ title, value }: { title: string; value: string }) {
   return (
     <div className="rounded-[1rem] border border-[var(--border-color)] bg-[var(--surface)] p-3">
-      <p className="text-xs text-[var(--muted)]">{title}</p>
-      <p className="mt-2 text-sm font-black">{value}</p>
+      <p className="text-[11px] text-[var(--muted)]">{title}</p>
+      <p className="mt-1 text-sm font-black">{value}</p>
     </div>
   );
 }
@@ -1178,4 +1203,4 @@ function PrintFooter() {
 }
 
 const fieldClass =
-  "w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)]/60";
+  "w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)]/60";
