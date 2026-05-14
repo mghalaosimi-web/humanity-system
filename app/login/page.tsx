@@ -9,26 +9,27 @@ import { clearStoredUser, getStoredUser, setStoredUser } from "@/lib/auth";
 import { fetchCurrentSession, loginWithCredentials } from "@/lib/api-client";
 
 const TEXT = {
-  active: "\u0646\u0634\u0637",
-  humanTitle: "\u0627\u0644\u0625\u0646\u0633\u0627\u0646\u064a\u0629\u0020\u062a\u062c\u0645\u0639\u0646\u0627",
-  subtitle: "\u0646\u0638\u0627\u0645\u0020\u0625\u062f\u0627\u0631\u0629\u0020\u0625\u0646\u0633\u0627\u0646\u064a\u0020\u0648\u0637\u0628\u064a\u0020\u0645\u062a\u0643\u0627\u0645\u0644",
-  loginHeading: "\u062a\u0633\u062c\u064a\u0644\u0020\u0627\u0644\u062f\u062e\u0648\u0644",
-  usernamePlaceholder: "\u0627\u0644\u0628\u0631\u064a\u062f\u0020\u0623\u0648\u0020\u0631\u0642\u0645\u0020\u0627\u0644\u0647\u0627\u062a\u0641",
-  passwordPlaceholder: "\u0643\u0644\u0645\u0629\u0020\u0627\u0644\u0645\u0631\u0648\u0631",
-  checking: "\u062c\u0627\u0631\u064a\u0020\u0627\u0644\u062a\u062d\u0642\u0642\u002e\u002e\u002e",
-  directLogin: "\u062f\u062e\u0648\u0644\u0020\u0645\u0628\u0627\u0634\u0631",
-  invalidLogin: "\u0628\u064a\u0627\u0646\u0627\u062a\u0020\u0627\u0644\u062f\u062e\u0648\u0644\u0020\u063a\u064a\u0631\u0020\u0635\u062d\u064a\u062d\u0629\u002e",
-  loginDone: "\u062a\u0645\u0020\u062a\u0633\u062c\u064a\u0644\u0020\u0627\u0644\u062f\u062e\u0648\u0644",
-  loginFailed: "\u0641\u0634\u0644\u0020\u062a\u0633\u062c\u064a\u0644\u0020\u0627\u0644\u062f\u062e\u0648\u0644",
-  welcomeBack: "\u0645\u0631\u062d\u0628\u064b\u0627",
-  verifySession: "\u062a\u0645\u0020\u0627\u0644\u062a\u062d\u0642\u0642\u0020\u0645\u0646\u0020\u0627\u0644\u062c\u0644\u0633\u0629\u0020\u0628\u0646\u062c\u0627\u062d\u002e",
-  continueSetup: "\u0623\u0643\u0645\u0644\u0020\u0627\u0644\u062a\u0641\u0639\u064a\u0644\u002e",
-  loginAction: "\u062f\u062e\u0648\u0644",
-  loginModule: "\u062a\u0633\u062c\u064a\u0644\u0020\u0627\u0644\u062f\u062e\u0648\u0644",
-  loginDetails: "\u062a\u0633\u062c\u064a\u0644\u0020\u062f\u062e\u0648\u0644\u0020\u0646\u0627\u062c\u062d\u0020\u0628\u0627\u0633\u062a\u062e\u062f\u0627\u0645\u0020\u062c\u0644\u0633\u0629\u0020\u0645\u062d\u0644\u064a\u0629\u0020\u0622\u0645\u0646\u0629\u002e",
-  deniedAction: "\u0631\u0641\u0636\u0020\u0648\u0635\u0648\u0644",
-  deniedDetails: "\u0645\u062d\u0627\u0648\u0644\u0629\u0020\u062a\u0633\u062c\u064a\u0644\u0020\u062f\u062e\u0648\u0644\u0020\u0641\u0627\u0634\u0644\u0629\u002e",
-  footer: "\u062a\u0637\u0628\u064a\u0642\u0020\u0627\u0644\u0647\u0627\u062a\u0641\u0020\u0627\u0644\u062f\u0627\u062e\u0644\u064a",
+  active: "نشط",
+  humanTitle: "الإنسانية تجمعنا",
+  subtitle: "منصة تشغيل إنسانية وطبية بهوية داكنة مضغوطة وتجربة أقرب للتطبيقات الأصلية.",
+  loginHeading: "تسجيل الدخول",
+  usernamePlaceholder: "البريد أو رقم الهاتف",
+  passwordPlaceholder: "كلمة المرور",
+  checking: "جاري التحقق...",
+  directLogin: "دخول مباشر",
+  biometric: "بصمة سريعة",
+  invalidLogin: "بيانات الدخول غير صحيحة.",
+  loginDone: "تم تسجيل الدخول",
+  loginFailed: "فشل تسجيل الدخول",
+  welcomeBack: "مرحبًا",
+  verifySession: "تم التحقق من الجلسة بنجاح.",
+  continueSetup: "أكمل التهيئة أولًا.",
+  loginAction: "دخول",
+  loginModule: "تسجيل الدخول",
+  loginDetails: "تسجيل دخول ناجح باستخدام جلسة محلية آمنة.",
+  deniedAction: "رفض وصول",
+  deniedDetails: "محاولة تسجيل دخول فاشلة.",
+  footer: "M.GH.AL ERP",
 } as const;
 
 function resolveNextRoute(session: {
@@ -80,10 +81,7 @@ export default function LoginPage() {
       });
 
       const nextRoute = resolveNextRoute(session);
-      toast.success(
-        TEXT.loginDone,
-        `${TEXT.welcomeBack} ${session.name}، ${nextRoute === "/" ? TEXT.verifySession : TEXT.continueSetup}`,
-      );
+      toast.success(TEXT.loginDone, `${TEXT.welcomeBack} ${session.name}، ${nextRoute === "/" ? TEXT.verifySession : TEXT.continueSetup}`);
       router.push(nextRoute);
       setIsSubmitting(false);
       return;
@@ -103,20 +101,22 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-[#050D18] px-4 py-8">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(56,189,248,0.12),transparent_24%),radial-gradient(circle_at_bottom_left,rgba(14,165,233,0.12),transparent_28%),linear-gradient(180deg,#050D18_0%,#06111F_45%,#081829_100%)]" />
-      <div className="pointer-events-none absolute left-1/2 top-[18%] h-56 w-56 -translate-x-1/2 rounded-full bg-sky-500/10 blur-[90px]" />
+    <div className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden bg-[#06111F] px-4 py-8">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(79,216,255,0.18),transparent_22%),radial-gradient(circle_at_bottom_left,rgba(244,201,108,0.08),transparent_26%),linear-gradient(180deg,#06111F_0%,#081320_48%,#09192B_100%)]" />
+      <div className="pointer-events-none absolute left-1/2 top-[18%] h-56 w-56 -translate-x-1/2 rounded-full bg-cyan-400/10 blur-[100px]" />
 
-      <div className="relative z-10 w-full max-w-[22rem]">
+      <div className="relative z-10 w-full max-w-[23rem]">
         <div className="mb-7 text-center">
-          <MgBrand subtitle={TEXT.humanTitle} />
-          <h1 className="mt-4 text-[1.35rem] font-black text-[var(--text-primary)]">{TEXT.humanTitle}</h1>
-          <p className="mt-2 text-sm text-[var(--text-muted)]">{TEXT.subtitle}</p>
+          <div className="mx-auto mb-4 inline-flex rounded-[1.6rem] border border-white/10 bg-white/[0.03] p-3 shadow-[0_20px_50px_rgba(0,0,0,0.24)] backdrop-blur-2xl">
+            <MgBrand subtitle={TEXT.humanTitle} />
+          </div>
+          <h1 className="text-[1.45rem] font-black text-[var(--text-primary)]">{TEXT.humanTitle}</h1>
+          <p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">{TEXT.subtitle}</p>
         </div>
 
-        <div className="rounded-[1.8rem] border border-[rgba(64,110,170,0.2)] bg-[linear-gradient(180deg,rgba(10,20,36,0.96),rgba(8,24,41,0.98))] p-5 shadow-[0_24px_60px_rgba(0,0,0,0.45)] backdrop-blur-2xl">
+        <div className="rounded-[1.9rem] border border-white/10 bg-[linear-gradient(180deg,rgba(10,21,37,0.95),rgba(7,16,28,0.98))] p-5 shadow-[0_26px_70px_rgba(0,0,0,0.42)] backdrop-blur-3xl">
           <div className="mb-5 text-center">
-            <p className="text-[10px] font-black uppercase tracking-[0.24em] text-[var(--accent)]">M.GH.AL ERP</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.26em] text-[#F6D58A]">M.GH.AL ERP</p>
             <h2 className="mt-2 text-lg font-black text-[var(--text-primary)]">{TEXT.loginHeading}</h2>
           </div>
 
@@ -129,7 +129,7 @@ export default function LoginPage() {
                 if (errorMessage) setErrorMessage("");
               }}
               placeholder={TEXT.usernamePlaceholder}
-              className="field-control h-11 rounded-[1rem] bg-[rgba(7,19,33,0.94)] px-4 text-sm font-bold shadow-inner"
+              className="field-control h-12 rounded-[1rem] bg-white/[0.02] px-4 text-sm font-bold shadow-inner"
               dir="rtl"
               autoComplete="username"
             />
@@ -143,7 +143,7 @@ export default function LoginPage() {
                 if (errorMessage) setErrorMessage("");
               }}
               placeholder={TEXT.passwordPlaceholder}
-              className="field-control h-11 rounded-[1rem] bg-[rgba(7,19,33,0.94)] px-4 text-sm font-bold shadow-inner"
+              className="field-control h-12 rounded-[1rem] bg-white/[0.02] px-4 text-sm font-bold shadow-inner"
               dir="rtl"
               autoComplete="current-password"
             />
@@ -157,15 +157,19 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="mt-1 w-full rounded-[1rem] bg-gradient-to-l from-[#38BDF8] to-[#0EA5E9] px-4 py-3 text-sm font-black text-[#03111E] shadow-[0_10px_24px_rgba(14,165,233,0.22)] transition hover:brightness-110 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-60"
+              className="w-full rounded-[1rem] bg-[linear-gradient(135deg,var(--brand-gold),var(--accent))] px-4 py-3 text-sm font-black text-[#04101B] shadow-[0_12px_28px_rgba(79,216,255,0.18)] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting ? TEXT.checking : TEXT.directLogin}
+            </button>
+
+            <button type="button" className="w-full rounded-[1rem] border border-white/10 bg-white/[0.03] px-4 py-3 text-sm font-bold text-[var(--text-soft)]">
+              {TEXT.biometric}
             </button>
           </form>
         </div>
 
         <p className="mt-6 text-center text-[10px] text-[var(--text-muted)]/80">
-          {TEXT.footer} {new Date().getFullYear()} M.GH.AL
+          {new Date().getFullYear()} {TEXT.footer}
         </p>
       </div>
     </div>

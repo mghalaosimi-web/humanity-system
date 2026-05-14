@@ -1,230 +1,320 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { accentOptions, themeOptions, useTheme } from "@/components/theme/theme-provider";
 
 type TopNavQuickSettingsProps = {
   onClose: () => void;
 };
 
-type TemplatePreset = {
-  id: string;
-  label: string;
-  description: string;
-  theme: Parameters<ReturnType<typeof useTheme>["setThemeName"]>[0];
-  accent: Parameters<ReturnType<typeof useTheme>["setAccent"]>[0];
-  density: "comfortable" | "compact" | "ultra-compact";
-};
+const layoutOptions = [
+  { value: "native", label: "Native", description: "مضغوط ومشابه لتطبيقات الهاتف." },
+  { value: "stacked", label: "Stacked", description: "مسافات أوسع وترتيب أكثر هدوءًا." },
+] as const;
 
-const templatePresets: TemplatePreset[] = [
-  { id: "executive-dark", label: "داكن احترافي", description: "ألوان عميقة ومريحة، كثافة معتدلة.", theme: "executive-dark", accent: "sky", density: "comfortable" },
-  { id: "compact-pro", label: "مضغوط متقدم", description: "واجهة كثيفة جداً لاستيعاب بيانات هائلة.", theme: "compact-pro", accent: "emerald", density: "ultra-compact" },
-  { id: "medical-clean", label: "طبي نقي", description: "فاتح وأنيق لسهولة القراءة السريعة.", theme: "medical-clean", accent: "cyan", density: "compact" },
-  { id: "royal-gold", label: "ملكي فاخر", description: "ألوان ملكية بلمسات ذهبية للإدارة العليا.", theme: "royal-gold", accent: "gold", density: "comfortable" },
-  { id: "midnight-blue", label: "أزرق منتصف الليل", description: "مريح للعمل لساعات طويلة دون إرهاق.", theme: "midnight-blue", accent: "royal", density: "compact" },
-];
+const radiusOptions = [
+  { value: "soft", label: "ناعم" },
+  { value: "rounded", label: "متوازن" },
+  { value: "pill", label: "فاخر" },
+] as const;
 
-const templateStorageKey = "humanity-system.appearance-template";
+const glowOptions = [
+  { value: "low", label: "هادئ" },
+  { value: "medium", label: "متوسط" },
+  { value: "high", label: "قوي" },
+] as const;
+
+const presetOptions = [
+  {
+    id: "premium",
+    title: "Premium Mode",
+    subtitle: "الوضع الافتراضي",
+    theme: "premium",
+    accent: "cyan",
+    density: "compact",
+    glowIntensity: "medium",
+  },
+  {
+    id: "medical",
+    title: "Medical Mode",
+    subtitle: "هدوء طبي",
+    theme: "medical",
+    accent: "emerald",
+    density: "compact",
+    glowIntensity: "low",
+  },
+  {
+    id: "midnight",
+    title: "Midnight Mode",
+    subtitle: "ليلي عميق",
+    theme: "midnight",
+    accent: "royal",
+    density: "ultra-compact",
+    glowIntensity: "medium",
+  },
+  {
+    id: "royal-gold",
+    title: "Royal Gold",
+    subtitle: "هوية تنفيذية",
+    theme: "royal-gold",
+    accent: "gold",
+    density: "comfortable",
+    glowIntensity: "high",
+  },
+] as const;
 
 export default function TopNavQuickSettings({ onClose }: TopNavQuickSettingsProps) {
   const {
     theme,
     accent,
-    topBarMode,
-    topBarFixed,
-    fontScale,
     density,
+    fontScale,
+    topBarFixed,
     animationsEnabled,
+    layoutMode,
+    cardRadius,
+    glowIntensity,
+    sidebarStyle,
+    headerStyle,
     setThemeName,
     setAccent,
-    setTopBarMode,
-    setTopBarFixed,
-    setFontScale,
     setDensity,
+    setFontScale,
+    setTopBarFixed,
     setAnimationsEnabled,
+    setLayoutMode,
+    setCardRadius,
+    setGlowIntensity,
+    setSidebarStyle,
+    setHeaderStyle,
+    resetAppearance,
   } = useTheme();
 
-  const [activeTemplate, setActiveTemplate] = useState("executive-dark");
-
-  useEffect(() => {
-    if (typeof window === "undefined") {
-      return;
-    }
-
-    const stored = window.localStorage.getItem(templateStorageKey);
-    if (stored) {
-      setActiveTemplate(stored);
-    }
-  }, []);
-
-  const applyTemplate = (preset: TemplatePreset) => {
-    setThemeName(preset.theme);
-    setAccent(preset.accent);
-    setDensity(preset.density);
-    setTopBarMode("top");
-    setTopBarFixed(true);
-    setActiveTemplate(preset.id);
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(templateStorageKey, preset.id);
-    }
-  };
-
   return (
-    <div className="flex h-[85vh] w-full flex-col rounded-t-[2rem] border border-[var(--border-color)] border-b-0 bg-[color-mix(in_srgb,var(--surface-1)_96%,#020617)] p-5 shadow-[0_-28px_80px_rgba(0,0,0,0.5)] md:h-auto md:w-[min(34rem,calc(100vw-1rem))] md:rounded-[1.75rem] md:border-b md:p-6 md:shadow-[0_28px_80px_rgba(0,0,0,0.5)]">
-      <div className="mb-2 flex w-full items-center justify-center md:hidden">
-        <div className="h-1.5 w-12 rounded-full bg-[var(--border-color)]" />
+    <div className="mobile-sheet flex h-[84vh] w-full flex-col rounded-t-[2rem] p-5 md:h-auto md:w-[min(34rem,calc(100vw-1.25rem))] md:rounded-[1.7rem]">
+      <div className="mb-2 flex justify-center md:hidden">
+        <div className="h-1.5 w-12 rounded-full bg-white/10" />
       </div>
 
-      <div className="mb-5 flex items-center justify-between border-b border-[var(--border-color)] pb-4">
-        <div>
-          <p className="text-[11px] font-black uppercase tracking-wider text-[var(--accent)]">الإعدادات السريعة</p>
-          <h3 className="mt-1 text-xl font-black">المظهر والقوالب</h3>
+      <div className="mb-4 flex items-center justify-between">
+        <div className="text-right">
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[var(--accent)]">Appearance</p>
+          <h2 className="mt-1 text-lg font-black text-[var(--text-primary)]">المظهر والإحساس</h2>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="grid h-9 w-9 place-items-center rounded-full bg-[var(--surface-2)] text-[var(--text-muted)] transition hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)]"
+          className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/5 text-[var(--text-muted)]"
         >
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" strokeLinejoin="round"/></svg>
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M18 6 6 18M6 6l12 12" strokeLinecap="round" />
+          </svg>
         </button>
       </div>
 
-      <div className="flex-1 space-y-6 overflow-y-auto pr-1 pb-4 md:max-h-[72vh] no-scrollbar">
-        <section>
-          <p className="mb-3 text-xs font-black text-[var(--text-muted)] uppercase tracking-wider">قوالب الواجهة المتكاملة</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {templatePresets.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => applyTemplate(preset)}
-                className={`flex flex-col items-start rounded-2xl border p-4 text-right transition ${
-                  activeTemplate === preset.id
-                    ? "border-[var(--accent)] bg-[var(--accent)]/10 shadow-[0_8px_24px_var(--accent-ring)]"
-                    : "border-[var(--border-color)] bg-[var(--surface-2)] hover:border-[var(--accent)]/40 hover:bg-[var(--surface-3)]"
-                }`}
-              >
-                <div className="font-black text-sm">{preset.label}</div>
-                <div className="mt-1 text-[11px] leading-relaxed text-[var(--text-muted)] compact-clamp-2">{preset.description}</div>
-              </button>
-            ))}
+      <div className="space-y-5 overflow-y-auto pr-1">
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-black">الأنماط الجاهزة</h3>
+            <button type="button" onClick={resetAppearance} className="text-xs font-bold text-[var(--accent)]">
+              إعادة الضبط
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            {presetOptions.map((preset) => {
+              const active = theme === preset.theme && accent === preset.accent;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => {
+                    setThemeName(preset.theme);
+                    setAccent(preset.accent);
+                    setDensity(preset.density);
+                    setGlowIntensity(preset.glowIntensity);
+                  }}
+                  className={`rounded-[1.15rem] border p-3 text-right transition ${
+                    active
+                      ? "border-[var(--accent)] bg-[var(--accent)]/12 shadow-[0_0_22px_var(--accent-ring)]"
+                      : "border-white/10 bg-white/[0.03]"
+                  }`}
+                >
+                  <p className="text-sm font-black">{preset.title}</p>
+                  <p className="mt-1 text-[11px] text-[var(--text-muted)]">{preset.subtitle}</p>
+                </button>
+              );
+            })}
           </div>
         </section>
 
-        <section>
-          <p className="mb-3 text-xs font-black text-[var(--text-muted)] uppercase tracking-wider">اللون الرئيسي</p>
+        <section className="space-y-3">
+          <h3 className="text-sm font-black">الثيم والألوان</h3>
+          <div className="grid gap-2">
+            {themeOptions.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setThemeName(option.value)}
+                className={`rounded-[1.1rem] border p-3 text-right transition ${
+                  theme === option.value ? "border-[var(--accent)] bg-[var(--accent)]/10" : "border-white/10 bg-white/[0.03]"
+                }`}
+              >
+                <p className="text-sm font-black">{option.label}</p>
+                <p className="mt-1 text-[11px] text-[var(--text-muted)]">{option.description}</p>
+              </button>
+            ))}
+          </div>
           <div className="grid grid-cols-4 gap-2">
             {accentOptions.map((option) => (
               <button
                 key={option.value}
                 type="button"
                 onClick={() => setAccent(option.value)}
-                className={`flex flex-col items-center justify-center rounded-2xl border p-2.5 transition ${
-                  accent === option.value
-                    ? "border-[var(--accent)] bg-[var(--accent)]/10"
-                    : "border-[var(--border-color)] bg-[var(--surface-2)] hover:border-[var(--accent)]/40"
+                className={`rounded-[1rem] border p-2.5 text-center transition ${
+                  accent === option.value ? "border-[var(--accent)] bg-[var(--accent)]/10" : "border-white/10 bg-white/[0.03]"
                 }`}
               >
-                <span className={`mb-1.5 block h-5 w-5 rounded-full shadow-inner ${option.className}`} />
-                <span className="text-[10px] font-black">{option.label}</span>
+                <span className={`mx-auto mb-2 block h-5 w-5 rounded-full ${option.className}`} />
+                <span className="text-[11px] font-bold">{option.label}</span>
               </button>
             ))}
           </div>
         </section>
 
-        <section>
-          <p className="mb-3 text-xs font-black text-[var(--text-muted)] uppercase tracking-wider">كثافة الواجهة</p>
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => setDensity("comfortable")}
-              className={`rounded-2xl border p-3 text-center text-xs font-black transition ${
-                density === "comfortable"
-                  ? "border-[var(--accent)] bg-[var(--accent)]/10"
-                  : "border-[var(--border-color)] bg-[var(--surface-2)] hover:border-[var(--accent)]/40"
-              }`}
-            >
-              مريحة
-            </button>
-            <button
-              type="button"
-              onClick={() => setDensity("compact")}
-              className={`rounded-2xl border p-3 text-center text-xs font-black transition ${
-                density === "compact"
-                  ? "border-[var(--accent)] bg-[var(--accent)]/10"
-                  : "border-[var(--border-color)] bg-[var(--surface-2)] hover:border-[var(--accent)]/40"
-              }`}
-            >
-              مضغوطة
-            </button>
-            <button
-              type="button"
-              onClick={() => setDensity("ultra-compact")}
-              className={`rounded-2xl border p-3 text-center text-[11px] font-black transition ${
-                density === "ultra-compact"
-                  ? "border-[var(--accent)] bg-[var(--accent)]/10"
-                  : "border-[var(--border-color)] bg-[var(--surface-2)] hover:border-[var(--accent)]/40"
-              }`}
-            >
-              شديدة الضغط
-            </button>
-          </div>
+        <section className="grid grid-cols-2 gap-3">
+          <ControlGroup title="الكثافة">
+            {[
+              { value: "comfortable", label: "مريح" },
+              { value: "compact", label: "مضغوط" },
+              { value: "ultra-compact", label: "شديد" },
+            ].map((option) => (
+              <MiniToggle
+                key={option.value}
+                active={density === option.value}
+                onClick={() => setDensity(option.value as typeof density)}
+                label={option.label}
+              />
+            ))}
+          </ControlGroup>
+
+          <ControlGroup title="حجم الخط">
+            {[
+              { value: "sm", label: "صغير" },
+              { value: "md", label: "قياسي" },
+              { value: "lg", label: "كبير" },
+            ].map((option) => (
+              <MiniToggle
+                key={option.value}
+                active={fontScale === option.value}
+                onClick={() => setFontScale(option.value as typeof fontScale)}
+                label={option.label}
+              />
+            ))}
+          </ControlGroup>
         </section>
 
-        <section className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <p className="mb-3 text-xs font-black text-[var(--text-muted)] uppercase tracking-wider">شريط التنقل</p>
-            <div className="grid gap-2">
-              {[
-                { value: "top", label: "أعلى الصفحة" },
-                { value: "bottom", label: "أسفل الصفحة" },
-                { value: "auto", label: "تلقائي" },
-              ].map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => setTopBarMode(option.value as typeof topBarMode)}
-                  className={`rounded-xl border p-2.5 text-center text-xs font-black transition ${
-                    topBarMode === option.value
-                      ? "border-[var(--accent)] bg-[var(--accent)]/10"
-                      : "border-[var(--border-color)] bg-[var(--surface-2)] hover:bg-[var(--surface-3)]"
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          </div>
+        <section className="grid grid-cols-2 gap-3">
+          <ControlGroup title="وضع التخطيط">
+            {layoutOptions.map((option) => (
+              <MiniToggle
+                key={option.value}
+                active={layoutMode === option.value}
+                onClick={() => setLayoutMode(option.value)}
+                label={option.label}
+              />
+            ))}
+          </ControlGroup>
 
-          <div>
-            <p className="mb-3 text-xs font-black text-[var(--text-muted)] uppercase tracking-wider">خيارات إضافية</p>
-            <div className="grid gap-2">
-              <button
-                type="button"
-                onClick={() => setTopBarFixed(!topBarFixed)}
-                className={`rounded-xl border p-2.5 text-center text-xs font-black transition ${
-                  topBarFixed
-                    ? "border-[var(--accent)] bg-[var(--accent)]/10"
-                    : "border-[var(--border-color)] bg-[var(--surface-2)] hover:bg-[var(--surface-3)]"
-                }`}
-              >
-                {topBarFixed ? "الهيدر ثابت أثناء التمرير" : "الهيدر غير ثابت"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setAnimationsEnabled(!animationsEnabled)}
-                className={`rounded-xl border p-2.5 text-center text-xs font-black transition ${
-                  animationsEnabled
-                    ? "border-[var(--accent)] bg-[var(--accent)]/10"
-                    : "border-[var(--border-color)] bg-[var(--surface-2)] hover:bg-[var(--surface-3)]"
-                }`}
-              >
-                {animationsEnabled ? "الحركة مفعلة" : "الحركة معطلة"}
-              </button>
-            </div>
-          </div>
+          <ControlGroup title="استدارة البطاقات">
+            {radiusOptions.map((option) => (
+              <MiniToggle
+                key={option.value}
+                active={cardRadius === option.value}
+                onClick={() => setCardRadius(option.value)}
+                label={option.label}
+              />
+            ))}
+          </ControlGroup>
+        </section>
+
+        <section className="grid grid-cols-2 gap-3">
+          <ControlGroup title="شدة الوهج">
+            {glowOptions.map((option) => (
+              <MiniToggle
+                key={option.value}
+                active={glowIntensity === option.value}
+                onClick={() => setGlowIntensity(option.value)}
+                label={option.label}
+              />
+            ))}
+          </ControlGroup>
+
+          <ControlGroup title="أسلوب اللوحات">
+            {[
+              { value: "floating", label: "عائم" },
+              { value: "panel", label: "ممتد" },
+            ].map((option) => (
+              <MiniToggle
+                key={option.value}
+                active={sidebarStyle === option.value}
+                onClick={() => setSidebarStyle(option.value as typeof sidebarStyle)}
+                label={option.label}
+              />
+            ))}
+          </ControlGroup>
+        </section>
+
+        <section className="grid grid-cols-2 gap-3">
+          <ControlGroup title="نمط الهيدر">
+            {[
+              { value: "glass", label: "Glass" },
+              { value: "solid", label: "Solid" },
+            ].map((option) => (
+              <MiniToggle
+                key={option.value}
+                active={headerStyle === option.value}
+                onClick={() => setHeaderStyle(option.value as typeof headerStyle)}
+                label={option.label}
+              />
+            ))}
+          </ControlGroup>
+
+          <ControlGroup title="خيارات عامة">
+            <MiniToggle active={topBarFixed} onClick={() => setTopBarFixed(!topBarFixed)} label={topBarFixed ? "هيدر ثابت" : "هيدر حر"} />
+            <MiniToggle active={animationsEnabled} onClick={() => setAnimationsEnabled(!animationsEnabled)} label={animationsEnabled ? "الحركة مفعلة" : "الحركة معطلة"} />
+          </ControlGroup>
         </section>
       </div>
     </div>
+  );
+}
+
+function ControlGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-[1.1rem] border border-white/10 bg-white/[0.03] p-3">
+      <p className="mb-2 text-[11px] font-black text-[var(--text-muted)]">{title}</p>
+      <div className="grid gap-2">{children}</div>
+    </div>
+  );
+}
+
+function MiniToggle({
+  active,
+  onClick,
+  label,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-[0.95rem] border px-3 py-2 text-xs font-bold transition ${
+        active ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text-primary)]" : "border-white/10 bg-white/[0.02] text-[var(--text-soft)]"
+      }`}
+    >
+      {label}
+    </button>
   );
 }

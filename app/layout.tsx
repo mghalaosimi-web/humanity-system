@@ -18,18 +18,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "نظام المؤسسة الإنسانية",
-  description:
-    "نظام مؤسسي إنساني لإدارة الحالات المرضية والإنسانية والسجناء والعلاجات والاعتمادات المالية.",
-  applicationName: "نظام المؤسسة الإنسانية",
+  title: "M.GH.AL ERP",
+  description: "نظام إنساني وطبي متكامل لإدارة المرضى والسجناء والصيدلية والمالية والتقارير.",
+  applicationName: "M.GH.AL ERP",
   manifest: "/manifest.json",
-  keywords: [
-    "humanity-system",
-    "نظام المؤسسة الإنسانية",
-    "Prisma",
-    "Next.js",
-    "PWA",
-  ],
+  keywords: ["M.GH.AL ERP", "الإنسانية تجمعنا", "Next.js", "Prisma", "PWA"],
   icons: {
     icon: [
       { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
@@ -45,11 +38,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="ar"
-      dir="rtl"
-      className={`${cairo.variable} ${geistMono.variable} h-full scroll-smooth`}
-    >
+    <html lang="ar" dir="rtl" className={`${cairo.variable} ${geistMono.variable} h-full scroll-smooth`}>
       <head>
         <meta charSet="UTF-8" />
       </head>

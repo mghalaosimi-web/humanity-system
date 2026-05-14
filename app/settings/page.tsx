@@ -6,170 +6,86 @@ import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
 import { useToast } from "@/components/feedback/toast-provider";
 import ProtectedPage from "@/components/layout/protected-page";
+import { useTheme } from "@/components/theme/theme-provider";
 import { canUserPerform } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
 
-const SETTINGS_CACHE_KEY = "settings_page_cache_v1";
-const SETTINGS_CACHE_TTL_MS = 5 * 60 * 1000;
-const PRINT_SETTINGS_CACHE_KEY = "print_settings_cache";
-
-function persistSettingsCache(values: Record<string, string | number | boolean>) {
-  try {
-    sessionStorage.setItem(
-      SETTINGS_CACHE_KEY,
-      JSON.stringify({ values, cachedAt: Date.now() }),
-    );
-  } catch {
-    // ignore cache write failure
-  }
-}
-
-function readSettingsCache() {
-  try {
-    const cached = sessionStorage.getItem(SETTINGS_CACHE_KEY);
-    if (!cached) {
-      return null;
-    }
-
-    const parsed = JSON.parse(cached) as {
-      values?: Record<string, string | number | boolean>;
-      cachedAt?: number;
-    };
-
-    if (parsed.values && parsed.cachedAt && Date.now() - parsed.cachedAt < SETTINGS_CACHE_TTL_MS) {
-      return parsed.values;
-    }
-  } catch {
-    // ignore cache read failure
-  }
-
-  return null;
-}
-
-const SETTING_GROUPS = [
-  { id: "general", label: "بيانات المؤسسة" },
-  { id: "identity", label: "الهوية والشعار" },
-  { id: "print", label: "الطباعة والفواتير" },
-  { id: "reports", label: "التقارير" },
-  { id: "finance", label: "المالية" },
-  { id: "pharmacy", label: "الصيدلية" },
-  { id: "private", label: "الحالات الخاصة" },
-  { id: "security", label: "الأمان والجلسات" },
-  { id: "notifications", label: "الإشعارات" },
-  { id: "system", label: "النسخ الاحتياطي" },
-];
-
-type SettingSchema = {
+type SettingType = "string" | "number" | "boolean";
+type SettingRecord = {
   key: string;
-  label: string;
-  description: string;
-  type: "string" | "number" | "boolean";
+  value: string;
+  type: SettingType;
+  group?: string;
 };
 
-const DEFAULT_SETTINGS_MAP: Record<string, SettingSchema[]> = {
-  general: [
-    { key: "system_name", label: "اسم النظام", description: "الاسم الظاهر داخل النظام.", type: "string" },
-    { key: "organization_name", label: "اسم المؤسسة", description: "الاسم الرسمي للمؤسسة.", type: "string" },
-    { key: "contact_phone", label: "هاتف التواصل", description: "الرقم المعتمد في التواصل.", type: "string" },
-    { key: "address", label: "العنوان الرئيسي", description: "العنوان الفعلي للمقر الرئيسي.", type: "string" },
-  ],
-  identity: [
-    { key: "logo_url", label: "مسار الشعار (URL)", description: "رابط لصورة الشعار لعرضه في النظام.", type: "string" },
-    { key: "theme", label: "الوضع", description: "ثيم النظام الحالي (فاتح/مظلم).", type: "string" },
-    { key: "primary_color", label: "اللون الرئيسي", description: "لون الهوية الأساسية (Hex code).", type: "string" },
-  ],
-  print: [
-    { key: "print_header_text", label: "ترويسة الطباعة", description: "النص الذي يظهر في أعلى التقارير.", type: "string" },
-    { key: "stamp_url", label: "مسار الختم (URL)", description: "رابط لصورة الختم الرسمي للطباعة.", type: "string" },
-    { key: "signature_url", label: "مسار التوقيع (URL)", description: "رابط لصورة التوقيع الافتراضي.", type: "string" },
-    { key: "reference_format", label: "تنسيق الرقم المرجعي", description: "مثال: REP-YYYY-MM-DD", type: "string" },
-  ],
-  reports: [
-    { key: "default_report_period", label: "الفترة الافتراضية", description: "الفترة الزمنية الافتراضية عند فتح التقارير.", type: "string" },
-    { key: "hide_empty_sections", label: "إخفاء الأقسام الفارغة", description: "عدم طباعة الأقسام التي لا تحتوي على بيانات.", type: "boolean" },
-  ],
-  finance: [
-    { key: "default_currency", label: "العملة الافتراضية", description: "عملة التقارير والسجلات المالية.", type: "string" },
-    { key: "max_case_limit", label: "الحد الأعلى للحالة", description: "سقف افتراضي للملفات الطبية.", type: "number" },
-    { key: "warning_percentage", label: "نسبة التنبيه", description: "متى يظهر تنبيه قبل نفاد الاعتماد.", type: "number" },
-  ],
-  pharmacy: [
-    { key: "enable_expiry_alert", label: "تنبيه الصلاحية", description: "تفعيل تنبيهات قرب الانتهاء.", type: "boolean" },
-    { key: "expiry_alert_days", label: "أيام التنبيه", description: "عدد الأيام قبل انتهاء الصلاحية.", type: "number" },
-    { key: "enable_low_stock_alert", label: "تنبيه المخزون", description: "تنبيه عند انخفاض المخزون.", type: "boolean" },
-  ],
-  private: [
-    { key: "enable_private_dispense", label: "تفعيل الحالات الخاصة", description: "إظهار قسم الحالات الخاصة للمالك.", type: "boolean" },
-    { key: "hide_private_from_reports", label: "عزل عن التقارير", description: "إخفاء مالية الحالات الخاصة من التقارير العامة.", type: "boolean" },
-  ],
-  security: [
-    { key: "maintenance_mode", label: "وضع الصيانة", description: "إيقاف الاستخدام العام للموظفين أثناء التحديثات.", type: "boolean" },
-    { key: "enable_audit_log", label: "تفعيل سجل النشاط", description: "تسجيل جميع الحركات لغرض التدقيق.", type: "boolean" },
-    { key: "session_timeout_minutes", label: "مهلة الجلسة (دقائق)", description: "إغلاق الجلسة تلقائياً بعد مدة من الخمول.", type: "number" },
-  ],
-  notifications: [
-    { key: "enable_notifications", label: "تفعيل الإشعارات", description: "تشغيل التنبيهات العامة للنظام.", type: "boolean" },
-    { key: "enable_email_notifications", label: "إشعارات البريد", description: "إرسال ملخصات وتقارير عبر البريد.", type: "boolean" },
-  ],
-  system: [
-    { key: "enable_backup", label: "النسخ التلقائي", description: "إدارة النسخ الاحتياطي التلقائي.", type: "boolean" },
-  ],
+const groupLabels: Record<string, string> = {
+  general: "البيانات العامة",
+  identity: "الهوية والشعار",
+  print: "الطباعة",
+  reports: "التقارير",
+  finance: "المالية",
+  pharmacy: "الصيدلية",
+  private: "الحالات الخاصة",
+  security: "الأمان والجلسات",
+  notifications: "الإشعارات",
+  system: "النظام والنسخ",
+};
+
+const settingMeta: Record<string, { label: string; description: string }> = {
+  system_name: { label: "اسم النظام", description: "الاسم الظاهر في الواجهة وشاشات الاستخدام." },
+  organization_name: { label: "اسم المؤسسة", description: "اسم الجهة المالكة للنظام." },
+  contact_phone: { label: "هاتف التواصل", description: "رقم الاتصال الرسمي." },
+  address: { label: "العنوان", description: "العنوان الإداري للمؤسسة." },
+  logo_url: { label: "رابط الشعار", description: "صورة الشعار الرسمية للنظام." },
+  theme: { label: "الثيم الافتراضي", description: "ثيم التشغيل الرئيسي للنظام." },
+  primary_color: { label: "اللون الرئيسي", description: "لون الهوية الأساسي." },
+  print_header_text: { label: "ترويسة الطباعة", description: "النص أعلى التقارير والمطبوعات." },
+  stamp_url: { label: "رابط الختم", description: "صورة ختم المؤسسة." },
+  signature_url: { label: "رابط التوقيع", description: "صورة التوقيع الافتراضي." },
+  reference_format: { label: "تنسيق الرقم المرجعي", description: "صيغة الأرقام المرجعية والمستندات." },
+  default_report_period: { label: "الفترة الافتراضية", description: "الفترة المستخدمة عند فتح التقارير." },
+  hide_empty_sections: { label: "إخفاء الأقسام الفارغة", description: "إخفاء أجزاء التقرير التي لا تحتوي بيانات." },
+  default_currency: { label: "العملة الافتراضية", description: "العملة المستخدمة في السجلات والتقارير." },
+  max_case_limit: { label: "السقف الأعلى للحالة", description: "الحد الأعلى الافتراضي للملفات الطبية." },
+  warning_percentage: { label: "نسبة التنبيه", description: "نسبة ظهور التنبيه قبل تجاوز السقف." },
+  enable_expiry_alert: { label: "تنبيه الصلاحية", description: "تنبيهات قرب انتهاء الصلاحية للأدوية." },
+  expiry_alert_days: { label: "أيام تنبيه الصلاحية", description: "عدد الأيام قبل الانتهاء." },
+  enable_low_stock_alert: { label: "تنبيه المخزون", description: "التنبيه عند انخفاض المخزون." },
+  maintenance_mode: { label: "وضع الصيانة", description: "تعليق الوصول العام أثناء التحديثات." },
+  enable_audit_log: { label: "سجل التدقيق", description: "تسجيل عمليات المستخدمين لأغراض المتابعة." },
+  session_timeout_minutes: { label: "مهلة الجلسة", description: "إنهاء الجلسة بعد فترة الخمول." },
+  enable_notifications: { label: "الإشعارات", description: "تشغيل الإشعارات العامة." },
+  enable_email_notifications: { label: "إشعارات البريد", description: "إرسال الإشعارات عبر البريد الإلكتروني." },
+  enable_backup: { label: "النسخ الاحتياطي", description: "تشغيل النسخ الاحتياطي للنظام." },
 };
 
 export default function SettingsPage() {
   const toast = useToast();
   const { user } = useCurrentUser();
-  const [activeTab, setActiveTab] = useState("general");
+  const appearance = useTheme();
+  const [activeGroup, setActiveGroup] = useState("general");
   const [loading, setLoading] = useState(true);
   const [savingKey, setSavingKey] = useState("");
   const [error, setError] = useState("");
-  const [localValues, setLocalValues] = useState<Record<string, string | number | boolean>>({});
+  const [settings, setSettings] = useState<SettingRecord[]>([]);
   const [confirmBackup, setConfirmBackup] = useState(false);
   const [backupRunning, setBackupRunning] = useState(false);
 
   const canUpdateSettings = !!user && canUserPerform(user, "settings", "update");
   const canCreateSettings = !!user && canUserPerform(user, "settings", "create");
 
-  const currentSettings = DEFAULT_SETTINGS_MAP[activeTab] || [];
-
-  useEffect(() => {
-    void fetchSettings();
-  }, []);
-
   const fetchSettings = async () => {
-    const cachedValues = readSettingsCache();
-    if (cachedValues) {
-      setLocalValues(cachedValues);
-      setLoading(false);
-      return;
-    }
-
     setLoading(true);
     setError("");
 
     try {
-      const res = await fetch("/api/settings");
-      const data = (await res.json()) as {
-        data?: Array<{ key: string; value: string; type: "string" | "number" | "boolean" }>;
-        error?: string;
-      };
-
-      if (!res.ok) {
-        throw new Error(data.error || "تعذر تحميل الإعدادات.");
+      const response = await fetch("/api/settings", { cache: "no-store" });
+      const payload = (await response.json().catch(() => ({}))) as { data?: SettingRecord[]; error?: string };
+      if (!response.ok) {
+        throw new Error(payload.error || "تعذر تحميل الإعدادات.");
       }
 
-      const settingsMap: Record<string, string | number | boolean> = {};
-      (data.data ?? []).forEach((setting) => {
-        if (setting.type === "boolean") {
-          settingsMap[setting.key] = setting.value === "true";
-        } else if (setting.type === "number") {
-          settingsMap[setting.key] = Number(setting.value || 0);
-        } else {
-          settingsMap[setting.key] = setting.value;
-        }
-      });
-      setLocalValues(settingsMap);
-      persistSettingsCache(settingsMap);
+      setSettings(Array.isArray(payload.data) ? payload.data : []);
     } catch (fetchError) {
       setError(fetchError instanceof Error ? fetchError.message : "تعذر تحميل الإعدادات.");
     } finally {
@@ -177,34 +93,73 @@ export default function SettingsPage() {
     }
   };
 
-  const handleSave = async (key: string, type: SettingSchema["type"], group: string) => {
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void fetchSettings();
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  const groupedSettings = useMemo(() => {
+    const result = new Map<string, SettingRecord[]>();
+    settings.forEach((setting) => {
+      const group = setting.group || inferGroup(setting.key);
+      const groupItems = result.get(group) ?? [];
+      groupItems.push(setting);
+      result.set(group, groupItems);
+    });
+    return result;
+  }, [settings]);
+
+  const visibleGroups = useMemo(() => {
+    const keys = Array.from(groupedSettings.keys());
+    return keys.length ? keys : Object.keys(groupLabels);
+  }, [groupedSettings]);
+
+  const currentSettings = groupedSettings.get(activeGroup) ?? [];
+
+  const updateSettingValue = (key: string, nextValue: string | boolean) => {
+    setSettings((current) =>
+      current.map((setting) => {
+        if (setting.key !== key) return setting;
+        return {
+          ...setting,
+          value: typeof nextValue === "boolean" ? String(nextValue) : nextValue,
+        };
+      }),
+    );
+  };
+
+  const handleSave = async (setting: SettingRecord) => {
     if (!canUpdateSettings) {
-      toast.error("ليس لديك صلاحية للتعديل");
+      toast.error("ليست لديك صلاحية التعديل");
       return;
     }
 
-    setSavingKey(key);
+    setSavingKey(setting.key);
+
     try {
-      const value = localValues[key];
-      const res = await fetch(`/api/settings/${key}`, {
+      const response = await fetch(`/api/settings/${setting.key}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ value, type, group }),
+        body: JSON.stringify({
+          value: setting.value,
+          type: setting.type,
+          group: setting.group || inferGroup(setting.key),
+        }),
       });
 
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) {
-        throw new Error(data.error || "فشل حفظ الإعداد.");
+      const payload = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) {
+        throw new Error(payload.error || "تعذر حفظ الإعداد.");
       }
 
-      persistSettingsCache({ ...localValues, [key]: value });
-      sessionStorage.removeItem(PRINT_SETTINGS_CACHE_KEY);
       toast.success("تم حفظ الإعداد", "تم تحديث القيمة بنجاح.");
     } catch (saveError) {
-      toast.error(
-        "فشل الحفظ",
-        saveError instanceof Error ? saveError.message : "تعذر حفظ الإعداد.",
-      );
+      toast.error("فشل الحفظ", saveError instanceof Error ? saveError.message : "تعذر حفظ الإعداد.");
     } finally {
       setSavingKey("");
     }
@@ -213,171 +168,203 @@ export default function SettingsPage() {
   const handleCreateBackup = async () => {
     setBackupRunning(true);
     try {
-      const res = await fetch("/api/backup", { method: "POST" });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) {
-        throw new Error(data.error || "تعذر إنشاء النسخة الاحتياطية.");
+      const response = await fetch("/api/backup", { method: "POST" });
+      const payload = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) {
+        throw new Error(payload.error || "تعذر إنشاء النسخة الاحتياطية.");
       }
 
       toast.success("تم إنشاء النسخة الاحتياطية", "اكتملت العملية بنجاح.");
     } catch (backupError) {
-      toast.error(
-        "فشل النسخ الاحتياطي",
-        backupError instanceof Error ? backupError.message : "تعذر إنشاء النسخة الاحتياطية.",
-      );
+      toast.error("فشل النسخ الاحتياطي", backupError instanceof Error ? backupError.message : "تعذر إنشاء النسخة الاحتياطية.");
     } finally {
       setBackupRunning(false);
       setConfirmBackup(false);
     }
   };
 
-  const systemActions = useMemo(
-    () => [
-      {
-        label: "إنشاء نسخة احتياطية",
-        description: "ينشئ نسخة احتياطية فورية من النظام.",
-        action: () => setConfirmBackup(true),
-        visible: canCreateSettings,
-      },
-      {
-        label: "استعادة نسخة",
-        description: "هذه العملية تتطلب تدخل الدعم الفني لتفادي تعارض الجلسات الحية.",
-        action: () =>
-          toast.info(
-            "استعادة النسخة تحتاج دعمًا فنيًا",
-            "تواصل مع الدعم الفني لتنفيذ الاستعادة بأمان.",
-          ),
-        visible: canUpdateSettings,
-      },
-    ],
-    [canCreateSettings, canUpdateSettings, toast],
-  );
-
   return (
     <ProtectedPage section="settings">
       <div className="page-shell space-y-3">
-        <section className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h1 className="text-xl font-black md:text-3xl">������� ������</h1>
-            <p className="mt-1 text-xs text-[var(--text-muted)] compact-clamp-1">����� ����� �������� ������ ����������.</p>
+        <section className="hero-panel">
+          <p className="text-[10px] font-black uppercase tracking-[0.28em] text-[var(--accent)]">Settings</p>
+          <h1 className="mt-1 text-lg font-black">مركز الإعدادات والمظهر</h1>
+          <p className="mt-2 text-[12px] leading-6 text-[var(--text-muted)]">
+            إدارة مظهر النظام والإعدادات التشغيلية من نفس الواجهة مع تطبيق التغييرات بصريًا بشكل فوري.
+          </p>
+        </section>
+
+        <section className="grid gap-3 xl:grid-cols-[1.05fr_0.95fr]">
+          <div className="glass-panel space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-[0.24em] text-[#F6D58A]">Appearance</p>
+                <h2 className="text-base font-black">إعدادات الشكل</h2>
+              </div>
+              <button type="button" onClick={appearance.resetAppearance} className="text-xs font-black text-[var(--accent)]">
+                إعادة الضبط
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { label: "Premium Mode", active: appearance.theme === "premium", onClick: () => appearance.setThemeName("premium") },
+                { label: "Medical Mode", active: appearance.theme === "medical", onClick: () => appearance.setThemeName("medical") },
+                { label: "Midnight Mode", active: appearance.theme === "midnight", onClick: () => appearance.setThemeName("midnight") },
+                { label: "Royal Gold", active: appearance.theme === "royal-gold", onClick: () => appearance.setThemeName("royal-gold") },
+              ].map((item) => (
+                <button key={item.label} type="button" onClick={item.onClick} className={`rounded-[1rem] border px-3 py-3 text-sm font-black ${item.active ? "border-[var(--accent)] bg-[var(--accent)]/10" : "border-white/10 bg-white/[0.03]"}`}>
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <SelectCard
+                title="الكثافة"
+                value={appearance.density}
+                options={[
+                  { value: "comfortable", label: "مريح" },
+                  { value: "compact", label: "مضغوط" },
+                  { value: "ultra-compact", label: "شديد" },
+                ]}
+                onSelect={(value) => appearance.setDensity(value as typeof appearance.density)}
+              />
+              <SelectCard
+                title="الاستدارة"
+                value={appearance.cardRadius}
+                options={[
+                  { value: "soft", label: "ناعم" },
+                  { value: "rounded", label: "متوازن" },
+                  { value: "pill", label: "فاخر" },
+                ]}
+                onSelect={(value) => appearance.setCardRadius(value as typeof appearance.cardRadius)}
+              />
+              <SelectCard
+                title="الوهج"
+                value={appearance.glowIntensity}
+                options={[
+                  { value: "low", label: "هادئ" },
+                  { value: "medium", label: "متوسط" },
+                  { value: "high", label: "قوي" },
+                ]}
+                onSelect={(value) => appearance.setGlowIntensity(value as typeof appearance.glowIntensity)}
+              />
+              <SelectCard
+                title="الخط"
+                value={appearance.fontScale}
+                options={[
+                  { value: "sm", label: "صغير" },
+                  { value: "md", label: "قياسي" },
+                  { value: "lg", label: "كبير" },
+                ]}
+                onSelect={(value) => appearance.setFontScale(value as typeof appearance.fontScale)}
+              />
+            </div>
+          </div>
+
+          <div className="glass-panel space-y-3">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[0.24em] text-[var(--accent)]">System</p>
+              <h2 className="text-base font-black">حالة النظام</h2>
+            </div>
+
+            <StatusRow label="صلاحية التعديل" value={canUpdateSettings ? "متاحة" : "غير متاحة"} />
+            <StatusRow label="صلاحية النسخ" value={canCreateSettings ? "متاحة" : "غير متاحة"} />
+            <StatusRow label="نمط الهيدر" value={appearance.headerStyle === "glass" ? "زجاجي" : "صلب"} />
+            <StatusRow label="أسلوب اللوحات" value={appearance.sidebarStyle === "floating" ? "عائم" : "لوحي"} />
+
+            <button
+              type="button"
+              onClick={() => setConfirmBackup(true)}
+              disabled={!canCreateSettings}
+              className="w-full rounded-[1rem] border border-[var(--accent)]/20 bg-[var(--accent)]/10 px-4 py-3 text-sm font-black text-[var(--text-primary)] disabled:opacity-50"
+            >
+              إنشاء نسخة احتياطية
+            </button>
           </div>
         </section>
 
-        <section className="flex overflow-x-auto no-scrollbar gap-2 pb-1">
-          {SETTING_GROUPS.map((group) => (
+        <section className="flex gap-2 overflow-x-auto pb-1 compact-chip-row">
+          {visibleGroups.map((group) => (
             <button
-              key={group.id}
+              key={group}
               type="button"
-              onClick={() => setActiveTab(group.id)}
-              className={`shrink-0 rounded-[1rem] px-4 py-1.5 text-[10px] font-black transition ${
-                activeTab === group.id
-                  ? "bg-[var(--accent)] text-slate-950"
-                  : "border border-[var(--border-color)] bg-[var(--surface-2)] hover:bg-[var(--surface-3)]"
-              }`}
+              onClick={() => setActiveGroup(group)}
+              className={`shrink-0 rounded-full px-4 py-2 text-[11px] font-black ${activeGroup === group ? "bg-[var(--accent)] text-[#04101B]" : "border border-white/10 bg-white/[0.03] text-[var(--text-soft)]"}`}
             >
-              {group.label}
+              {groupLabels[group] ?? group}
             </button>
           ))}
         </section>
 
-        {loading ? <LoadingBlock label="جارٍ تحميل الإعدادات..." /> : null}
-
-        {error ? (
-          <div className="rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-200">
-            {error}
-          </div>
-        ) : null}
+        {loading ? <LoadingBlock label="جاري تحميل الإعدادات..." /> : null}
+        {error ? <div className="rounded-[1rem] border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-300">{error}</div> : null}
 
         {!loading && !error ? (
-          <section className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
-            <div className="space-y-4">
-              {currentSettings.length === 0 ? (
-                <EmptyState
-                  title="لا توجد إعدادات لهذا القسم"
-                  description="لم تُعرّف إعدادات لهذا القسم بعد."
-                />
-              ) : (
-                currentSettings.map((setting) => (
-                  <div
-                    key={setting.key}
-                    className="glass-panel rounded-[1.75rem] p-5"
-                  >
-                    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                      <div className="min-w-0 flex-1">
-                        <h2 className="text-xl font-black">{setting.label}</h2>
-                        <p className="mt-2 text-sm leading-7 text-[var(--muted)]">
-                          {setting.description}
-                        </p>
-                        <code className="mt-2 block text-xs text-[var(--muted)]">{setting.key}</code>
-                      </div>
+          <section className="glass-panel space-y-3">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[0.24em] text-[var(--accent)]">{groupLabels[activeGroup] ?? activeGroup}</p>
+              <h2 className="text-base font-black">الإعدادات التفصيلية</h2>
+            </div>
 
-                      <div className="w-full lg:w-72">
-                        {setting.type === "boolean" ? (
-                          <button
-                            type="button"
-                            disabled={!canUpdateSettings || savingKey === setting.key}
-                            onClick={() => {
-                              const nextValue = !localValues[setting.key];
-                              setLocalValues((current) => ({ ...current, [setting.key]: nextValue }));
-                              void handleSave(setting.key, setting.type, activeTab);
-                            }}
-                            className={`flex h-12 w-24 items-center rounded-full p-1 transition disabled:opacity-60 ${
-                              localValues[setting.key] ? "bg-[var(--accent)]" : "bg-slate-700"
-                            }`}
-                          >
-                            <span
-                              className={`h-10 w-10 rounded-full bg-white transition ${
-                                localValues[setting.key] ? "translate-x-12" : "translate-x-0"
-                              }`}
+            {currentSettings.length ? (
+              <div className="space-y-3">
+                {currentSettings.map((setting) => {
+                  const meta = settingMeta[setting.key] ?? {
+                    label: setting.key.replaceAll("_", " "),
+                    description: "إعداد عام مرتبط بهذه الوحدة.",
+                  };
+
+                  const checked = setting.value === "true";
+
+                  return (
+                    <div key={setting.key} className="rounded-[1.1rem] border border-white/10 bg-white/[0.03] p-4">
+                      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                        <div className="min-w-0 flex-1 text-right">
+                          <h3 className="text-sm font-black">{meta.label}</h3>
+                          <p className="mt-1 text-[12px] leading-6 text-[var(--text-muted)]">{meta.description}</p>
+                          <code className="mt-1 block text-[10px] text-[var(--text-muted)]">{setting.key}</code>
+                        </div>
+
+                        <div className="w-full lg:w-72">
+                          {setting.type === "boolean" ? (
+                            <button
+                              type="button"
+                              disabled={!canUpdateSettings || savingKey === setting.key}
+                              onClick={() => {
+                                const nextValue = !checked;
+                                updateSettingValue(setting.key, nextValue);
+                                void handleSave({ ...setting, value: String(nextValue) });
+                              }}
+                              className={`flex h-12 w-24 items-center rounded-full p-1 transition disabled:opacity-60 ${checked ? "bg-[var(--accent)]" : "bg-slate-700"}`}
+                            >
+                              <span className={`h-10 w-10 rounded-full bg-white transition ${checked ? "translate-x-12" : "translate-x-0"}`} />
+                            </button>
+                          ) : (
+                            <input
+                              type={setting.type === "number" ? "number" : "text"}
+                              value={setting.value}
+                              disabled={!canUpdateSettings}
+                              onChange={(event) => updateSettingValue(setting.key, event.target.value)}
+                              onBlur={() => {
+                                const currentSetting = settings.find((item) => item.key === setting.key);
+                                if (currentSetting) {
+                                  void handleSave(currentSetting);
+                                }
+                              }}
+                              className="field-control disabled:opacity-60"
                             />
-                          </button>
-                        ) : (
-                          <input
-                            type={setting.type === "number" ? "number" : "text"}
-                            value={String(localValues[setting.key] ?? "")}
-                            disabled={!canUpdateSettings}
-                            onChange={(event) =>
-                              setLocalValues((current) => ({
-                                ...current,
-                                [setting.key]:
-                                  setting.type === "number"
-                                    ? Number(event.target.value || 0)
-                                    : event.target.value,
-                              }))
-                            }
-                            onBlur={() => void handleSave(setting.key, setting.type, activeTab)}
-                            className="w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 outline-none transition focus:border-[var(--accent)]/60 disabled:opacity-60"
-                          />
-                        )}
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))
-              )}
-            </div>
-
-            <div className="space-y-3">
-              <div className="rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-1)] p-4 shadow-sm">
-                <h2 className="text-xs font-black text-[var(--text-primary)]">���� ��������</h2>
-                <div className="mt-3 grid gap-2">
-                  <StatusRow label="����� ���������" value={canUpdateSettings ? "�����" : "��� �����"} />
-                  <StatusRow label="������� ������" value={canCreateSettings ? "�����" : "��� �����"} />
-                </div>
+                  );
+                })}
               </div>
-              {activeTab === "system" ? (
-                <div className="rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-1)] p-4 shadow-sm">
-                  <h2 className="text-xs font-black text-[var(--text-primary)]">����� ������</h2>
-                  <div className="mt-3 space-y-2">
-                    {systemActions.filter((item) => item.visible).map((item) => (
-                      <button key={item.label} type="button" onClick={item.action} className="block w-full rounded-xl border border-[var(--border-color)] bg-[var(--surface-2)] p-3 text-right transition hover:border-[var(--accent)]/40 active:scale-95">
-                        <p className="text-[11px] font-black">{item.label}</p>
-                        <p className="mt-0.5 text-[9px] text-[var(--text-muted)]">{item.description}</p>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-            </div>
+            ) : (
+              <EmptyState title="لا توجد إعدادات في هذا القسم" description="قد لا يكون لهذا القسم إعدادات مخزنة بعد." />
+            )}
           </section>
         ) : null}
       </div>
@@ -396,12 +383,53 @@ export default function SettingsPage() {
   );
 }
 
+function inferGroup(key: string) {
+  if (key.includes("report")) return "reports";
+  if (key.includes("finance") || key.includes("currency") || key.includes("case_limit")) return "finance";
+  if (key.includes("pharmacy") || key.includes("stock") || key.includes("expiry")) return "pharmacy";
+  if (key.includes("notify")) return "notifications";
+  if (key.includes("session") || key.includes("audit") || key.includes("maintenance")) return "security";
+  if (key.includes("print") || key.includes("stamp") || key.includes("signature")) return "print";
+  if (key.includes("logo") || key.includes("theme") || key.includes("color")) return "identity";
+  if (key.includes("backup")) return "system";
+  return "general";
+}
+
 function StatusRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-2)] p-2">
-      <p className="text-[9px] text-[var(--text-muted)]">{label}</p>
-      <p className="mt-1 text-xs font-black">{value}</p>
+    <div className="rounded-[1rem] border border-white/10 bg-white/[0.03] p-3">
+      <p className="text-[10px] text-[var(--text-muted)]">{label}</p>
+      <p className="mt-1 text-sm font-black">{value}</p>
     </div>
   );
 }
 
+function SelectCard({
+  title,
+  value,
+  options,
+  onSelect,
+}: {
+  title: string;
+  value: string;
+  options: Array<{ value: string; label: string }>;
+  onSelect: (value: string) => void;
+}) {
+  return (
+    <div className="rounded-[1rem] border border-white/10 bg-white/[0.03] p-3">
+      <p className="mb-2 text-[11px] font-black text-[var(--text-muted)]">{title}</p>
+      <div className="grid gap-2">
+        {options.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => onSelect(option.value)}
+            className={`rounded-[0.9rem] px-3 py-2 text-xs font-bold ${value === option.value ? "bg-[var(--accent)]/12 text-[var(--text-primary)]" : "border border-white/10 bg-white/[0.02] text-[var(--text-soft)]"}`}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

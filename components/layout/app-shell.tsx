@@ -23,26 +23,21 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
     const currentValue = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
     const legacyValue = window.localStorage.getItem(LEGACY_SIDEBAR_STORAGE_KEY);
-
     return (currentValue ?? legacyValue) === "true";
   });
 
   useEffect(() => {
     window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(collapsed));
   }, [collapsed]);
+
   useEffect(() => {
-    const handleSessionError = (e: Event) => {
-      const customEvent = e as CustomEvent<string>;
+    const handleSessionError = (event: Event) => {
+      const customEvent = event as CustomEvent<string>;
       toast.info("فشل الاتصال", customEvent.detail);
     };
 
-    const handleDragOver = (e: DragEvent) => {
-      e.preventDefault();
-    };
-
-    const handleDrop = (e: DragEvent) => {
-      e.preventDefault();
-    };
+    const handleDragOver = (event: DragEvent) => event.preventDefault();
+    const handleDrop = (event: DragEvent) => event.preventDefault();
 
     window.addEventListener("session-error", handleSessionError);
     window.addEventListener("dragover", handleDragOver);
@@ -62,23 +57,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-[var(--app-bg)] text-[var(--text-primary)]">
       <div className="hidden md:grid md:min-h-screen md:grid-cols-[auto_1fr]">
-        <div className={`transition-[width] duration-300 ${collapsed ? "w-[80px]" : "w-[260px]"}`}>
-          <Sidebar
-            user={user}
-            collapsed={collapsed}
-            onToggleCollapse={() => setCollapsed((current) => !current)}
-            className="sticky top-0 h-screen"
-          />
+        <div className={`p-3 transition-[width] duration-300 ${collapsed ? "w-[96px]" : "w-[284px]"}`}>
+          <Sidebar user={user} collapsed={collapsed} onToggleCollapse={() => setCollapsed((current) => !current)} className="sticky top-3 h-[calc(100vh-1.5rem)] rounded-[1.6rem]" />
         </div>
         <div className="min-w-0">
           <TopHeader onOpenMobileMenu={() => setMobileMenuOpen(true)} />
-          <main className="app-content-stage min-h-[calc(100vh-5.5rem)] px-4 py-4 sm:px-6 xl:px-8">{children}</main>
+          <main className="app-content-stage min-h-[calc(100vh-5rem)] px-4 py-3 xl:px-6">{children}</main>
         </div>
       </div>
 
       <div className="md:hidden">
         <TopHeader onOpenMobileMenu={() => setMobileMenuOpen(true)} />
-        <main className="app-content-stage px-3 py-3 pb-[calc(var(--mobile-bottom-offset)+1rem)]">{children}</main>
+        <main className="app-content-stage px-2.5 py-2.5 pb-[calc(var(--mobile-bottom-offset)+0.75rem)]">{children}</main>
         <MobileBottomNav />
         <MobileMenuSheet open={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)}>
           <Sidebar

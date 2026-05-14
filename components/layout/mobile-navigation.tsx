@@ -4,12 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const TEXT = {
-  reports: "\u0627\u0644\u062a\u0642\u0627\u0631\u064a\u0631",
-  finance: "\u0627\u0644\u0645\u0627\u0644\u064a\u0629",
-  home: "\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629",
-  patients: "\u0627\u0644\u0645\u0631\u0636\u0649",
-  more: "\u0627\u0644\u0645\u0632\u064a\u062f",
-  closeMenu: "\u0625\u063a\u0644\u0627\u0642\u0020\u0627\u0644\u0642\u0627\u0626\u0645\u0629",
+  reports: "التقارير",
+  finance: "المالية",
+  home: "الرئيسية",
+  patients: "المرضى",
+  more: "المزيد",
+  closeMenu: "إغلاق القائمة",
 } as const;
 
 function isActivePath(pathname: string, href: string) {
@@ -17,15 +17,15 @@ function isActivePath(pathname: string, href: string) {
 }
 
 const mobileNavItems = [
-  { href: "/reports", label: TEXT.reports, icon: "reports" },
-  { href: "/finance", label: TEXT.finance, icon: "finance" },
   { href: "/", label: TEXT.home, icon: "home" },
   { href: "/patients", label: TEXT.patients, icon: "patients" },
+  { href: "/finance", label: TEXT.finance, icon: "finance" },
+  { href: "/reports", label: TEXT.reports, icon: "reports" },
   { href: "/activity", label: TEXT.more, icon: "more" },
 ] as const;
 
 function NavGlyph({ icon, active }: { icon: (typeof mobileNavItems)[number]["icon"]; active: boolean }) {
-  const className = `h-5 w-5 ${active ? "text-sky-400" : "text-[var(--text-muted)]"}`;
+  const className = `h-[1.15rem] w-[1.15rem] ${active ? "text-[var(--accent)]" : "text-[var(--text-muted)]"}`;
 
   if (icon === "home") {
     return (
@@ -79,31 +79,17 @@ export function MobileBottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[rgba(64,110,170,0.18)] bg-[rgba(5,13,24,0.92)] px-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.55rem)] pt-2 backdrop-blur-3xl md:hidden">
-      <div className="mx-auto flex h-[4.6rem] max-w-[30rem] items-center justify-between rounded-[1.45rem] border border-[rgba(64,110,170,0.16)] bg-[linear-gradient(180deg,rgba(9,18,33,0.96),rgba(6,17,31,0.98))] px-2 shadow-[0_-12px_32px_rgba(0,0,0,0.35)]">
+    <nav className="floating-mobile-nav md:hidden">
+      <div className="floating-mobile-nav__inner">
         {mobileNavItems.map((item) => {
           const active = isActivePath(pathname, item.href);
           return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1"
-            >
-              <span
-                className={`absolute inset-x-3 top-1 h-[2px] rounded-full transition ${
-                  active ? "bg-sky-400 shadow-[0_0_14px_rgba(56,189,248,0.8)]" : "bg-transparent"
-                }`}
-              />
-              <span
-                className={`grid h-9 w-9 place-items-center rounded-full transition ${
-                  active ? "bg-sky-400/12 shadow-[0_0_18px_rgba(56,189,248,0.16)]" : ""
-                }`}
-              >
+            <Link key={item.href} href={item.href} className="relative flex h-[4.25rem] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-[1rem]">
+              {active ? <span className="absolute inset-x-2 top-0.5 h-[2px] rounded-full bg-[var(--accent)] shadow-[0_0_16px_var(--accent-ring)]" /> : null}
+              <span className={`grid h-9 w-9 place-items-center rounded-full ${active ? "bg-[var(--accent)]/12 shadow-[0_0_18px_var(--accent-ring)]" : ""}`}>
                 <NavGlyph icon={item.icon} active={active} />
               </span>
-              <span className={`text-[10px] font-black ${active ? "text-sky-400" : "text-[var(--text-muted)]"}`}>
-                {item.label}
-              </span>
+              <span className={`text-[10px] font-black ${active ? "text-[var(--accent)]" : "text-[var(--text-muted)]"}`}>{item.label}</span>
             </Link>
           );
         })}
@@ -127,13 +113,8 @@ export function MobileMenuSheet({
 
   return (
     <div className="fixed inset-0 z-[100] md:hidden">
-      <button
-        type="button"
-        aria-label={TEXT.closeMenu}
-        onClick={onClose}
-        className="absolute inset-0 bg-[#020817]/60 backdrop-blur-sm"
-      />
-      <div className="absolute inset-y-0 right-0 flex w-[min(82vw,20rem)] flex-col overflow-hidden rounded-l-[1.75rem] border-l border-[rgba(64,110,170,0.18)] bg-[linear-gradient(180deg,rgba(8,17,31,0.98),rgba(5,13,24,0.98))] shadow-[0_28px_80px_rgba(0,0,0,0.58)]">
+      <button type="button" aria-label={TEXT.closeMenu} onClick={onClose} className="absolute inset-0 bg-[#020817]/70 backdrop-blur-sm" />
+      <div className="absolute inset-y-0 right-0 flex w-[min(84vw,20rem)] flex-col overflow-hidden rounded-l-[1.8rem] border-l border-white/10 bg-[linear-gradient(180deg,rgba(9,19,34,0.98),rgba(7,16,28,0.98))] shadow-[0_28px_80px_rgba(0,0,0,0.58)]">
         {children}
       </div>
     </div>

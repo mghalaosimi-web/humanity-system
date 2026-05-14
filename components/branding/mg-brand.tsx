@@ -8,33 +8,25 @@ type MgBrandProps = {
   subtitle?: string;
 };
 
-function HexMark() {
+function Monogram() {
   return (
-    <div className="brand-hex relative grid h-12 w-12 shrink-0 place-items-center">
-      <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full" aria-hidden="true">
+    <div className="relative grid h-12 w-12 shrink-0 place-items-center rounded-[18px] border border-[color:rgba(244,201,108,0.28)] bg-[linear-gradient(160deg,rgba(244,201,108,0.12),rgba(79,216,255,0.08)_48%,rgba(11,24,40,0.92))] shadow-[0_10px_30px_rgba(0,0,0,0.32)]">
+      <svg viewBox="0 0 64 64" className="h-9 w-9" aria-hidden="true">
         <defs>
-          <linearGradient id="mgBrandGold" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#F5B942" />
-            <stop offset="100%" stopColor="#FFD700" />
+          <linearGradient id="mgGold" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="var(--brand-gold)" />
+            <stop offset="100%" stopColor="#fff1b8" />
+          </linearGradient>
+          <linearGradient id="mgCyan" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#5EE7FF" />
+            <stop offset="100%" stopColor="var(--accent)" />
           </linearGradient>
         </defs>
-        <polygon
-          points="50,6 84,25 84,75 50,94 16,75 16,25"
-          fill="rgba(7,17,31,0.92)"
-          stroke="url(#mgBrandGold)"
-          strokeWidth="4"
-        />
-        <path
-          d="M26 68V30l12 18 12-18v38"
-          fill="none"
-          stroke="url(#mgBrandGold)"
-          strokeWidth="7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle cx="76" cy="30" r="3" fill="#F5B942" opacity="0.95" />
-        <path d="M71 35l-8 8" stroke="#F5B942" strokeWidth="2" opacity="0.55" />
+        <path d="M12 46V18l10 16 10-16v28" fill="none" stroke="url(#mgGold)" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M37 19h9a6 6 0 0 1 6 6v21" fill="none" stroke="url(#mgCyan)" strokeWidth="5" strokeLinecap="round" />
+        <circle cx="47" cy="18" r="3" fill="url(#mgCyan)" />
       </svg>
+      <span className="pointer-events-none absolute inset-0 rounded-[18px] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]" />
     </div>
   );
 }
@@ -42,16 +34,14 @@ function HexMark() {
 export default function MgBrand({
   compact = false,
   href = "/",
-  subtitle = "نظام إدارة المؤسسة الإنسانية",
+  subtitle = "الإنسانية تجمعنا",
 }: MgBrandProps) {
   return (
-    <Link href={href} className="mg-brand group inline-flex items-center gap-3">
-      <HexMark />
-      <div className={`min-w-0 ${compact ? "hidden" : "block"}`}>
-        <div className="mg-brand-title truncate text-base font-black tracking-[0.18em] text-[#f7e4a8]">
-          M.GH.AL
-        </div>
-        <div className="truncate text-xs text-[var(--text-muted)]">{subtitle}</div>
+    <Link href={href} className="inline-flex items-center gap-3">
+      <Monogram />
+      <div className={compact ? "hidden" : "block"}>
+        <div className="text-[0.95rem] font-black tracking-[0.22em] text-[#F6D58A]">M.GH.AL ERP</div>
+        <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">{subtitle}</div>
       </div>
     </Link>
   );
