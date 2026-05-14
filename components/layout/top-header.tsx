@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import NavIcon from "@/components/layout/nav-icon";
 import UserAvatar from "@/components/shared/user-avatar";
 import { getPageTitle } from "@/config/navigation";
 import { useNotifications } from "@/hooks/use-notifications";
@@ -29,20 +28,45 @@ type SearchPayload = {
     finance?: SearchItem[];
     pharmacy?: SearchItem[];
     services?: SearchItem[];
-    all?: SearchItem[];
   };
 };
 
-function getTypeLabel(type: SearchItem["type"]) {
-  if (type === "patient") return "مريض";
-  if (type === "case") return "حالة";
-  if (type === "finance") return "مالية";
-  if (type === "pharmacy") return "دواء";
-  return "خدمة";
-}
+const TEXT = {
+  patient: "\u0645\u0631\u064a\u0636",
+  caseLabel: "\u062d\u0627\u0644\u0629",
+  finance: "\u0645\u0627\u0644\u064a\u0629",
+  medicine: "\u062f\u0648\u0627\u0621",
+  service: "\u062e\u062f\u0645\u0629",
+  guest: "\u0636\u064a\u0641",
+  notifications: "\u0627\u0644\u0625\u0634\u0639\u0627\u0631\u0627\u062a",
+  quickSettings: "\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a\u0020\u0627\u0644\u0633\u0631\u064a\u0639\u0629",
+  globalSearch: "\u0627\u0644\u0628\u062d\u062b\u0020\u0627\u0644\u0639\u0627\u0645",
+  more: "\u0627\u0644\u0645\u0632\u064a\u062f",
+  accountMenu: "\u0642\u0627\u0626\u0645\u0629\u0020\u0627\u0644\u062d\u0633\u0627\u0628",
+  logout: "\u062e\u0631\u0648\u062c",
+  session: "\u0627\u0644\u062c\u0644\u0633\u0629",
+  logoutDetails: "\u062a\u0633\u062c\u064a\u0644\u0020\u062e\u0631\u0648\u062c\u0020\u0645\u0646\u0020\u0627\u0644\u0646\u0638\u0627\u0645\u002e",
+  searchError: "\u062a\u0639\u0630\u0631\u0020\u062a\u0646\u0641\u064a\u0630\u0020\u0627\u0644\u0628\u062d\u062b\u0020\u0627\u0644\u0622\u0646\u002e",
+  searchPrompt: "\u0627\u0628\u062d\u062b\u0020\u0639\u0646\u0020\u0627\u0644\u0645\u0631\u0636\u0649\u0020\u0623\u0648\u0020\u0627\u0644\u0633\u062c\u0646\u0627\u0621\u0020\u0623\u0648\u0020\u0627\u0644\u062d\u0627\u0644\u0627\u062a\u0020\u0623\u0648\u0020\u0627\u0644\u0623\u062f\u0648\u064a\u0629\u0020\u0623\u0648\u0020\u0627\u0644\u062d\u0631\u0643\u0627\u062a\u0020\u0627\u0644\u0645\u0627\u0644\u064a\u0629\u002e",
+  searching: "\u062c\u0627\u0631\u064a\u0020\u0627\u0644\u0628\u062d\u062b\u002e\u002e\u002e",
+  foundStart: "\u062a\u0645\u0020\u0627\u0644\u0639\u062b\u0648\u0631\u0020\u0639\u0644\u0649\u0020",
+  foundEnd: "\u0020\u0646\u062a\u064a\u062c\u0629\u002e",
+  noResults: "\u0644\u0627\u0020\u062a\u0648\u062c\u062f\u0020\u0646\u062a\u0627\u0626\u062c\u0020\u0645\u0637\u0627\u0628\u0642\u0629\u002e",
+  searchHeading: "\u0628\u062d\u062b\u0020\u0639\u0627\u0645",
+  searchInside: "\u0627\u0628\u062d\u062b\u0020\u062f\u0627\u062e\u0644\u0020\u0627\u0644\u0646\u0638\u0627\u0645",
+  close: "\u0625\u063a\u0644\u0627\u0642",
+  searchPlaceholder: "\u0627\u0628\u062d\u062b\u0020\u0639\u0646\u0020\u0645\u0631\u064a\u0636\u0020\u0623\u0648\u0020\u0633\u062c\u064a\u0646\u0020\u0623\u0648\u0020\u062f\u0648\u0627\u0621\u0020\u0623\u0648\u0020\u062d\u0631\u0643\u0629\u0020\u0645\u0627\u0644\u064a\u0629",
+  latestAlerts: "\u0622\u062e\u0631\u0020\u0627\u0644\u062a\u0646\u0628\u064a\u0647\u0627\u062a",
+  done: "\u062a\u0645",
+  noNotifications: "\u0644\u0627\u0020\u062a\u0648\u062c\u062f\u0020\u0625\u0634\u0639\u0627\u0631\u0627\u062a\u0020\u062c\u062f\u064a\u062f\u0629",
+  notRegistered: "\u063a\u064a\u0631\u0020\u0645\u0633\u062c\u0644",
+  myAccount: "\u062d\u0633\u0627\u0628\u064a",
+  settings: "\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a",
+  signOut: "\u062a\u0633\u062c\u064a\u0644\u0020\u0627\u0644\u062e\u0631\u0648\u062c",
+} as const;
 
 function flattenSearchResults(payload?: SearchPayload["data"]) {
-  const grouped = [
+  const rows = [
     ...(payload?.patients ?? []),
     ...(payload?.cases ?? []),
     ...(payload?.finance ?? []),
@@ -50,45 +74,55 @@ function flattenSearchResults(payload?: SearchPayload["data"]) {
     ...(payload?.services ?? []),
   ];
 
-  const unique = new Map<string, SearchItem>();
-  for (const item of grouped) {
-    unique.set(item.id, item);
-  }
-
-  return Array.from(unique.values()).slice(0, 12);
+  const seen = new Map<string, SearchItem>();
+  rows.forEach((row) => seen.set(`${row.type}-${row.id}`, row));
+  return Array.from(seen.values()).slice(0, 10);
 }
 
-export default function TopHeader({
-  onOpenMobileMenu,
-}: {
-  onOpenMobileMenu: () => void;
-}) {
+function getTypeLabel(type: SearchItem["type"]) {
+  if (type === "patient") return TEXT.patient;
+  if (type === "case") return TEXT.caseLabel;
+  if (type === "finance") return TEXT.finance;
+  if (type === "pharmacy") return TEXT.medicine;
+  return TEXT.service;
+}
+
+function iconButtonClass(active: boolean) {
+  return `relative grid h-11 w-11 place-items-center rounded-full border transition ${
+    active
+      ? "border-sky-400/45 bg-sky-400/12 text-sky-300 shadow-[0_10px_30px_rgba(56,189,248,0.15)]"
+      : "border-[rgba(64,110,170,0.18)] bg-[color-mix(in_srgb,var(--surface-2)_94%,#071120)] text-[var(--text-soft)]"
+  }`;
+}
+
+export default function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, refresh } = useCurrentUser();
   const { latestItems, unreadCount, markAsRead } = useNotifications();
   const [showQuickSettings, setShowQuickSettings] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchItem[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState("");
-
   const searchInputRef = useRef<HTMLInputElement>(null);
+
   const normalizedQuery = searchQuery.trim();
 
   useEffect(() => {
     if (!showSearch) {
       return;
     }
+
     searchInputRef.current?.focus();
 
     if (normalizedQuery.length < 2) {
       setSearchResults([]);
-      setSearchLoading(false);
       setSearchError("");
+      setSearchLoading(false);
       return;
     }
 
@@ -96,31 +130,32 @@ export default function TopHeader({
     const timer = window.setTimeout(async () => {
       setSearchLoading(true);
       setSearchError("");
+
       try {
         const response = await fetch(`/api/search?q=${encodeURIComponent(normalizedQuery)}&limit=4`, {
           method: "GET",
           credentials: "same-origin",
           cache: "no-store",
           signal: controller.signal,
-          headers: {
-            Accept: "application/json; charset=utf-8",
-          },
+          headers: { Accept: "application/json; charset=utf-8" },
         });
+
         const payload = (await response.json()) as SearchPayload & { error?: string };
         if (!response.ok) {
-          throw new Error(payload.error || "تعذر تنفيذ البحث الآن.");
+          throw new Error(payload.error || TEXT.searchError);
         }
+
         setSearchResults(flattenSearchResults(payload.data));
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") {
           return;
         }
         setSearchResults([]);
-        setSearchError(error instanceof Error ? error.message : "تعذر تنفيذ البحث الآن.");
+        setSearchError(error instanceof Error ? error.message : TEXT.searchError);
       } finally {
         setSearchLoading(false);
       }
-    }, 360);
+    }, 350);
 
     return () => {
       controller.abort();
@@ -128,23 +163,19 @@ export default function TopHeader({
     };
   }, [normalizedQuery, showSearch]);
 
-  if (pathname === "/login") {
-    return null;
-  }
-
   const closeOverlays = () => {
-    setShowNotifications(false);
-    setShowProfileMenu(false);
     setShowQuickSettings(false);
+    setShowNotifications(false);
     setShowSearch(false);
+    setShowProfileMenu(false);
   };
 
   const handleLogout = async () => {
     addAuditEntry({
-      action: "خروج",
-      module: "الجلسة",
+      action: TEXT.logout,
+      module: TEXT.session,
       actor: user,
-      details: "تسجيل خروج من النظام.",
+      details: TEXT.logoutDetails,
     });
 
     try {
@@ -158,219 +189,261 @@ export default function TopHeader({
     router.push("/login");
   };
 
-  const actionBtnClass = (active: boolean) => 
-    `grid h-9 w-9 shrink-0 place-items-center rounded-2xl transition-all duration-200 ${
-      active 
-        ? "bg-[var(--accent)] text-[var(--app-bg)] shadow-[0_4px_12px_var(--accent-ring)]" 
-        : "bg-[var(--surface-2)] text-[var(--text-muted)] hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)] border border-[var(--border-color)]"
-    }`;
+  const searchHint =
+    normalizedQuery.length < 2
+      ? TEXT.searchPrompt
+      : searchLoading
+        ? TEXT.searching
+        : searchError
+          ? searchError
+          : searchResults.length
+            ? `${TEXT.foundStart}${searchResults.length}${TEXT.foundEnd}`
+            : TEXT.noResults;
 
-  const searchHint = (() => {
-    if (normalizedQuery.length < 2) return "ابحث عن مريض، سجين، حالة، أو دواء...";
-    if (searchLoading) return "جاري البحث...";
-    if (searchError) return searchError;
-    if (!searchResults.length) return "لا توجد نتائج مطابقة.";
-    return `تم العثور على ${searchResults.length} نتيجة.`;
-  })();
+  if (pathname === "/login") {
+    return null;
+  }
 
   return (
     <>
-      <header className="sticky top-0 z-50 w-full border-b border-[var(--border-color)] bg-[color-mix(in_srgb,var(--surface-1)_92%,#020617)] backdrop-blur-2xl">
-        <div className="flex min-h-[3.8rem] items-center justify-between gap-2 px-3 md:px-6">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setShowProfileMenu((prev) => !prev);
-                setShowNotifications(false);
-                setShowSearch(false);
-                setShowQuickSettings(false);
-              }}
-              className="shrink-0 transition-transform active:scale-95"
-            >
-              <UserAvatar name={user?.name ?? "ضيف"} imageUrl={user?.profileImageUrl} size="sm" rounded="xl" />
-            </button>
-            <div className="min-w-0">
-              <p className="truncate text-[8px] font-black uppercase tracking-[0.2em] text-[var(--text-muted)]">M.GH.AL ERP</p>
-              <h1 className="truncate text-xs font-black text-[var(--text-primary)]">{getPageTitle(pathname)}</h1>
+      <header className="sticky top-0 z-50 border-b border-[rgba(64,110,170,0.18)] bg-[color-mix(in_srgb,var(--surface-1)_95%,#020817)] backdrop-blur-2xl">
+        <div className="mx-auto flex min-h-[4.85rem] w-[min(100%-1rem,34rem)] items-center justify-between px-1 py-2 md:w-auto md:px-4">
+          <button
+            type="button"
+            onClick={() => {
+              setShowProfileMenu((current) => !current);
+              setShowNotifications(false);
+              setShowQuickSettings(false);
+              setShowSearch(false);
+            }}
+            className="flex min-w-0 items-center gap-2 rounded-[1.2rem] px-1 py-1"
+            aria-label={TEXT.accountMenu}
+          >
+            <UserAvatar
+              name={user?.name ?? TEXT.guest}
+              imageUrl={user?.profileImageUrl ?? null}
+              size="sm"
+              className="h-12 w-12 shrink-0 rounded-full ring-1 ring-[rgba(88,136,210,0.3)]"
+            />
+
+            <div className="min-w-0 text-right">
+              <p className="truncate text-[10px] font-black uppercase tracking-[0.3em] text-[var(--text-muted)]">M.GH.AL ERP</p>
+              <h1 className="truncate text-[1.12rem] font-black text-[var(--text-primary)]">{getPageTitle(pathname)}</h1>
             </div>
-          </div>
+          </button>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex items-center gap-2" dir="ltr">
             <button
               type="button"
               onClick={() => {
-                setShowSearch((prev) => !prev);
-                setShowNotifications(false);
-                setShowProfileMenu(false);
+                setShowNotifications((current) => !current);
                 setShowQuickSettings(false);
+                setShowSearch(false);
+                setShowProfileMenu(false);
               }}
-              className={actionBtnClass(showSearch)}
+              className={iconButtonClass(showNotifications)}
+              aria-label={TEXT.notifications}
             >
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="6" /><path d="m20 20-3.5-3.5" strokeLinecap="round" /></svg>
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9">
+                <path d="M6 9a6 6 0 1 1 12 0c0 4 1.5 5.5 1.5 5.5h-15S6 13 6 9Z" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M10 18a2.5 2.5 0 0 0 4 0" strokeLinecap="round" />
+              </svg>
+              {unreadCount ? (
+                <span className="absolute right-0 top-0 grid h-5 min-w-5 -translate-y-1/4 translate-x-1/4 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white ring-2 ring-[#08111d]">
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              ) : null}
             </button>
 
             <button
               type="button"
               onClick={() => {
-                setShowNotifications((prev) => !prev);
+                setShowQuickSettings((current) => !current);
+                setShowNotifications(false);
                 setShowSearch(false);
                 setShowProfileMenu(false);
-                setShowQuickSettings(false);
               }}
-              className={actionBtnClass(showNotifications)}
+              className={iconButtonClass(showQuickSettings)}
+              aria-label={TEXT.quickSettings}
             >
-              <div className="relative">
-                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></svg>
-                {unreadCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 flex h-3 w-3 items-center justify-center rounded-full bg-rose-500 text-[7px] font-black text-white shadow-sm ring-2 ring-[var(--surface-1)]">
-                    {unreadCount > 9 ? "9+" : unreadCount}
-                  </span>
-                )}
-              </div>
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9">
+                <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </button>
 
             <button
               type="button"
               onClick={() => {
-                setShowQuickSettings((prev) => !prev);
+                setShowSearch((current) => !current);
                 setShowNotifications(false);
-                setShowSearch(false);
+                setShowQuickSettings(false);
                 setShowProfileMenu(false);
               }}
-              className={actionBtnClass(showQuickSettings)}
+              className={iconButtonClass(showSearch)}
+              aria-label={TEXT.globalSearch}
             >
-               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9">
+                <circle cx="11" cy="11" r="6" />
+                <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                closeOverlays();
+                onOpenMobileMenu();
+              }}
+              className={`${iconButtonClass(false)} md:hidden`}
+              aria-label={TEXT.more}
+            >
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9">
+                <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
+              </svg>
             </button>
           </div>
         </div>
       </header>
 
-      {/* OVERLAY BG */}
-      {(showSearch || showNotifications || showProfileMenu || showQuickSettings) && (
-        <div className="fixed inset-0 z-[60] bg-[#020617]/60 backdrop-blur-sm transition-opacity" onClick={closeOverlays} />
-      )}
+      {showNotifications || showQuickSettings || showSearch || showProfileMenu ? (
+        <div className="fixed inset-0 z-[60] bg-[#020817]/60 backdrop-blur-[2px]" onClick={closeOverlays} />
+      ) : null}
 
-      {/* SEARCH PANEL */}
-      {showSearch && (
-        <div className="fixed inset-x-0 bottom-0 z-[70] flex max-h-[85vh] flex-col rounded-t-[1.75rem] border border-[var(--border-color)] bg-[color-mix(in_srgb,var(--surface-1)_96%,#020617)] p-4 shadow-[0_-20px_60px_rgba(0,0,0,0.5)] md:inset-x-auto md:left-1/2 md:top-20 md:bottom-auto md:w-[32rem] md:-translate-x-1/2 md:rounded-3xl md:shadow-[0_20px_60px_rgba(0,0,0,0.5)]" onClick={(e) => e.stopPropagation()}>
-          <div className="mb-4 flex items-center justify-between">
-            <div className="min-w-0">
-              <p className="text-[10px] font-black uppercase tracking-wider text-[var(--accent)]">بحث ذكي</p>
-              <h2 className="text-sm font-black text-[var(--text-primary)]">البحث العام</h2>
+      {showSearch ? (
+        <div
+          className="fixed inset-x-0 bottom-0 z-[70] rounded-t-[1.7rem] border border-[rgba(64,110,170,0.18)] bg-[color-mix(in_srgb,var(--surface-1)_97%,#030914)] p-4 shadow-[0_-18px_50px_rgba(0,0,0,0.45)] md:inset-x-auto md:left-1/2 md:top-20 md:bottom-auto md:w-[30rem] md:-translate-x-1/2 md:rounded-[1.7rem]"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className="mb-3 flex items-center justify-between">
+            <div className="text-right">
+              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[var(--accent)]">{TEXT.searchHeading}</p>
+              <h2 className="text-sm font-black">{TEXT.searchInside}</h2>
             </div>
-            <button onClick={() => setShowSearch(false)} className="grid h-8 w-8 place-items-center rounded-full bg-[var(--surface-2)] text-[var(--text-muted)] hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)]">
-              <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" strokeLinejoin="round"/></svg>
+            <button
+              type="button"
+              onClick={() => setShowSearch(false)}
+              className="rounded-full border border-[var(--border-color)] bg-[var(--surface-2)] px-3 py-1.5 text-xs font-bold text-[var(--text-muted)]"
+            >
+              {TEXT.close}
             </button>
           </div>
-          <div className="relative mb-3">
-            <svg viewBox="0 0 24 24" className="absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--accent)]" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="6" /><path d="m20 20-3.5-3.5" strokeLinecap="round" /></svg>
-            <input
-              ref={searchInputRef}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ابحث هنا..."
-              className="field-control h-12 w-full rounded-2xl bg-[var(--surface-2)] pr-10 text-sm font-black placeholder-[var(--text-muted)]"
-            />
-          </div>
-          <p className="mb-2 px-1 text-[10px] text-[var(--text-muted)]">{searchHint}</p>
-          <div className="flex-1 overflow-y-auto no-scrollbar pb-safe">
-            <div className="space-y-2">
-              {searchResults.map((item) => (
-                <Link
-                  key={item.id}
-                  href={item.actionUrl}
-                  onClick={() => setShowSearch(false)}
-                  className="flex items-center gap-3 rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] p-3 transition hover:border-[var(--accent)]/40 hover:bg-[var(--surface-3)]"
-                >
-                  <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--accent)]/10 text-[9px] font-black text-[var(--accent)]">
-                    {getTypeLabel(item.type)}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="compact-clamp-1 text-xs font-black text-[var(--text-primary)]">{item.title}</p>
-                    <p className="compact-clamp-1 mt-0.5 text-[10px] text-[var(--text-muted)]">{item.description}</p>
-                  </div>
-                </Link>
-              ))}
-            </div>
+
+          <input
+            ref={searchInputRef}
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder={TEXT.searchPlaceholder}
+            className="field-control h-11 rounded-2xl"
+          />
+
+          <p className="mt-3 text-right text-[11px] text-[var(--text-muted)]">{searchHint}</p>
+
+          <div className="mt-3 max-h-[52vh] space-y-2 overflow-y-auto">
+            {searchResults.map((item) => (
+              <Link
+                key={`${item.type}-${item.id}`}
+                href={item.actionUrl}
+                onClick={() => setShowSearch(false)}
+                className="flex items-start gap-3 rounded-[1.15rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-3 py-3"
+              >
+                <span className="rounded-full bg-[var(--accent)]/12 px-2 py-1 text-[10px] font-black text-[var(--accent)]">
+                  {getTypeLabel(item.type)}
+                </span>
+                <div className="min-w-0 flex-1 text-right">
+                  <p className="compact-clamp-1 text-sm font-black">{item.title}</p>
+                  <p className="compact-clamp-2 mt-1 text-[11px] leading-5 text-[var(--text-muted)]">{item.description}</p>
+                </div>
+              </Link>
+            ))}
           </div>
         </div>
-      )}
+      ) : null}
 
-      {/* NOTIFICATIONS PANEL */}
-      {showNotifications && (
-        <div className="fixed inset-x-2 top-16 z-[70] max-h-[75vh] w-auto overflow-hidden rounded-3xl border border-[var(--border-color)] bg-[color-mix(in_srgb,var(--surface-1)_96%,#020617)] p-4 shadow-[0_20px_60px_rgba(0,0,0,0.5)] md:inset-x-auto md:left-24 md:w-[24rem]" onClick={(e) => e.stopPropagation()}>
-          <div className="mb-4 flex items-center justify-between border-b border-[var(--border-color)] pb-3">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-wider text-[var(--accent)]">تنبيهات النظام</p>
-              <h2 className="text-sm font-black text-[var(--text-primary)]">الإشعارات</h2>
+      {showNotifications ? (
+        <div
+          className="fixed inset-x-3 top-[5.35rem] z-[70] rounded-[1.5rem] border border-[rgba(64,110,170,0.18)] bg-[color-mix(in_srgb,var(--surface-1)_97%,#030914)] p-3 shadow-[0_18px_50px_rgba(0,0,0,0.45)] md:inset-x-auto md:left-4 md:w-[24rem]"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className="mb-3 flex items-center justify-between border-b border-[var(--border-color)] pb-2">
+            <div className="text-right">
+              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[var(--accent)]">{TEXT.notifications}</p>
+              <h2 className="text-sm font-black">{TEXT.latestAlerts}</h2>
             </div>
-            <button onClick={() => setShowNotifications(false)} className="grid h-8 w-8 place-items-center rounded-full bg-[var(--surface-2)] text-[var(--text-muted)] hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)]">
-              <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" strokeLinejoin="round"/></svg>
+            <button
+              type="button"
+              onClick={() => setShowNotifications(false)}
+              className="rounded-full border border-[var(--border-color)] bg-[var(--surface-2)] px-3 py-1 text-xs font-bold text-[var(--text-muted)]"
+            >
+              {TEXT.close}
             </button>
           </div>
-          <div className="max-h-[min(50vh,22rem)] space-y-2 overflow-y-auto no-scrollbar">
-            {latestItems.length > 0 ? (
+
+          <div className="max-h-[20rem] space-y-2 overflow-y-auto">
+            {latestItems.length ? (
               latestItems.map((item) => (
-                <div key={item.id} className="group relative rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] p-3 hover:bg-[var(--surface-3)] transition-colors">
+                <div key={item.id} className="rounded-[1rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-3">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="compact-clamp-1 text-xs font-black text-[var(--text-primary)]">{item.title}</p>
-                      <p className="compact-clamp-2 mt-1 text-[10px] leading-relaxed text-[var(--text-muted)]">{item.description}</p>
+                    <div className="min-w-0 flex-1 text-right">
+                      <p className="compact-clamp-1 text-sm font-black">{item.title}</p>
+                      <p className="compact-clamp-2 mt-1 text-[11px] leading-5 text-[var(--text-muted)]">{item.description}</p>
                     </div>
-                    <button onClick={() => markAsRead(item.id)} className="shrink-0 rounded-lg bg-[var(--surface-1)] border border-[var(--border-color)] px-2.5 py-1 text-[9px] font-bold text-[var(--text-muted)] hover:text-[var(--accent)]">
-                      تحديد كمقروء
+                    <button
+                      type="button"
+                      onClick={() => markAsRead(item.id)}
+                      className="rounded-lg border border-[var(--border-color)] px-2 py-1 text-[10px] font-bold text-[var(--text-muted)]"
+                    >
+                      {TEXT.done}
                     </button>
                   </div>
                 </div>
               ))
             ) : (
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-color)] py-8 text-[var(--text-muted)]">
-                <svg viewBox="0 0 24 24" className="mb-2 h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M6 9a6 6 0 1 1 12 0c0 4 1.5 5.5 1.5 5.5h-15S6 13 6 9Z" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                <p className="text-[11px] font-black">لا توجد إشعارات جديدة</p>
+              <div className="rounded-[1rem] border border-dashed border-[var(--border-color)] p-4 text-center text-xs text-[var(--text-muted)]">
+                {TEXT.noNotifications}
               </div>
             )}
           </div>
         </div>
-      )}
+      ) : null}
 
-      {/* PROFILE PANEL */}
-      {showProfileMenu && (
-        <div className="fixed inset-x-2 top-16 z-[70] overflow-hidden rounded-3xl border border-[var(--border-color)] bg-[color-mix(in_srgb,var(--surface-1)_96%,#020617)] p-2 shadow-[0_20px_60px_rgba(0,0,0,0.5)] md:inset-x-auto md:left-4 md:w-[18rem]" onClick={(e) => e.stopPropagation()}>
-          <div className="flex items-center gap-3 border-b border-[var(--border-color)] p-3 pb-4">
-            <UserAvatar name={user?.name ?? "ضيف"} imageUrl={user?.profileImageUrl} size="md" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-black text-[var(--text-primary)]">{user?.name ?? "ضيف"}</p>
-              <p className="truncate text-[10px] font-bold text-[var(--accent)]">{user?.role ?? "غير مسجل"}</p>
-              <p className="truncate text-[9px] text-[var(--text-muted)]">حالة الحساب: نشط</p>
+      {showProfileMenu ? (
+        <div
+          className="fixed inset-x-3 top-[5.35rem] z-[70] rounded-[1.5rem] border border-[rgba(64,110,170,0.18)] bg-[color-mix(in_srgb,var(--surface-1)_97%,#030914)] p-3 shadow-[0_18px_50px_rgba(0,0,0,0.45)] md:inset-x-auto md:right-4 md:w-[18rem]"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className="flex items-center gap-3 border-b border-[var(--border-color)] pb-3">
+            <UserAvatar name={user?.name ?? TEXT.guest} imageUrl={user?.profileImageUrl ?? null} size="md" className="shadow-none" />
+            <div className="min-w-0 text-right">
+              <p className="truncate text-sm font-black">{user?.name ?? TEXT.guest}</p>
+              <p className="truncate text-xs text-[var(--text-muted)]">{user?.role ?? TEXT.notRegistered}</p>
             </div>
-            <button onClick={() => setShowProfileMenu(false)} className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--surface-2)] text-[var(--text-muted)] hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)]">
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" strokeLinejoin="round"/></svg>
-            </button>
           </div>
-          <div className="mt-2 flex flex-col p-1 gap-1">
-            <Link href="/account-status" onClick={closeOverlays} className="flex items-center gap-3 rounded-xl p-2.5 text-xs font-black text-[var(--text-soft)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)]">
-              <NavIcon name="users" className="h-4 w-4" />
-              حسابي الشخصي
+
+          <div className="mt-3 space-y-1.5">
+            <Link href="/account-status" onClick={closeOverlays} className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-bold text-[var(--text-soft)]">
+              <span>{TEXT.myAccount}</span>
+              <span className="text-[var(--text-muted)]">‹</span>
             </Link>
-            <Link href="/settings" onClick={closeOverlays} className="flex items-center gap-3 rounded-xl p-2.5 text-xs font-black text-[var(--text-soft)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)]">
-              <NavIcon name="settings" className="h-4 w-4" />
-              تفضيلات النظام
+            <Link href="/settings" onClick={closeOverlays} className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-bold text-[var(--text-soft)]">
+              <span>{TEXT.settings}</span>
+              <span className="text-[var(--text-muted)]">‹</span>
             </Link>
-            <button onClick={() => void handleLogout()} className="mt-1 flex w-full items-center gap-3 rounded-xl bg-rose-500/10 p-2.5 text-xs font-black text-rose-400 hover:bg-rose-500/20">
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 8l4 4-4 4" strokeLinecap="round" strokeLinejoin="round" /><path d="M18 12H9" strokeLinecap="round" /><path d="M10 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3" strokeLinecap="round" /></svg>
-              تسجيل الخروج
+            <button type="button" onClick={() => void handleLogout()} className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-bold text-rose-300">
+              <span>{TEXT.signOut}</span>
+              <span>‹</span>
             </button>
           </div>
         </div>
-      )}
+      ) : null}
 
-      {/* QUICK SETTINGS PANEL */}
-      {showQuickSettings && (
-        <div className="fixed inset-x-0 bottom-0 z-[70] md:inset-x-auto md:left-4 md:top-20 md:bottom-auto" onClick={(e) => e.stopPropagation()}>
+      {showQuickSettings ? (
+        <div
+          className="fixed inset-x-3 bottom-4 z-[70] md:inset-x-auto md:left-4 md:top-20 md:bottom-auto"
+          onClick={(event) => event.stopPropagation()}
+        >
           <TopNavQuickSettings onClose={() => setShowQuickSettings(false)} />
         </div>
-      )}
+      ) : null}
     </>
   );
 }

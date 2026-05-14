@@ -2,191 +2,257 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
 import ProtectedPage from "@/components/layout/protected-page";
-import MobileListCard from "@/components/shared/mobile-list-card";
-import UserAvatar from "@/components/shared/user-avatar";
 import { useNotifications } from "@/hooks/use-notifications";
 import { fetchPatients } from "@/lib/api-client";
-import { SECTION_LABELS, SECTION_PATHS, getAllowedSections } from "@/lib/permissions";
-import { useCurrentUser } from "@/providers/current-user-provider";
-import { useCasesData, usePharmacyData, usePrisonersData, useSuppliesData } from "@/hooks/use-system-data";
-import type { AppSection } from "@/types/auth";
+import { useCasesData, usePharmacyData, usePrisonersData } from "@/hooks/use-system-data";
 import type { PatientRecord } from "@/types/patient";
 
+type SummaryCard = {
+  title: string;
+  value: string;
+  hint: string;
+  href: string;
+  accent: "orange" | "green" | "purple" | "red" | "blue" | "cyan";
+  icon: "patients" | "prisoners" | "active" | "expenses" | "income" | "files";
+};
+
+const TEXT = {
+  patientsAndCases: "\u0627\u0644\u0645\u0631\u0636\u0649\u0020\u0648\u0627\u0644\u062d\u0627\u0644\u0627\u062a",
+  thisMonth: "\u0647\u0630\u0627\u0020\u0627\u0644\u0634\u0647\u0631",
+  prisoners: "\u0627\u0644\u0633\u062c\u0646\u0627\u0621",
+  totalRecords: "\u0625\u062c\u0645\u0627\u0644\u064a\u0020\u0627\u0644\u0633\u062c\u0644\u0627\u062a",
+  activeFiles: "\u0627\u0644\u0645\u0644\u0641\u0627\u062a\u0020\u0627\u0644\u0646\u0634\u0637\u0629",
+  underFollowUp: "\u0642\u064a\u062f\u0020\u0627\u0644\u0645\u062a\u0627\u0628\u0639\u0629",
+  expenses: "\u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062a",
+  income: "\u0627\u0644\u0625\u064a\u0631\u0627\u062f\u0627\u062a",
+  treatmentFiles: "\u0645\u0644\u0641\u0627\u062a\u0020\u0639\u0644\u0627\u062c\u064a\u0629",
+  pharmacyMoves: "\u062d\u0631\u0643\u0627\u062a\u0020\u062f\u0648\u0627\u0626\u064a\u0629",
+  todaySummary: "\u0645\u0644\u062e\u0635\u0020\u0627\u0644\u064a\u0648\u0645",
+  quickAccess: "\u0627\u0644\u0648\u0635\u0648\u0644\u0020\u0627\u0644\u0633\u0631\u064a\u0639",
+  patients: "\u0627\u0644\u0645\u0631\u0636\u0649",
+  finance: "\u0627\u0644\u0645\u0627\u0644\u064a\u0629",
+  pharmacy: "\u0627\u0644\u0635\u064a\u062f\u0644\u064a\u0629",
+  reports: "\u0627\u0644\u062a\u0642\u0627\u0631\u064a\u0631",
+  loading: "\u062c\u0627\u0631\u064a\u0020\u062a\u062d\u0645\u064a\u0644\u0020\u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a\u002e\u002e\u002e",
+  latestPatients: "\u0622\u062e\u0631\u0020\u0627\u0644\u0645\u0631\u0636\u0649",
+  showAll: "\u0639\u0631\u0636\u0020\u0627\u0644\u0643\u0644",
+  patient: "\u0645\u0631\u064a\u0636",
+  year: "\u0633\u0646\u0629",
+  ageUnknown: "\u0627\u0644\u0639\u0645\u0631\u0020\u063a\u064a\u0631\u0020\u0645\u062d\u062f\u062f",
+  noPatients: "\u0644\u0627\u0020\u062a\u0648\u062c\u062f\u0020\u0633\u062c\u0644\u0627\u062a\u0020\u0645\u0631\u0636\u0649\u0020\u062d\u062f\u064a\u062b\u0629\u002e",
+  latestNotifications: "\u0622\u062e\u0631\u0020\u0627\u0644\u0625\u0634\u0639\u0627\u0631\u0627\u062a",
+  noNotifications: "\u0644\u0627\u0020\u062a\u0648\u062c\u062f\u0020\u0625\u0634\u0639\u0627\u0631\u0627\u062a\u0020\u062d\u062f\u064a\u062b\u0629\u002e",
+  underTreatment: "\u062a\u062d\u062a\u0020\u0627\u0644\u0639\u0644\u0627\u062c",
+  newCase: "\u062c\u062f\u064a\u062f",
+  pending: "\u0645\u0639\u0644\u0642",
+  meem: "\u0645",
+} as const;
+
 export default function Home() {
-  const { user } = useCurrentUser();
   const { records: cases, isReady: casesReady } = useCasesData();
   const { records: prisoners, isReady: prisonersReady } = usePrisonersData();
   const { records: pharmacy, isReady: pharmacyReady } = usePharmacyData();
-  const { records: supplies, isReady: suppliesReady } = useSuppliesData();
-  const { latestItems: notifications, unreadCount } = useNotifications();
+  const { latestItems: notifications } = useNotifications();
   const [patients, setPatients] = useState<PatientRecord[]>([]);
   const [patientsReady, setPatientsReady] = useState(false);
 
   useEffect(() => {
     let active = true;
+
     const loadPatients = async () => {
       try {
-        const records = await fetchPatients();
-        if (!active) return;
-        setPatients(records);
+        const rows = await fetchPatients();
+        if (active) {
+          setPatients(rows);
+        }
       } catch {
-        if (!active) return;
-        setPatients([]);
+        if (active) {
+          setPatients([]);
+        }
       } finally {
-        if (active) setPatientsReady(true);
+        if (active) {
+          setPatientsReady(true);
+        }
       }
     };
+
     void loadPatients();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const quickSections: AppSection[] = user
-    ? getAllowedSections(user.role, user.permissions ?? [], user.allowedModules ?? [])
-    : ["dashboard"];
+  const isReady = casesReady && prisonersReady && pharmacyReady && patientsReady;
 
-  const dashboardStats = useMemo(() => {
-    const patientFinanceApproved = cases.reduce((sum, item) => sum + item.approvedAmount, 0);
-    const patientFinanceUsed = cases.reduce((sum, item) => sum + item.usedAmount, 0);
-    const prisonerFinanceApproved = prisoners.reduce((sum, item) => sum + item.approvedAmount, 0);
-    const prisonerFinanceUsed = prisoners.reduce((sum, item) => sum + item.usedAmount, 0);
+  const totals = useMemo(() => {
+    const totalExpenses = cases.reduce((sum, item) => sum + item.usedAmount, 0);
+    const totalRevenue = cases.reduce((sum, item) => sum + item.approvedAmount, 0);
+
     return {
-      totalPatients: patients.length,
-      totalCases: cases.length,
-      totalPrisoners: prisoners.length,
-      patientFinanceApproved,
-      patientFinanceUsed,
-      prisonerFinanceApproved,
-      prisonerFinanceUsed,
-      pharmacyRecords: pharmacy.length,
-      suppliesRecords: supplies.length,
-      lowStock: 0,
+      patients: patients.length,
+      prisoners: prisoners.length,
+      activeCases: cases.length,
+      expenses: totalExpenses,
+      revenue: totalRevenue,
+      treatmentFiles: pharmacy.length,
     };
-  }, [cases, patients.length, pharmacy.length, prisoners, supplies.length]);
+  }, [cases, patients.length, pharmacy.length, prisoners.length]);
 
-  const isReady = casesReady && prisonersReady && pharmacyReady && suppliesReady && patientsReady;
+  const summaryCards: SummaryCard[] = [
+    {
+      title: TEXT.patientsAndCases,
+      value: String(totals.patients),
+      hint: TEXT.thisMonth,
+      href: "/patients",
+      accent: "orange",
+      icon: "patients",
+    },
+    {
+      title: TEXT.prisoners,
+      value: String(totals.prisoners),
+      hint: TEXT.totalRecords,
+      href: "/prisoners",
+      accent: "green",
+      icon: "prisoners",
+    },
+    {
+      title: TEXT.activeFiles,
+      value: String(totals.activeCases),
+      hint: TEXT.underFollowUp,
+      href: "/patients",
+      accent: "purple",
+      icon: "active",
+    },
+    {
+      title: TEXT.expenses,
+      value: formatCompactNumber(totals.expenses),
+      hint: TEXT.thisMonth,
+      href: "/finance",
+      accent: "red",
+      icon: "expenses",
+    },
+    {
+      title: TEXT.income,
+      value: formatCompactNumber(totals.revenue),
+      hint: TEXT.thisMonth,
+      href: "/finance",
+      accent: "blue",
+      icon: "income",
+    },
+    {
+      title: TEXT.treatmentFiles,
+      value: String(totals.treatmentFiles),
+      hint: TEXT.pharmacyMoves,
+      href: "/patients/pharmacy",
+      accent: "cyan",
+      icon: "files",
+    },
+  ];
+
+  const latestPatients = patients.slice(0, 4);
+  const latestNotifications = notifications.slice(0, 2);
 
   return (
     <ProtectedPage section="dashboard">
-      <div className="page-shell space-y-4">
-        
-        {/* EXECUTIVE KPI GRID */}
-        <section className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-          <DashboardCard title="المرضى" value={String(dashboardStats.totalPatients)} icon="users" accent="orange" href="/patients" status="إجمالي مسجل" />
-          <DashboardCard title="السجناء" value={String(dashboardStats.totalPrisoners)} icon="shield" accent="green" href="/prisoners" status="سجين مسجل" />
-          <DashboardCard title="ملفات نشطة" value={String(dashboardStats.totalCases)} icon="folder" accent="purple" href="/patients" status="حالة قيد العلاج" />
-          <DashboardCard title="المصروفات" value={formatCurrency(dashboardStats.patientFinanceUsed + dashboardStats.prisonerFinanceUsed)} icon="trending-down" accent="red" href="/finance" status="إجمالي الصرف" />
-          <DashboardCard title="الإيرادات" value={formatCurrency(dashboardStats.patientFinanceApproved + dashboardStats.prisonerFinanceApproved)} icon="trending-up" accent="blue" href="/finance" status="إجمالي الاعتماد" />
-          <DashboardCard title="ملفات علاجية" value={String(dashboardStats.pharmacyRecords)} icon="pill" accent="turquoise" href="/patients/pharmacy" status="صرف أدوية" />
-        </section>
-
-        {/* QUICK ACTIONS */}
-        <section className="mb-2">
-          <div className="mb-2 flex items-center justify-between px-1">
-            <h2 className="text-[11px] font-black uppercase tracking-wider text-[var(--text-muted)]">وصول سريع</h2>
-          </div>
-          <div className="grid grid-cols-5 gap-2 sm:grid-cols-5">
-            {[
-              { section: "patients", icon: "users", color: "text-orange-400 bg-orange-400/10" },
-              { section: "finance", icon: "credit-card", color: "text-emerald-400 bg-emerald-400/10" },
-              { section: "pharmacy", icon: "pill", color: "text-violet-400 bg-violet-400/10" },
-              { section: "prisoners", icon: "shield", color: "text-sky-400 bg-sky-400/10" },
-              { section: "reports", icon: "file-text", color: "text-rose-400 bg-rose-400/10" },
-            ].map((item) => (
-              <Link
-                key={item.section}
-                href={SECTION_PATHS[item.section as AppSection] || "/"}
-                className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] p-2 transition hover:border-[var(--accent)]/40 hover:bg-[var(--surface-3)] active:scale-95"
-              >
-                <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${item.color}`}>
-                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    {item.icon === "users" && <><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>}
-                    {item.icon === "credit-card" && <><rect x="1" y="4" width="22" height="16" rx="2" ry="2" /><line x1="1" y1="10" x2="23" y2="10" /></>}
-                    {item.icon === "pill" && <path d="M10.5 20.5l10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z" />}
-                    {item.icon === "shield" && <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />}
-                    {item.icon === "file-text" && <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /><polyline points="10 9 9 9 8 9" /></>}
-                  </svg>
-                </div>
-                <span className="compact-clamp-1 text-[9px] font-black">{SECTION_LABELS[item.section as AppSection]}</span>
-              </Link>
+      <div className="page-shell home-mobile-shell space-y-4 md:space-y-5">
+        <section className="space-y-3">
+          <SectionHeader title={TEXT.todaySummary} />
+          <div className="grid grid-cols-3 gap-2.5">
+            {summaryCards.map((card) => (
+              <SummaryMiniCard key={card.title} {...card} />
             ))}
           </div>
         </section>
 
-        {!isReady ? <LoadingBlock label="جاري تحميل البيانات..." /> : null}
-
-        {/* COMPACT FINANCE SUMMARIES */}
-        <section className="grid gap-2 sm:grid-cols-2">
-          <details className="group rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] shadow-sm" open>
-            <summary className="flex cursor-pointer items-center justify-between p-3 marker:hidden">
-              <span className="text-[11px] font-black uppercase tracking-wider text-[var(--text-primary)]">مالية المرضى</span>
-              <svg viewBox="0 0 24 24" className="h-4 w-4 text-[var(--text-muted)] transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
-            </summary>
-            <div className="border-t border-[var(--border-color)] bg-[var(--surface-1)] p-3 grid grid-cols-2 gap-2">
-              <PanelRow label="الاعتمادات" value={formatCurrency(dashboardStats.patientFinanceApproved)} />
-              <PanelRow label="المصروفات" value={formatCurrency(dashboardStats.patientFinanceUsed)} />
-            </div>
-          </details>
-
-          <details className="group rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] shadow-sm" open>
-            <summary className="flex cursor-pointer items-center justify-between p-3 marker:hidden">
-              <span className="text-[11px] font-black uppercase tracking-wider text-[var(--text-primary)]">مالية السجناء</span>
-              <svg viewBox="0 0 24 24" className="h-4 w-4 text-[var(--text-muted)] transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
-            </summary>
-            <div className="border-t border-[var(--border-color)] bg-[var(--surface-1)] p-3 grid grid-cols-2 gap-2">
-              <PanelRow label="الاعتمادات" value={formatCurrency(dashboardStats.prisonerFinanceApproved)} />
-              <PanelRow label="المصروفات" value={formatCurrency(dashboardStats.prisonerFinanceUsed)} />
-            </div>
-          </details>
+        <section className="space-y-3">
+          <SectionHeader title={TEXT.quickAccess} />
+          <div className="grid grid-cols-5 gap-2.5">
+            <QuickLink href="/patients" label={TEXT.patients} accent="cyan" icon="patients" />
+            <QuickLink href="/finance" label={TEXT.finance} accent="blue" icon="finance" />
+            <QuickLink href="/patients/pharmacy" label={TEXT.pharmacy} accent="purple" icon="pharmacy" />
+            <QuickLink href="/prisoners" label={TEXT.prisoners} accent="green" icon="prisoners" />
+            <QuickLink href="/reports" label={TEXT.reports} accent="orange" icon="reports" />
+          </div>
         </section>
 
-        {/* LISTS - COMPACT CARDS */}
-        <section className="space-y-3">
-          <div className="rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] shadow-sm">
-            <div className="flex items-center justify-between border-b border-[var(--border-color)] p-3">
-              <span className="text-xs font-black text-[var(--text-primary)]">آخر المرضى المضافين</span>
-            </div>
-            <div className="p-2 space-y-1.5">
-              {patients.slice(0, 4).map((item) => (
-                <Link key={item.id} href={`/patients/${item.id}`} className="flex items-center justify-between rounded-xl p-2 transition hover:bg-[var(--surface-1)] active:scale-95">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)]/20 font-black text-[var(--accent)] text-xs">
-                      {item.fullName.charAt(0) || "م"}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-black text-[var(--text-primary)]">{item.fullName}</p>
-                      <p className="truncate text-[9px] text-[var(--text-muted)]">مريض • {item.city || "-"} • {new Date(item.createdAt).toLocaleDateString("ar-YE")}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[8px] font-bold text-emerald-500">مكتمل</span>
-                    <svg viewBox="0 0 24 24" className="h-4 w-4 text-[var(--text-soft)] rtl:rotate-180" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                  </div>
-                </Link>
-              ))}
-            </div>
+        {!isReady ? <LoadingBlock label={TEXT.loading} /> : null}
+
+        <section className="overflow-hidden rounded-[1.45rem] border border-[rgba(64,110,170,0.16)] bg-[linear-gradient(180deg,rgba(10,20,36,0.96),rgba(8,24,41,0.98))] shadow-[0_20px_45px_rgba(0,0,0,0.28)]">
+          <div className="flex items-center justify-between border-b border-[rgba(64,110,170,0.12)] px-4 py-3">
+            <h2 className="text-[1.15rem] font-black">{TEXT.latestPatients}</h2>
+            <Link href="/patients" className="text-sm font-bold text-sky-400">
+              {TEXT.showAll}
+            </Link>
           </div>
 
-          <div className="rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] shadow-sm">
-            <div className="flex items-center justify-between border-b border-[var(--border-color)] p-3">
-              <span className="text-xs font-black text-[var(--text-primary)]">أحدث الإشعارات</span>
-            </div>
-            <div className="p-2 space-y-1.5">
-              {notifications.slice(0, 4).map((item) => (
-                <div key={item.id} className="flex items-start gap-2 rounded-xl p-2 transition hover:bg-[var(--surface-1)]">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-400">
-                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></svg>
+          <div className="divide-y divide-[rgba(64,110,170,0.12)]">
+            {latestPatients.length ? (
+              latestPatients.map((patient) => {
+                const currentCase = patient.cases?.[0];
+                return (
+                  <Link
+                    key={patient.id}
+                    href={`/patients/${patient.id}`}
+                    className="flex items-center gap-3 px-4 py-3 transition hover:bg-white/[0.02]"
+                  >
+                    <span className="shrink-0 text-xl text-[var(--text-muted)]">‹</span>
+
+                    <div className="min-w-0 flex-1 text-right">
+                      <div className="flex items-center justify-between gap-2">
+                        <StatusBadge status={currentCase?.status} />
+                        <p className="compact-clamp-1 text-[1.05rem] font-black">{patient.fullName}</p>
+                      </div>
+                      <p className="compact-clamp-1 mt-1 text-[13px] text-[var(--text-muted)]">
+                        {TEXT.patient} • {patient.age ? `${patient.age} ${TEXT.year}` : TEXT.ageUnknown} • {formatPatientTime(patient.createdAt)}
+                      </p>
+                    </div>
+
+                    <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[linear-gradient(135deg,rgba(59,130,246,0.22),rgba(29,78,216,0.42))] text-lg font-black text-sky-100">
+                      {getInitials(patient.fullName)}
+                    </div>
+                  </Link>
+                );
+              })
+            ) : (
+              <div className="px-4 py-6 text-center text-sm text-[var(--text-muted)]">{TEXT.noPatients}</div>
+            )}
+          </div>
+        </section>
+
+        <section className="overflow-hidden rounded-[1.45rem] border border-[rgba(64,110,170,0.16)] bg-[linear-gradient(180deg,rgba(10,20,36,0.96),rgba(8,24,41,0.98))] shadow-[0_20px_45px_rgba(0,0,0,0.28)]">
+          <div className="flex items-center justify-between border-b border-[rgba(64,110,170,0.12)] px-4 py-3">
+            <h2 className="text-[1.15rem] font-black">{TEXT.latestNotifications}</h2>
+            <Link href="/notifications" className="text-sm font-bold text-sky-400">
+              {TEXT.showAll}
+            </Link>
+          </div>
+
+          <div className="space-y-2 px-3 py-3">
+            {latestNotifications.length ? (
+              latestNotifications.map((item) => (
+                <Link
+                  key={item.id}
+                  href={item.href || "/notifications"}
+                  className="flex items-center gap-3 rounded-[1.15rem] border border-[rgba(64,110,170,0.12)] bg-[rgba(12,25,43,0.82)] px-3 py-3"
+                >
+                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[linear-gradient(135deg,#f59e0b,#fb923c)] text-slate-950">
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M12 5v14" strokeLinecap="round" />
+                      <path d="M5 12h14" strokeLinecap="round" />
+                    </svg>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="compact-clamp-1 text-xs font-black text-[var(--text-primary)]">{item.title}</p>
-                    <p className="compact-clamp-1 text-[9px] text-[var(--text-muted)] mt-0.5">{item.description}</p>
+                  <div className="min-w-0 flex-1 text-right">
+                    <p className="compact-clamp-1 text-sm font-bold text-[var(--text-primary)]">{item.title}</p>
+                    <p className="compact-clamp-1 mt-1 text-[12px] text-[var(--text-muted)]">{item.description}</p>
                   </div>
-                  <span className="text-[8px] text-[var(--text-soft)] shrink-0">{new Date(item.createdAt).toLocaleTimeString("ar-YE", { hour: "2-digit", minute: "2-digit" })}</span>
-                </div>
-              ))}
-            </div>
+                  <span className="shrink-0 text-[12px] text-[var(--text-muted)]">{formatNotificationTime(item.createdAt)}</span>
+                </Link>
+              ))
+            ) : (
+              <div className="px-4 py-6 text-center text-sm text-[var(--text-muted)]">{TEXT.noNotifications}</div>
+            )}
           </div>
         </section>
       </div>
@@ -194,78 +260,167 @@ export default function Home() {
   );
 }
 
-function DashboardCard({ title, value, href, accent, icon, status }: { title: string; value: string; href: string; accent: string; icon: string; status: string }) {
-  const colorMap: Record<string, string> = {
-    orange: "text-orange-400 bg-orange-400/10",
-    green: "text-emerald-400 bg-emerald-400/10",
-    purple: "text-violet-400 bg-violet-400/10",
-    red: "text-rose-400 bg-rose-400/10",
-    blue: "text-blue-400 bg-blue-400/10",
-    turquoise: "text-cyan-400 bg-cyan-400/10",
-  };
-  
+function SectionHeader({ title }: { title: string }) {
   return (
-    <Link href={href} className="relative flex flex-col justify-between overflow-hidden rounded-[1rem] border border-[var(--border-color)] bg-[var(--surface-1)] p-2 transition hover:border-[var(--accent)] hover:bg-[var(--surface-2)] active:scale-95">
-      <div className="flex items-start justify-between">
-        <div className={`flex h-6 w-6 items-center justify-center rounded-lg ${colorMap[accent]}`}>
-          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            {icon === "users" && <><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>}
-            {icon === "shield" && <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />}
-            {icon === "folder" && <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />}
-            {icon === "trending-down" && <><polyline points="23 18 13.5 8.5 8.5 13.5 1 6" /><polyline points="17 18 23 18 23 12" /></>}
-            {icon === "trending-up" && <><polyline points="23 6 13.5 15.5 8.5 10.5 1 18" /><polyline points="17 6 23 6 23 12" /></>}
-            {icon === "pill" && <path d="M10.5 20.5l10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z" />}
-          </svg>
-        </div>
+    <div className="flex items-center justify-between px-1">
+      <h2 className="text-[1.05rem] font-black text-[var(--text-primary)]">{title}</h2>
+    </div>
+  );
+}
+
+function SummaryMiniCard({ title, value, hint, href, accent, icon }: SummaryCard) {
+  return (
+    <Link
+      href={href}
+      className="flex min-h-[8.8rem] flex-col justify-between rounded-[1.35rem] border border-[rgba(64,110,170,0.16)] bg-[linear-gradient(180deg,rgba(10,20,36,0.96),rgba(8,24,41,0.98))] p-3 shadow-[0_18px_34px_rgba(0,0,0,0.22)]"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <CardIcon accent={accent} icon={icon} />
+        <p className="compact-clamp-2 text-right text-[13px] leading-6 text-[var(--text-soft)]">{title}</p>
       </div>
-      <div className="mt-2">
-        <h2 className="text-sm font-black text-[var(--text-primary)]">{value}</h2>
-        <p className="text-[9px] font-bold text-[var(--text-muted)] truncate">{title}</p>
-        <p className="mt-0.5 text-[8px] text-[var(--text-soft)] truncate">{status}</p>
+
+      <div className="text-right">
+        <p className="compact-clamp-1 text-[1.9rem] font-black leading-none text-white">{value}</p>
+        <p className="mt-2 text-[12px] text-[var(--text-muted)]">{hint}</p>
       </div>
     </Link>
   );
 }
 
-function PanelRow({ label, value }: { label: string; value: string }) {
+function QuickLink({
+  href,
+  label,
+  accent,
+  icon,
+}: {
+  href: string;
+  label: string;
+  accent: "orange" | "green" | "purple" | "blue" | "cyan";
+  icon: "patients" | "finance" | "pharmacy" | "prisoners" | "reports";
+}) {
   return (
-    <div className="flex flex-col justify-center rounded-xl bg-[var(--surface-2)] p-2">
-      <p className="text-[9px] font-bold text-[var(--text-muted)]">{label}</p>
-      <p className="mt-0.5 text-xs font-black text-[var(--text-primary)] truncate">{value}</p>
-    </div>
+    <Link
+      href={href}
+      className="flex min-h-[6.3rem] flex-col items-center justify-center gap-2 rounded-[1.2rem] border border-[rgba(64,110,170,0.16)] bg-[linear-gradient(180deg,rgba(10,20,36,0.96),rgba(8,24,41,0.98))] px-2 py-3 text-center"
+    >
+      <CardIcon accent={accent} icon={icon} />
+      <span className="compact-clamp-1 text-[12px] font-black text-[var(--text-primary)]">{label}</span>
+    </Link>
   );
 }
 
-function SimpleListAccordion({ title, items, emptyTitle, defaultOpen = false }: { title: string; items: any[]; emptyTitle: string; defaultOpen?: boolean }) {
+function CardIcon({
+  accent,
+  icon,
+}: {
+  accent: "orange" | "green" | "purple" | "red" | "blue" | "cyan";
+  icon: "patients" | "prisoners" | "active" | "expenses" | "income" | "files" | "finance" | "pharmacy" | "reports";
+}) {
+  const colors: Record<string, string> = {
+    orange: "text-amber-400 bg-amber-400/10",
+    green: "text-emerald-400 bg-emerald-400/10",
+    purple: "text-violet-400 bg-violet-400/10",
+    red: "text-rose-400 bg-rose-400/10",
+    blue: "text-sky-400 bg-sky-400/10",
+    cyan: "text-cyan-400 bg-cyan-400/10",
+  };
+
   return (
-    <details className="group rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] shadow-sm" open={defaultOpen}>
-      <summary className="flex cursor-pointer items-center justify-between p-3.5 marker:hidden">
-        <span className="text-xs font-black text-[var(--text-primary)]">{title}</span>
-        <svg viewBox="0 0 24 24" className="h-4.5 w-4.5 text-[var(--text-muted)] transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
-      </summary>
-      <div className="border-t border-[var(--border-color)] bg-[var(--surface-1)] p-2 space-y-1.5">
-        {items.length === 0 ? (
-          <div className="py-4 text-center text-xs text-[var(--text-muted)]">{emptyTitle}</div>
-        ) : (
-          items.map((item) => (
-            <Link key={item.key} href={item.href} className="flex items-center justify-between rounded-xl p-2.5 transition hover:bg-[var(--surface-2)] active:scale-95">
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-black text-[var(--text-primary)]">{item.title}</p>
-                <p className="mt-0.5 truncate text-[10px] text-[var(--text-muted)]">{item.subtitle}</p>
-              </div>
-              <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-[var(--text-soft)] rtl:rotate-180" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
-            </Link>
-          ))
-        )}
-      </div>
-    </details>
+    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${colors[accent]}`}>
+      {icon === "patients" ? (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9">
+          <circle cx="8" cy="8" r="3" />
+          <path d="M2.5 19a5.5 5.5 0 0 1 11 0" strokeLinecap="round" />
+          <path d="M17 8a2.5 2.5 0 1 1 0 5" strokeLinecap="round" />
+          <path d="M19 18a4.5 4.5 0 0 0-2.5-4" strokeLinecap="round" />
+        </svg>
+      ) : null}
+      {icon === "prisoners" ? (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9">
+          <path d="M8 3v18" strokeLinecap="round" />
+          <path d="M16 3v18" strokeLinecap="round" />
+          <path d="M4 7h16M4 17h16" strokeLinecap="round" />
+        </svg>
+      ) : null}
+      {icon === "active" ? (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9">
+          <path d="M4 6h8l2 2h6v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ) : null}
+      {icon === "expenses" ? (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9">
+          <path d="m6 15 4-4 3 3 5-6" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M19 18H5" strokeLinecap="round" />
+        </svg>
+      ) : null}
+      {icon === "income" ? (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9">
+          <path d="m6 14 4-4 3 3 5-6" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M19 18H5" strokeLinecap="round" />
+          <path d="M18 7h2v2" strokeLinecap="round" />
+        </svg>
+      ) : null}
+      {icon === "files" ? (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9">
+          <path d="M9 3h6l3 3v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M9 12h6" strokeLinecap="round" />
+        </svg>
+      ) : null}
+      {icon === "finance" ? (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9">
+          <path d="M6 18V9" strokeLinecap="round" />
+          <path d="M12 18V5" strokeLinecap="round" />
+          <path d="M18 18v-7" strokeLinecap="round" />
+        </svg>
+      ) : null}
+      {icon === "pharmacy" ? (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9">
+          <path d="M10.5 20.5l10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z" />
+        </svg>
+      ) : null}
+      {icon === "reports" ? (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9">
+          <path d="M6 18V9" strokeLinecap="round" />
+          <path d="M12 18V5" strokeLinecap="round" />
+          <path d="M18 18v-7" strokeLinecap="round" />
+        </svg>
+      ) : null}
+    </span>
   );
 }
 
-function formatCurrency(value: number) {
-  return new Intl.NumberFormat("ar-YE", {
-    style: "currency",
-    currency: "YER",
-    maximumFractionDigits: 0,
+function StatusBadge({ status }: { status?: string }) {
+  const label = status || TEXT.underTreatment;
+  const normalized = label.toLowerCase();
+
+  let className = "bg-slate-500/12 text-slate-200";
+  if (normalized.includes("\u0639\u0644\u0627\u062c")) className = "bg-emerald-500/12 text-emerald-300";
+  if (normalized.includes(TEXT.newCase)) className = "bg-amber-500/12 text-amber-300";
+  if (normalized.includes(TEXT.pending)) className = "bg-slate-500/12 text-slate-200";
+
+  return <span className={`rounded-full px-2 py-1 text-[11px] font-bold ${className}`}>{label}</span>;
+}
+
+function getInitials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return TEXT.meem;
+  if (parts.length === 1) return parts[0].slice(0, 2);
+  return `${parts[0].charAt(0)}${parts[1].charAt(0)}`;
+}
+
+function formatNotificationTime(value: string) {
+  const date = new Date(value);
+  return date.toLocaleTimeString("ar-YE", { hour: "2-digit", minute: "2-digit" });
+}
+
+function formatPatientTime(value: string) {
+  const date = new Date(value);
+  return date.toLocaleDateString("ar-YE", { month: "2-digit", day: "2-digit" });
+}
+
+function formatCompactNumber(value: number) {
+  return new Intl.NumberFormat("en-US", {
+    notation: "compact",
+    maximumFractionDigits: 1,
   }).format(value || 0);
 }

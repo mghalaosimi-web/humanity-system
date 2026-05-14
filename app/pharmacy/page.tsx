@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
@@ -171,6 +171,161 @@ const defaultRegisteredDispense: RegisteredDispenseState = {
 const inputClassName =
   "w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm text-[var(--text)] outline-none transition focus:border-[var(--accent)]/60";
 
+const PH_TEXT = {
+  title: "\u0645\u0631\u0643\u0632\u0020\u0627\u0644\u0635\u064a\u062f\u0644\u064a\u0629",
+  subtitle: "\u0645\u062a\u0627\u0628\u0639\u0629\u0020\u0627\u0644\u0623\u062f\u0648\u064a\u0629\u0020\u0648\u0627\u0644\u0645\u062e\u0632\u0648\u0646\u0020\u0648\u0627\u0644\u0648\u0635\u0641\u0627\u062a\u0020\u0648\u0627\u0644\u062d\u0631\u0643\u0627\u062a\u0020\u0627\u0644\u064a\u0648\u0645\u064a\u0629\u002e",
+  addMedicine: "\u0625\u0636\u0627\u0641\u0629\u0020\u062f\u0648\u0627\u0621",
+  editStock: "\u062a\u0639\u062f\u064a\u0644\u0020\u0645\u062e\u0632\u0648\u0646",
+  loading: "\u062c\u0627\u0631\u064a\u0020\u062a\u062d\u0645\u064a\u0644\u0020\u0645\u0631\u0643\u0632\u0020\u0627\u0644\u0635\u064a\u062f\u0644\u064a\u0629\u002e\u002e\u002e",
+  medicinesTotal: "\u0625\u062c\u0645\u0627\u0644\u064a\u0020\u0627\u0644\u0623\u062f\u0648\u064a\u0629",
+  lowStock: "\u0645\u0646\u062e\u0641\u0636\u0629\u0020\u0627\u0644\u0645\u062e\u0632\u0648\u0646",
+  expiring: "\u0642\u0631\u064a\u0628\u0629\u0020\u0627\u0644\u0627\u0646\u062a\u0647\u0627\u0621",
+  todayPrescriptions: "\u0648\u0635\u0641\u0627\u062a\u0020\u0627\u0644\u064a\u0648\u0645",
+  todayCost: "\u062a\u0643\u0644\u0641\u0629\u0020\u0635\u0631\u0641\u0020\u0627\u0644\u064a\u0648\u0645",
+  todayDirect: "\u0635\u0631\u0641\u0020\u0645\u0628\u0627\u0634\u0631\u0020\u0627\u0644\u064a\u0648\u0645",
+  lowStockAlerts: "\u062a\u0646\u0628\u064a\u0647\u0627\u062a\u0020\u0627\u0644\u0645\u062e\u0632\u0648\u0646",
+  expiryAlerts: "\u062a\u0646\u0628\u064a\u0647\u0627\u062a\u0020\u0627\u0644\u0627\u0646\u062a\u0647\u0627\u0621",
+  expiredAlerts: "\u0623\u062f\u0648\u064a\u0629\u0020\u0645\u0646\u062a\u0647\u064a\u0629",
+  filterLow: "\u0645\u0646\u062e\u0641\u0636\u0020\u0627\u0644\u0645\u062e\u0632\u0648\u0646",
+  filterExpiry: "\u0642\u0631\u064a\u0628\u0020\u0627\u0644\u0627\u0646\u062a\u0647\u0627\u0621",
+  medicinesCatalog: "\u062f\u0644\u064a\u0644\u0020\u0627\u0644\u0623\u062f\u0648\u064a\u0629",
+  medicinesCatalogDesc: "\u0627\u0628\u062d\u062b\u0020\u0648\u0631\u0627\u0642\u0628\u0020\u0627\u0644\u0645\u062e\u0632\u0648\u0646\u0020\u0628\u0648\u0627\u062c\u0647\u0629\u0020\u0645\u0636\u063a\u0648\u0637\u0629\u0020\u0644\u0644\u0647\u0627\u062a\u0641\u002e",
+  searchPlaceholder: "\u0627\u0628\u062d\u062b\u0020\u0628\u0627\u0633\u0645\u0020\u062f\u0648\u0627\u0621\u0020\u0623\u0648\u0020\u062a\u0635\u0646\u064a\u0641",
+  categoryLabel: "\u0627\u0644\u062a\u0635\u0646\u064a\u0641",
+  resultsPrefix: "\u0639\u0631\u0636",
+  pageLabel: "\u0627\u0644\u0635\u0641\u062d\u0629",
+  noMedicines: "\u0644\u0627\u0020\u062a\u0648\u062c\u062f\u0020\u0623\u062f\u0648\u064a\u0629\u0020\u0645\u0637\u0627\u0628\u0642\u0629",
+  noMedicinesDesc: "\u063a\u064a\u0651\u0631\u0020\u0627\u0644\u0628\u062d\u062b\u0020\u0623\u0648\u0020\u0627\u0644\u0641\u0644\u0627\u062a\u0631\u0020\u0644\u0639\u0631\u0636\u0020\u0628\u064a\u0627\u0646\u0627\u062a\u0020\u0623\u062e\u0631\u0649\u002e",
+  registeredDispense: "\u0635\u0631\u0641\u0020\u0644\u0645\u0631\u064a\u0636\u0020\u0645\u0633\u062c\u0644",
+  directDispense: "\u0635\u0631\u0641\u0020\u0645\u0628\u0627\u0634\u0631",
+  medicineAdmin: "\u0625\u062f\u0627\u0631\u0629\u0020\u062f\u0648\u0627\u0621",
+  stockPanel: "\u0627\u0644\u0645\u062e\u0632\u0648\u0646",
+  active: "\u0646\u0634\u0637",
+  inactive: "\u063a\u064a\u0631\u0020\u0646\u0634\u0637",
+  expired: "\u0645\u0646\u062a\u0647\u064a",
+  nearExpiry: "\u0642\u0631\u064a\u0628\u0020\u0627\u0644\u0627\u0646\u062a\u0647\u0627\u0621",
+  edit: "\u062a\u0639\u062f\u064a\u0644",
+  stock: "\u0627\u0644\u0645\u062e\u0632\u0648\u0646",
+  alertLimit: "\u062d\u062f\u0020\u0627\u0644\u062a\u0646\u0628\u064a\u0647",
+  price: "\u0627\u0644\u0633\u0639\u0631",
+  expiryDate: "\u0627\u0644\u0627\u0646\u062a\u0647\u0627\u0621",
+  supplier: "\u0627\u0644\u0645\u0648\u0631\u062f",
+  openFile: "\u0641\u062a\u062d\u0020\u0627\u0644\u0645\u0644\u0641",
+  noCases: "\u0628\u062f\u0648\u0646\u0020\u0645\u0644\u0641\u0020\u0639\u0644\u0627\u062c\u064a",
+  patientCases: "\u0645\u0644\u0641\u0627\u062a\u0020\u0639\u0644\u0627\u062c\u064a\u0629",
+  loadError: "\u062a\u0639\u0630\u0631\u0020\u062a\u062d\u0645\u064a\u0644\u0020\u0628\u064a\u0627\u0646\u0627\u062a\u0020\u0627\u0644\u0635\u0641\u062d\u0629\u002e",
+  requestError: "\u062a\u0639\u0630\u0631\u0020\u062c\u0644\u0628\u0020\u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a\u002e",
+  saveError: "\u062a\u0639\u0630\u0631\u0020\u062d\u0641\u0638\u0020\u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a\u002e",
+  updateError: "\u062a\u0639\u0630\u0631\u0020\u062a\u062d\u062f\u064a\u062b\u0020\u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a\u002e",
+  medicineRequiredTitle: "\u0628\u064a\u0627\u0646\u0627\u062a\u0020\u0627\u0644\u062f\u0648\u0627\u0621\u0020\u0646\u0627\u0642\u0635\u0629",
+  medicineRequiredBody: "\u0627\u0633\u0645\u0020\u0627\u0644\u062f\u0648\u0627\u0621\u0020\u0645\u0637\u0644\u0648\u0628\u002e",
+  medicineUpdatedTitle: "\u062a\u0645\u0020\u062a\u062d\u062f\u064a\u062b\u0020\u0627\u0644\u062f\u0648\u0627\u0621",
+  medicineUpdatedBody: "\u062a\u0645\u0020\u062d\u0641\u0638\u0020\u0627\u0644\u062a\u0639\u062f\u064a\u0644\u0627\u062a\u0020\u0628\u0646\u062c\u0627\u062d\u002e",
+  medicineCreatedTitle: "\u062a\u0645\u0020\u0625\u0636\u0627\u0641\u0629\u0020\u0627\u0644\u062f\u0648\u0627\u0621",
+  medicineCreatedBody: "\u062a\u0645\u0020\u0625\u0636\u0627\u0641\u0629\u0020\u0627\u0644\u062f\u0648\u0627\u0621\u0020\u0625\u0644\u0649\u0020\u0645\u062e\u0632\u0648\u0646\u0020\u0627\u0644\u0635\u064a\u062f\u0644\u064a\u0629\u002e",
+  medicineSaveErrorTitle: "\u062a\u0639\u0630\u0631\u0020\u062d\u0641\u0638\u0020\u0627\u0644\u062f\u0648\u0627\u0621",
+  medicineSaveErrorBody: "\u062a\u0639\u0630\u0631\u0020\u062d\u0641\u0638\u0020\u0628\u064a\u0627\u0646\u0627\u062a\u0020\u0627\u0644\u062f\u0648\u0627\u0621\u002e",
+  stockRequiredTitle: "\u0628\u064a\u0627\u0646\u0627\u062a\u0020\u0627\u0644\u0645\u062e\u0632\u0648\u0646\u0020\u0646\u0627\u0642\u0635\u0629",
+  stockRequiredBody: "\u0627\u062e\u062a\u0631\u0020\u0627\u0644\u062f\u0648\u0627\u0621\u0020\u0648\u062d\u062f\u062f\u0020\u0627\u0644\u0643\u0645\u064a\u0629\u002e",
+  stockUpdatedTitle: "\u062a\u0645\u0020\u062a\u062d\u062f\u064a\u062b\u0020\u0627\u0644\u0645\u062e\u0632\u0648\u0646",
+  stockUpdatedBody: "\u062a\u0645\u0020\u062a\u0633\u062c\u064a\u0644\u0020\u062d\u0631\u0643\u0629\u0020\u0627\u0644\u0645\u062e\u0632\u0648\u0646\u0020\u0628\u0646\u062c\u0627\u062d\u002e",
+  stockUpdateErrorTitle: "\u062a\u0639\u0630\u0631\u0020\u062a\u062d\u062f\u064a\u062b\u0020\u0627\u0644\u0645\u062e\u0632\u0648\u0646",
+  stockUpdateErrorBody: "\u062a\u0639\u0630\u0631\u0020\u062a\u0633\u062c\u064a\u0644\u0020\u062d\u0631\u0643\u0629\u0020\u0627\u0644\u0645\u062e\u0632\u0648\u0646\u002e",
+  patientRequiredTitle: "\u0628\u064a\u0627\u0646\u0627\u062a\u0020\u0627\u0644\u0645\u0631\u064a\u0636\u0020\u0646\u0627\u0642\u0635\u0629",
+  patientRequiredBody: "\u0627\u062e\u062a\u0631\u0020\u0627\u0644\u0645\u0631\u064a\u0636\u0020\u0623\u0648\u0644\u064b\u0627\u002e",
+  noCasesTitle: "\u0644\u0627\u0020\u064a\u0648\u062c\u062f\u0020\u0645\u0644\u0641\u0020\u0639\u0644\u0627\u062c\u064a",
+  noCasesBody: "\u064a\u062c\u0628\u0020\u0641\u062a\u062d\u0020\u0645\u0644\u0641\u0020\u0639\u0644\u0627\u062c\u064a\u0020\u0644\u0644\u0645\u0631\u064a\u0636\u0020\u0642\u0628\u0644\u0020\u0635\u0631\u0641\u0020\u0627\u0644\u0639\u0644\u0627\u062c\u002e",
+  caseRequiredTitle: "\u0627\u0644\u062d\u0627\u0644\u0629\u0020\u0645\u0637\u0644\u0648\u0628\u0629",
+  caseRequiredBody: "\u0627\u062e\u062a\u0631\u0020\u0627\u0644\u062d\u0627\u0644\u0629\u0020\u0627\u0644\u0645\u0631\u062a\u0628\u0637\u0629\u0020\u0628\u0627\u0644\u0645\u0631\u064a\u0636\u002e",
+  medicinesRequiredTitle: "\u0644\u0627\u0020\u062a\u0648\u062c\u062f\u0020\u0623\u062f\u0648\u064a\u0629\u0020\u0645\u062d\u062f\u062f\u0629",
+  medicinesRequiredBody: "\u0627\u062e\u062a\u0631\u0020\u062f\u0648\u0627\u0621\u0020\u0648\u0627\u062d\u062f\u064b\u0627\u0020\u0639\u0644\u0649\u0020\u0627\u0644\u0623\u0642\u0644\u002e",
+  registeredDispenseTitle: "\u062a\u0645\u0020\u0635\u0631\u0641\u0020\u0627\u0644\u0639\u0644\u0627\u062c",
+  registeredDispenseBody: "\u062a\u0645\u0020\u0631\u0628\u0637\u0020\u0627\u0644\u0635\u0631\u0641\u0020\u0628\u0627\u0644\u062d\u0627\u0644\u0629\u0020\u0648\u062a\u062d\u062f\u064a\u062b\u0020\u0627\u0644\u0645\u062e\u0632\u0648\u0646\u0020\u062a\u0644\u0642\u0627\u0626\u064a\u064b\u0627\u002e",
+  registeredDispenseErrorTitle: "\u062a\u0639\u0630\u0631\u0020\u0635\u0631\u0641\u0020\u0627\u0644\u0639\u0644\u0627\u062c",
+  registeredDispenseErrorBody: "\u062a\u0639\u0630\u0631\u0020\u0625\u062a\u0645\u0627\u0645\u0020\u0635\u0631\u0641\u0020\u0627\u0644\u0639\u0644\u0627\u062c\u0020\u0644\u0644\u0645\u0631\u064a\u0636\u002e",
+  directPatientRequiredTitle: "\u0628\u064a\u0627\u0646\u0627\u062a\u0020\u0627\u0644\u0635\u0631\u0641\u0020\u0646\u0627\u0642\u0635\u0629",
+  directPatientRequiredBody: "\u0627\u0633\u0645\u0020\u0627\u0644\u0645\u0631\u064a\u0636\u0020\u0645\u0637\u0644\u0648\u0628\u002e",
+  directDispenseTitle: "\u062a\u0645\u0020\u0627\u0644\u0635\u0631\u0641\u0020\u0627\u0644\u0645\u0628\u0627\u0634\u0631",
+  directDispenseBody: "\u062a\u0645\u0020\u062a\u0633\u062c\u064a\u0644\u0020\u0627\u0644\u0635\u0631\u0641\u0020\u0627\u0644\u0645\u0628\u0627\u0634\u0631\u0020\u0628\u062f\u0648\u0646\u0020\u0631\u0628\u0637\u0647\u0020\u0628\u0645\u0644\u0641\u0020\u0645\u0631\u064a\u0636\u002e",
+  directDispenseErrorTitle: "\u062a\u0639\u0630\u0631\u0020\u0627\u0644\u0635\u0631\u0641\u0020\u0627\u0644\u0645\u0628\u0627\u0634\u0631",
+  directDispenseErrorBody: "\u062a\u0639\u0630\u0631\u0020\u062a\u0633\u062c\u064a\u0644\u0020\u0627\u0644\u0635\u0631\u0641\u0020\u0627\u0644\u0645\u0628\u0627\u0634\u0631\u002e",
+  medicineStatusEnabled: "\u062a\u0645\u0020\u062a\u0641\u0639\u064a\u0644\u0020\u0627\u0644\u062f\u0648\u0627\u0621",
+  medicineStatusDisabled: "\u062a\u0645\u0020\u0625\u064a\u0642\u0627\u0641\u0020\u0627\u0644\u062f\u0648\u0627\u0621",
+  medicineStatusBody: "\u062a\u0645\u0020\u062a\u062d\u062f\u064a\u062b\u0020\u062d\u0627\u0644\u0629\u0020\u0627\u0644\u062f\u0648\u0627\u0621\u002e",
+  medicineStatusErrorTitle: "\u062a\u0639\u0630\u0631\u0020\u062a\u062d\u062f\u064a\u062b\u0020\u062d\u0627\u0644\u0629\u0020\u0627\u0644\u062f\u0648\u0627\u0621",
+  noPermission: "\u0644\u064a\u0633\u0020\u0644\u062f\u064a\u0643\u0020\u0635\u0644\u0627\u062d\u064a\u0629\u0020\u0639\u0631\u0636\u0020\u0648\u062d\u062f\u0629\u0020\u0627\u0644\u0635\u064a\u062f\u0644\u064a\u0629\u002e",
+  catalogTitle: "\u062f\u0644\u064a\u0644\u0020\u0627\u0644\u0623\u062f\u0648\u064a\u0629",
+  catalogDesc: "\u0627\u0628\u062d\u062b\u0020\u0648\u0631\u0627\u0642\u0628\u0020\u0627\u0644\u0645\u062e\u0632\u0648\u0646\u0020\u0628\u0648\u0627\u062c\u0647\u0629\u0020\u0645\u0636\u063a\u0648\u0637\u0629\u0020\u0644\u0644\u0647\u0627\u062a\u0641\u002e",
+  showResults: "\u0639\u0631\u0636",
+  totalLabel: "\u0645\u0646\u0020\u0623\u0635\u0644",
+  medicineFormTitleNew: "\u0625\u0636\u0627\u0641\u0629\u0020\u062f\u0648\u0627\u0621",
+  medicineFormTitleEdit: "\u062a\u0639\u062f\u064a\u0644\u0020\u062f\u0648\u0627\u0621",
+  medicineFormDesc: "\u0623\u062f\u062e\u0644\u0020\u0628\u064a\u0627\u0646\u0627\u062a\u0020\u0627\u0644\u062f\u0648\u0627\u0621\u0020\u0645\u0639\u0020\u0627\u0644\u0633\u0639\u0631\u0020\u0648\u0627\u0644\u0645\u0648\u0631\u062f\u0020\u0648\u062d\u062f\u0020\u0627\u0644\u062a\u0646\u0628\u064a\u0647\u0020\u0648\u062a\u0627\u0631\u064a\u062e\u0020\u0627\u0644\u0627\u0646\u062a\u0647\u0627\u0621\u002e",
+  medicineName: "\u0627\u0633\u0645\u0020\u0627\u0644\u062f\u0648\u0627\u0621",
+  quantity: "\u0627\u0644\u0643\u0645\u064a\u0629",
+  unit: "\u0627\u0644\u0648\u062d\u062f\u0629",
+  defaultPrice: "\u0627\u0644\u0633\u0639\u0631\u0020\u0627\u0644\u0627\u0641\u062a\u0631\u0627\u0636\u064a",
+  notes: "\u0645\u0644\u0627\u062d\u0638\u0627\u062a",
+  saveChanges: "\u062d\u0641\u0638\u0020\u0627\u0644\u062a\u0639\u062f\u064a\u0644",
+  cancelEdit: "\u0625\u0644\u063a\u0627\u0621\u0020\u0627\u0644\u062a\u0639\u062f\u064a\u0644",
+  saving: "\u062c\u0627\u0631\u064a\u0020\u0627\u0644\u062d\u0641\u0638\u002e\u002e\u002e",
+  stockTitle: "\u062a\u062d\u062f\u064a\u062b\u0020\u0627\u0644\u0645\u062e\u0632\u0648\u0646",
+  stockDesc: "\u0633\u062c\u0644\u0020\u062d\u0631\u0643\u0629\u0020\u0645\u062e\u0632\u0648\u0646\u0020\u062c\u062f\u064a\u062f\u0629\u0020\u0628\u0634\u0643\u0644\u0020\u0648\u0627\u0636\u062d\u0020\u0648\u062f\u0648\u0646\u0020\u0627\u0644\u062a\u0623\u062b\u064a\u0631\u0020\u0639\u0644\u0649\u0020\u062d\u0631\u0643\u0627\u062a\u0020\u0627\u0644\u0635\u0631\u0641\u0020\u0627\u0644\u0645\u0628\u0627\u0634\u0631\u0629\u002e",
+  movementType: "\u0646\u0648\u0639\u0020\u0627\u0644\u062d\u0631\u0643\u0629",
+  adjustmentQuantity: "\u0627\u0644\u0643\u0645\u064a\u0629\u0020\u0627\u0644\u062c\u062f\u064a\u062f\u0629",
+  reason: "\u0633\u0628\u0628\u0020\u0627\u0644\u062d\u0631\u0643\u0629",
+  selectMedicine: "\u0627\u062e\u062a\u0631\u0020\u0627\u0644\u062f\u0648\u0627\u0621",
+  addStock: "\u0625\u0636\u0627\u0641\u0629\u0020\u0645\u062e\u0632\u0648\u0646",
+  manualAdjustment: "\u062a\u0639\u062f\u064a\u0644\u0020\u064a\u062f\u0648\u064a",
+  saveMovement: "\u062d\u0641\u0638\u0020\u062d\u0631\u0643\u0629\u0020\u0627\u0644\u0645\u062e\u0632\u0648\u0646",
+  registeredTitle: "\u0635\u0631\u0641\u0020\u0639\u0644\u0627\u062c\u0020\u0644\u0645\u0631\u064a\u0636\u0020\u0645\u0633\u062c\u0644",
+  registeredDesc: "\u0627\u062e\u062a\u0631\u0020\u0627\u0644\u0645\u0631\u064a\u0636\u0020\u062b\u0645\u0020\u0627\u0644\u062d\u0627\u0644\u0629\u0020\u0648\u0623\u0636\u0641\u0020\u0627\u0644\u0623\u062f\u0648\u064a\u0629\u0020\u0642\u0628\u0644\u0020\u062d\u0641\u0638\u0020\u0627\u0644\u0635\u0631\u0641\u002e",
+  patientSearch: "\u0628\u062d\u062b\u0020\u0639\u0646\u0020\u0645\u0631\u064a\u0636",
+  caseLabel: "\u0645\u0644\u0641\u0020\u0627\u0644\u0639\u0644\u0627\u062c",
+  openPatientFile: "\u0641\u062a\u062d\u0020\u0645\u0644\u0641\u0020\u0627\u0644\u0645\u0631\u064a\u0636",
+  addMedicineToPrescription: "\u0625\u0636\u0627\u0641\u0629\u0020\u062f\u0648\u0627\u0621\u0020\u0625\u0644\u0649\u0020\u0627\u0644\u0648\u0635\u0641\u0629",
+  createMedicineQuick: "\u0625\u0636\u0627\u0641\u0629\u0020\u062f\u0648\u0627\u0621\u0020\u062c\u062f\u064a\u062f",
+  budgetExceeded: "\u062a\u062c\u0627\u0648\u0632\u0020\u0633\u0642\u0641\u0020\u0627\u0644\u0627\u0639\u062a\u0645\u0627\u062f\u0020\u0644\u0627\u0020\u064a\u0645\u0643\u0646\u0020\u0627\u0644\u0635\u0631\u0641",
+  saveDispense: "\u062d\u0641\u0638\u0020\u0635\u0631\u0641\u0020\u0627\u0644\u0639\u0644\u0627\u062c",
+  directTitle: "\u0635\u0631\u0641\u0020\u0645\u0628\u0627\u0634\u0631",
+  directDesc: "\u0633\u062c\u0644\u0020\u0627\u0644\u0635\u0631\u0641\u0020\u0627\u0644\u0645\u0628\u0627\u0634\u0631\u0020\u0644\u0632\u0627\u0626\u0631\u0020\u063a\u064a\u0631\u0020\u0645\u0633\u062c\u0644\u0020\u062f\u0648\u0646\u0020\u0627\u0644\u0631\u0628\u0637\u0020\u0628\u0645\u0644\u0641\u0020\u0645\u0631\u064a\u0636\u002e",
+  patientNameLabel: "\u0627\u0633\u0645\u0020\u0627\u0644\u0645\u0631\u064a\u0636",
+  patientPhoneLabel: "\u0631\u0642\u0645\u0020\u0627\u0644\u0647\u0627\u062a\u0641",
+  ageLabel: "\u0627\u0644\u0639\u0645\u0631",
+  diagnosisLabel: "\u0627\u0644\u062a\u0634\u062e\u064a\u0635\u0020\u002f\u0020\u0633\u0628\u0628\u0020\u0627\u0644\u0635\u0631\u0641",
+  addMedicineToDirect: "\u0625\u0636\u0627\u0641\u0629\u0020\u062f\u0648\u0627\u0621\u0020\u0625\u0644\u0649\u0020\u0627\u0644\u0635\u0631\u0641\u0020\u0627\u0644\u0645\u0628\u0627\u0634\u0631",
+  saveDirectDispense: "\u062d\u0641\u0638\u0020\u0627\u0644\u0635\u0631\u0641\u0020\u0627\u0644\u0645\u0628\u0627\u0634\u0631",
+  latestPrescriptions: "\u0648\u0635\u0641\u0627\u062a\u0020\u0627\u0644\u064a\u0648\u0645",
+  latestPrescriptionsDesc: "\u0627\u0644\u0648\u0635\u0641\u0627\u062a\u0020\u0627\u0644\u0645\u0631\u062a\u0628\u0637\u0629\u0020\u0628\u0645\u0644\u0641\u0627\u062a\u0020\u0627\u0644\u0645\u0631\u0636\u0649\u002e",
+  noLatestPrescriptions: "\u0644\u0627\u0020\u062a\u0648\u062c\u062f\u0020\u0648\u0635\u0641\u0627\u062a\u0020\u0644\u0647\u0630\u0627\u0020\u0627\u0644\u064a\u0648\u0645",
+  noLatestPrescriptionsDesc: "\u0633\u062a\u0638\u0647\u0631\u0020\u0647\u0646\u0627\u0020\u0648\u0635\u0641\u0627\u062a\u0020\u0627\u0644\u0645\u0631\u0636\u0649\u0020\u0627\u0644\u0645\u0633\u062c\u0644\u064a\u0646\u0020\u0628\u0639\u062f\u0020\u0627\u0644\u0635\u0631\u0641\u002e",
+  noDiagnosis: "\u0628\u062f\u0648\u0646\u0020\u062a\u0634\u062e\u064a\u0635",
+  latestDirectDispense: "\u0627\u0644\u0635\u0631\u0641\u0020\u0627\u0644\u0645\u0628\u0627\u0634\u0631\u0020\u0627\u0644\u064a\u0648\u0645",
+  latestDirectDispenseDesc: "\u0633\u062c\u0644\u0020\u0623\u062e\u0631\u0020\u0639\u0645\u0644\u064a\u0627\u062a\u0020\u0627\u0644\u0635\u0631\u0641\u0020\u063a\u064a\u0631\u0020\u0627\u0644\u0645\u0631\u062a\u0628\u0637\u0629\u0020\u0628\u0645\u0644\u0641\u0020\u0645\u0631\u064a\u0636\u002e",
+  noLatestDirectDispense: "\u0644\u0627\u0020\u064a\u0648\u062c\u062f\u0020\u0635\u0631\u0641\u0020\u0645\u0628\u0627\u0634\u0631\u0020\u0627\u0644\u064a\u0648\u0645",
+  noLatestDirectDispenseDesc: "\u0633\u062a\u0638\u0647\u0631\u0020\u0647\u0646\u0627\u0020\u0639\u0645\u0644\u064a\u0627\u062a\u0020\u0627\u0644\u0635\u0631\u0641\u0020\u0627\u0644\u0645\u0628\u0627\u0634\u0631\u0020\u0628\u0639\u062f\u0020\u062a\u0633\u062c\u064a\u0644\u0647\u0627\u002e",
+  latestMovements: "\u0622\u062e\u0631\u0020\u062d\u0631\u0643\u0627\u062a\u0020\u0627\u0644\u0645\u062e\u0632\u0648\u0646",
+  latestMovementsDesc: "\u062a\u0638\u0647\u0631\u0020\u0625\u0636\u0627\u0641\u0627\u062a\u0020\u0648\u062a\u0639\u062f\u064a\u0644\u0627\u062a\u0020\u0627\u0644\u0645\u062e\u0632\u0648\u0646\u0020\u0627\u0644\u0623\u062e\u064a\u0631\u0629\u002e",
+  noLatestMovements: "\u0644\u0627\u0020\u062a\u0648\u062c\u062f\u0020\u062d\u0631\u0643\u0627\u062a\u0020\u0645\u062e\u0632\u0648\u0646",
+  noLatestMovementsDesc: "\u0633\u062a\u0638\u0647\u0631\u0020\u0647\u0646\u0627\u0020\u062d\u0631\u0643\u0627\u062a\u0020\u0627\u0644\u0645\u062e\u0632\u0648\u0646\u0020\u0628\u0639\u062f\u0020\u0623\u0648\u0644\u0020\u062d\u0631\u0643\u0629\u002e",
+  remove: "\u0625\u0632\u0627\u0644\u0629",
+  exceedsStock: "\u0627\u0644\u0643\u0645\u064a\u0629\u0020\u0627\u0644\u0645\u0637\u0644\u0648\u0628\u0629\u0020\u0623\u0643\u0628\u0631\u0020\u0645\u0646\u0020\u0627\u0644\u0645\u062a\u0627\u062d\u0020\u0641\u064a\u0020\u0627\u0644\u0645\u062e\u0632\u0648\u0646\u002e",
+  dosage: "\u0627\u0644\u062c\u0631\u0639\u0629",
+  duration: "\u0645\u062f\u0629\u0020\u0627\u0644\u0627\u0633\u062a\u062e\u062f\u0627\u0645",
+  instructions: "\u0627\u0644\u062a\u0639\u0644\u064a\u0645\u0627\u062a",
+  total: "\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a",
+  selectedCaseBudget: "\u0631\u0635\u064a\u062f\u0020\u0627\u0639\u062a\u0645\u0627\u062f\u0020\u0627\u0644\u062d\u0627\u0644\u0629",
+  budgetExceededShort: "\u062a\u062c\u0627\u0648\u0632\u0020\u0627\u0644\u0633\u0642\u0641",
+  exhausted: "\u0645\u0633\u062a\u0646\u0641\u062f",
+  withinLimit: "\u0636\u0645\u0646\u0020\u0627\u0644\u062d\u062f",
+  approvedAmountLabel: "\u0627\u0644\u0627\u0639\u062a\u0645\u0627\u062f",
+  spentAmountLabel: "\u0627\u0644\u0645\u0635\u0631\u0648\u0641",
+  remainingAmountLabel: "\u0627\u0644\u0645\u062a\u0628\u0642\u064a",
+  draftPrescriptionTotal: "\u0625\u062c\u0645\u0627\u0644\u064a\u0020\u0627\u0644\u0648\u0635\u0641\u0629\u0020\u0627\u0644\u062d\u0627\u0644\u064a\u0629",
+  budgetExceededDetail: "\u0625\u062c\u0645\u0627\u0644\u064a\u0020\u0627\u0644\u0648\u0635\u0641\u0629\u0020\u0627\u0644\u062d\u0627\u0644\u064a\u0629\u0020\u064a\u062a\u062c\u0627\u0648\u0632\u0020\u0627\u0644\u0631\u0635\u064a\u062f\u0020\u0627\u0644\u0645\u062a\u0628\u0642\u064a\u002e\u0020\u0631\u0627\u062c\u0639\u0020\u0627\u0644\u0643\u0645\u064a\u0627\u062a\u0020\u0623\u0648\u0020\u0637\u0644\u0628\u0020\u0627\u0639\u062a\u0645\u0627\u062f\u064b\u0627\u0020\u0625\u0636\u0627\u0641\u064a\u064b\u0627\u002e",
+  remainingAfterDraft: "\u0627\u0644\u0631\u0635\u064a\u062f\u0020\u0628\u0639\u062f\u0020\u0647\u0630\u0627\u0020\u0627\u0644\u0635\u0631\u0641",
+} as const;
+
 export default function PharmacyPage() {
   const toast = useToast();
   const { user } = useCurrentUser();
@@ -254,7 +409,9 @@ export default function PharmacyPage() {
         label: patient.fullName,
         description: [
           patient.phone || "",
-          (patient.cases?.length ?? 0) > 0 ? `ملفات علاجية: ${patient.cases?.length ?? 0}` : "بدون ملف علاجي",
+          (patient.cases?.length ?? 0) > 0
+            ? `${PH_TEXT.patientCases}: ${patient.cases?.length ?? 0}`
+            : PH_TEXT.noCases,
         ]
           .filter(Boolean)
           .join(" - "),
@@ -297,7 +454,7 @@ export default function PharmacyPage() {
         .map((item) => ({
           value: String(item.id),
           label: item.name,
-          description: `${item.unit || "وحدة"} - متاح ${item.stockQuantity}`,
+          description: `${item.unit || PH_TEXT.unit} - ${PH_TEXT.stock} ${item.stockQuantity}`,
           metadata: {
             defaultPrice: item.defaultPrice,
             stockQuantity: item.stockQuantity,
@@ -422,7 +579,7 @@ export default function PharmacyPage() {
         setDirectDispenses(directPayload.data ?? []);
       }
     } catch (loadFailure) {
-      setError(loadFailure instanceof Error ? loadFailure.message : "تعذر تحميل وحدة الصيدلية.");
+      setError(loadFailure instanceof Error ? loadFailure.message : PH_TEXT.loadError);
     } finally {
       setLoading(false);
     }
@@ -521,7 +678,7 @@ export default function PharmacyPage() {
     return {
       value: String(medicine.id),
       label: medicine.name,
-      description: `${medicine.unit || "وحدة"} - متاح ${medicine.stockQuantity}`,
+      description: `${medicine.unit || PH_TEXT.unit} - ${PH_TEXT.stock} ${medicine.stockQuantity}`,
       metadata: {
         defaultPrice: medicine.defaultPrice,
         stockQuantity: medicine.stockQuantity,
@@ -534,7 +691,7 @@ export default function PharmacyPage() {
 
   async function handleSaveMedicine() {
     if (!medicineForm.name.trim()) {
-      toast.error("بيانات الدواء ناقصة", "اسم الدواء مطلوب.");
+      toast.error(PH_TEXT.medicineRequiredTitle, PH_TEXT.medicineRequiredBody);
       return;
     }
 
@@ -552,7 +709,7 @@ export default function PharmacyPage() {
           notes: medicineForm.notes,
           active: medicineForm.active,
         });
-        toast.success("تم تحديث الدواء", "تم حفظ التعديلات على بيانات الدواء.");
+        toast.success(PH_TEXT.medicineUpdatedTitle, PH_TEXT.medicineUpdatedBody);
       } else {
         await postJson("/api/pharmacy/medicines", {
           name: medicineForm.name,
@@ -565,15 +722,15 @@ export default function PharmacyPage() {
           supplier: medicineForm.supplier,
           notes: medicineForm.notes,
         });
-        toast.success("تمت إضافة دواء", "تمت إضافة الدواء إلى مخزون الصيدلية.");
+        toast.success(PH_TEXT.medicineCreatedTitle, PH_TEXT.medicineCreatedBody);
       }
 
       resetMedicineForm();
       await loadWorkspace({ includeCatalog: true, includeRecords: true, includeMovements: true, includeMedicines: true });
     } catch (submitError) {
       toast.error(
-        "تعذر حفظ الدواء",
-        submitError instanceof Error ? submitError.message : "تعذر حفظ بيانات الدواء.",
+        PH_TEXT.medicineSaveErrorTitle,
+        submitError instanceof Error ? submitError.message : PH_TEXT.medicineSaveErrorBody,
       );
     } finally {
       setSaving(false);
@@ -582,7 +739,7 @@ export default function PharmacyPage() {
 
   async function handleStockAdjustment() {
     if (!stockForm.medicineId || !stockForm.quantity) {
-      toast.error("بيانات المخزون ناقصة", "اختر الدواء وحدد الكمية.");
+      toast.error(PH_TEXT.stockRequiredTitle, PH_TEXT.stockRequiredBody);
       return;
     }
 
@@ -595,12 +752,12 @@ export default function PharmacyPage() {
         reason: stockForm.reason,
       });
       setStockForm(defaultStockForm);
-      toast.success("تم تحديث المخزون", "تم تسجيل حركة المخزون بنجاح.");
+      toast.success(PH_TEXT.stockUpdatedTitle, PH_TEXT.stockUpdatedBody);
       await loadWorkspace({ includeCatalog: true, includeRecords: true, includeMovements: true, includeMedicines: true });
     } catch (submitError) {
       toast.error(
-        "تعذر تحديث المخزون",
-        submitError instanceof Error ? submitError.message : "تعذر تسجيل حركة المخزون.",
+        PH_TEXT.stockUpdateErrorTitle,
+        submitError instanceof Error ? submitError.message : PH_TEXT.stockUpdateErrorBody,
       );
     } finally {
       setSaving(false);
@@ -609,26 +766,23 @@ export default function PharmacyPage() {
 
   async function handleRegisteredDispense() {
     if (!selectedPatient) {
-      toast.error("بيانات المريض ناقصة", "يجب اختيار المريض أولًا.");
+      toast.error(PH_TEXT.patientRequiredTitle, PH_TEXT.patientRequiredBody);
       return;
     }
 
     if (!selectedPatient.cases || selectedPatient.cases.length === 0) {
-      toast.error(
-        "لا يوجد ملف علاجي",
-        "يجب فتح ملف علاجي للمريض قبل صرف العلاج",
-      );
+      toast.error(PH_TEXT.noCasesTitle, PH_TEXT.noCasesBody);
       return;
     }
 
     if (!selectedCase) {
-      toast.error("بيانات الحالة ناقصة", "اختر الملف العلاجي المطلوب.");
+      toast.error(PH_TEXT.caseRequiredTitle, PH_TEXT.caseRequiredBody);
       return;
     }
 
     const rows = Object.values(selectedRegisteredMedicines);
     if (rows.length === 0) {
-      toast.error("لا توجد أدوية محددة", "اختر دواء واحدًا على الأقل.");
+      toast.error(PH_TEXT.medicinesRequiredTitle, PH_TEXT.medicinesRequiredBody);
       return;
     }
 
@@ -657,13 +811,13 @@ export default function PharmacyPage() {
         }),
       });
 
-      toast.success("تم صرف العلاج", "تم ربط العلاج بالحالة وتحديث المخزون والمالية.");
+      toast.success(PH_TEXT.registeredDispenseTitle, PH_TEXT.registeredDispenseBody);
       resetDispenseForms();
       await loadWorkspace({ includeCatalog: true, includeRecords: true, includeMovements: true, includeMedicines: true });
     } catch (submitError) {
       toast.error(
-        "تعذر صرف العلاج",
-        submitError instanceof Error ? submitError.message : "تعذر صرف العلاج للمريض.",
+        PH_TEXT.registeredDispenseErrorTitle,
+        submitError instanceof Error ? submitError.message : PH_TEXT.registeredDispenseErrorBody,
       );
     } finally {
       setSaving(false);
@@ -672,13 +826,13 @@ export default function PharmacyPage() {
 
   async function handleDirectDispense() {
     if (!directForm.patientName.trim()) {
-      toast.error("بيانات الصرف ناقصة", "اسم المريض مطلوب.");
+      toast.error(PH_TEXT.directPatientRequiredTitle, PH_TEXT.directPatientRequiredBody);
       return;
     }
 
     const rows = Object.values(selectedDirectMedicines);
     if (rows.length === 0) {
-      toast.error("لا توجد أدوية محددة", "اختر دواء واحدًا على الأقل.");
+      toast.error(PH_TEXT.medicinesRequiredTitle, PH_TEXT.medicinesRequiredBody);
       return;
     }
 
@@ -704,13 +858,13 @@ export default function PharmacyPage() {
         }),
       });
 
-      toast.success("تم الصرف المباشر", "تم تسجيل الصرف المباشر دون ربطه بملف مرضى.");
+      toast.success(PH_TEXT.directDispenseTitle, PH_TEXT.directDispenseBody);
       resetDispenseForms();
       await loadWorkspace({ includeCatalog: true, includeRecords: true, includeMovements: true, includeMedicines: true });
     } catch (submitError) {
       toast.error(
-        "تعذر الصرف المباشر",
-        submitError instanceof Error ? submitError.message : "تعذر تسجيل الصرف المباشر.",
+        PH_TEXT.directDispenseErrorTitle,
+        submitError instanceof Error ? submitError.message : PH_TEXT.directDispenseErrorBody,
       );
     } finally {
       setSaving(false);
@@ -759,14 +913,14 @@ export default function PharmacyPage() {
         notes: medicine.notes,
       });
       toast.success(
-        medicine.active ? "تم تعطيل الدواء" : "تم تفعيل الدواء",
-        `تم تحديث حالة ${medicine.name}.`,
+        medicine.active ? PH_TEXT.medicineStatusDisabled : PH_TEXT.medicineStatusEnabled,
+        `${PH_TEXT.medicineStatusBody} ${medicine.name}.`,
       );
       await loadWorkspace({ includeCatalog: true, includeRecords: true, includeMovements: true, includeMedicines: true });
     } catch (submitError) {
       toast.error(
-        "تعذر تحديث حالة الدواء",
-        submitError instanceof Error ? submitError.message : "تعذر تحديث حالة الدواء.",
+        PH_TEXT.medicineStatusErrorTitle,
+        submitError instanceof Error ? submitError.message : PH_TEXT.updateError,
       );
     } finally {
       setSaving(false);
@@ -777,7 +931,7 @@ export default function PharmacyPage() {
     return (
       <ProtectedPage section="pharmacy">
         <div className="mx-auto max-w-7xl px-4 py-6">
-          <ErrorBanner message="ليس لديك صلاحية لعرض وحدة الصيدلية." />
+          <ErrorBanner message={PH_TEXT.noPermission} />
         </div>
       </ProtectedPage>
     );
@@ -788,78 +942,77 @@ export default function PharmacyPage() {
       <div className="page-shell space-y-3">
         <section className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h1 className="text-xl font-black md:text-3xl">���� ��������</h1>
-            <p className="mt-1 text-xs text-[var(--text-muted)] compact-clamp-1">����� ������ �������� ������ �������.</p>
+            <h1 className="text-xl font-black md:text-3xl">{PH_TEXT.title}</h1>
+            <p className="mt-1 text-xs text-[var(--text-muted)] compact-clamp-1">{PH_TEXT.subtitle}</p>
           </div>
-            <div className="flex flex-wrap gap-3">
-              {canCreate ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetMedicineForm();
-                    setActivePanel("medicine");
-                  }}
-                  className="rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950"
-                >
-                  إضافة دواء
-                </button>
-              ) : null}
-              {canEdit ? (
-                <button
-                  type="button"
-                  onClick={() => setActivePanel("stock")}
-                  className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-3 text-sm font-black"
-                >
-                  تعديل مخزون
-                </button>
-              ) : null}
-            </div>
+          <div className="flex flex-wrap gap-3">
+            {canCreate ? (
+              <button
+                type="button"
+                onClick={() => {
+                  resetMedicineForm();
+                  setActivePanel("medicine");
+                }}
+                className="rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950"
+              >
+                {PH_TEXT.addMedicine}
+              </button>
+            ) : null}
+            {canEdit ? (
+              <button
+                type="button"
+                onClick={() => setActivePanel("stock")}
+                className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-3 text-sm font-black"
+              >
+                {PH_TEXT.editStock}
+              </button>
+            ) : null}
           </div>
         </section>
 
         {error ? <ErrorBanner message={error} /> : null}
 
         {loading ? (
-          <LoadingBlock label="جارٍ تحميل مركز الصيدلية..." />
+          <LoadingBlock label={PH_TEXT.loading} />
         ) : (
           <>
             <section className="grid grid-cols-2 gap-2 sm:grid-cols-2 xl:grid-cols-6">
-              <MetricCard title="إجمالي الأدوية" value={String(medicines.length)} />
-              <MetricCard title="منخفضة المخزون" value={String(lowStockMedicines.length)} tone="warning" />
-              <MetricCard title="قرب الانتهاء" value={String(expiringMedicines.length)} tone="warning" />
-              <MetricCard title="وصفات اليوم" value={String(todayPrescriptions.length)} />
-              <MetricCard title="تكلفة صرف اليوم" value={formatCurrency(todayPrescriptionCost)} />
-              <MetricCard title="صرف مباشر اليوم" value={String(todayDirectDispenses.length)} tone="danger" />
+              <MetricCard title={PH_TEXT.medicinesTotal} value={String(medicines.length)} />
+              <MetricCard title={PH_TEXT.lowStock} value={String(lowStockMedicines.length)} tone="warning" />
+              <MetricCard title={PH_TEXT.expiring} value={String(expiringMedicines.length)} tone="warning" />
+              <MetricCard title={PH_TEXT.todayPrescriptions} value={String(todayPrescriptions.length)} />
+              <MetricCard title={PH_TEXT.todayCost} value={formatCurrency(todayPrescriptionCost)} />
+              <MetricCard title={PH_TEXT.todayDirect} value={String(todayDirectDispenses.length)} tone="danger" />
             </section>
 
             <section className="grid gap-4 xl:grid-cols-3">
               <AlertPanel
-                title="تنبيهات المخزون"
+                title={PH_TEXT.lowStockAlerts}
                 tone={lowStockMedicines.length > 0 ? "warning" : "neutral"}
                 items={lowStockMedicines.slice(0, 4).map((item) => ({
                   key: item.id,
                   title: item.name,
-                  text: `المتاح ${item.stockQuantity} - حد التنبيه ${item.minStockAlert}`,
+                  text: `${PH_TEXT.stock} ${item.stockQuantity} - ${PH_TEXT.alertLimit} ${item.minStockAlert}`,
                 }))}
                 emptyText="لا توجد أدوية منخفضة المخزون."
               />
               <AlertPanel
-                title="تنبيهات الانتهاء"
+                title={PH_TEXT.expiryAlerts}
                 tone={expiringMedicines.length > 0 ? "warning" : "neutral"}
                 items={expiringMedicines.slice(0, 4).map((item) => ({
                   key: item.id,
                   title: item.name,
-                  text: item.expiryDate ? `ينتهي في ${formatDate(item.expiryDate)}` : "بدون تاريخ",
+                  text: item.expiryDate ? `ينتهي في ${formatDate(item.expiryDate)}` : "بدون تاريخ انتهاء",
                 }))}
                 emptyText="لا توجد أدوية قريبة الانتهاء."
               />
               <AlertPanel
-                title="أدوية منتهية"
+                title={PH_TEXT.expiredAlerts}
                 tone={expiredMedicines.length > 0 ? "danger" : "neutral"}
                 items={expiredMedicines.slice(0, 4).map((item) => ({
                   key: item.id,
                   title: item.name,
-                  text: item.expiryDate ? `انتهت في ${formatDate(item.expiryDate)}` : "منتهية",
+                  text: item.expiryDate ? `انتهى في ${formatDate(item.expiryDate)}` : "منتهي",
                 }))}
                 emptyText="لا توجد أدوية منتهية الصلاحية."
               />
@@ -869,23 +1022,21 @@ export default function PharmacyPage() {
               <div className="glass-panel p-4 sm:p-5 lg:p-6">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                   <div>
-                    <h2 className="text-lg font-black sm:text-2xl">����� �������</h2>
-                    <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
-                      بحث، فلترة، تعديل، وتعطيل أو تفعيل الأدوية من نفس اللوحة.
-                    </p>
+                    <h2 className="text-lg font-black sm:text-2xl">{PH_TEXT.catalogTitle}</h2>
+                    <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{PH_TEXT.catalogDesc}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <FilterChip
                       active={showLowStockOnly}
                       onClick={() => setShowLowStockOnly((current) => !current)}
                     >
-                      منخفض المخزون
+                      {PH_TEXT.filterLow}
                     </FilterChip>
                     <FilterChip
                       active={showExpiringOnly}
                       onClick={() => setShowExpiringOnly((current) => !current)}
                     >
-                      قريب الانتهاء
+                      {PH_TEXT.filterExpiry}
                     </FilterChip>
                   </div>
                 </div>
@@ -894,11 +1045,11 @@ export default function PharmacyPage() {
                   <SmartFilterBar
                     searchQuery={search}
                     onSearchChange={setSearch}
-                    searchPlaceholder="ابحث بالاسم أو التصنيف أو المورد"
+                    searchPlaceholder={PH_TEXT.searchPlaceholder}
                     filters={[
                       {
                         key: "category",
-                        label: "كل التصنيفات",
+                        label: PH_TEXT.categoryLabel,
                         value: categoryFilter,
                         onChange: setCategoryFilter,
                         options: categories.map((cat) => ({ value: cat, label: cat })),
@@ -909,11 +1060,11 @@ export default function PharmacyPage() {
 
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm text-[var(--muted)]">
                   <span>
-                    عرض <span className="font-black text-[var(--text)]">{filteredMedicines.length}</span> من أصل{" "}
+                    {PH_TEXT.showResults} <span className="font-black text-[var(--text)]">{filteredMedicines.length}</span> {PH_TEXT.totalLabel}{" "}
                     <span className="font-black text-[var(--text)]">{medicinesMeta.total}</span>
                   </span>
                   <span>
-                    الصفحة <span className="font-black text-[var(--text)]">{medicinesMeta.page}</span> /{" "}
+                    {PH_TEXT.pageLabel} <span className="font-black text-[var(--text)]">{medicinesMeta.page}</span> /{" "}
                     <span className="font-black text-[var(--text)]">{medicinesMeta.totalPages}</span>
                   </span>
                 </div>
@@ -921,8 +1072,8 @@ export default function PharmacyPage() {
                 {filteredMedicines.length === 0 ? (
                   <div className="mt-5">
                     <EmptyState
-                      title="لا توجد أدوية مطابقة"
-                      description="غيّر شروط البحث أو أضف دواء جديدًا إلى الصيدلية."
+                      title={PH_TEXT.noMedicines}
+                      description={PH_TEXT.noMedicinesDesc}
                     />
                   </div>
                 ) : (
@@ -955,62 +1106,58 @@ export default function PharmacyPage() {
               <div className="glass-panel p-4 sm:p-5 lg:p-6">
                 <div className="flex flex-wrap gap-2">
                   <ActionButton active={activePanel === "registered"} onClick={() => setActivePanel("registered")}>
-                    صرف لمريض مسجل
+                    {PH_TEXT.registeredDispense}
                   </ActionButton>
                   <ActionButton active={activePanel === "direct"} onClick={() => setActivePanel("direct")}>
-                    صرف مباشر
+                    {PH_TEXT.directDispense}
                   </ActionButton>
                   <ActionButton active={activePanel === "medicine"} onClick={() => setActivePanel("medicine")}>
-                    إدارة دواء
+                    {PH_TEXT.medicineAdmin}
                   </ActionButton>
                   <ActionButton active={activePanel === "stock"} onClick={() => setActivePanel("stock")}>
-                    المخزون
+                    {PH_TEXT.stockPanel}
                   </ActionButton>
                 </div>
 
                 {activePanel === "medicine" ? (
                   <div className="mt-5 space-y-5">
                     <div>
-                      <h2 className="text-2xl font-black">
-                        {editingMedicineId ? "تعديل دواء" : "إضافة دواء"}
-                      </h2>
-                      <p className="mt-2 text-sm text-[var(--muted)]">
-                        كل دواء يحتوي على السعر والوحدة والمخزون وحد التنبيه وتاريخ الانتهاء.
-                      </p>
+                      <h2 className="text-2xl font-black">{editingMedicineId ? PH_TEXT.medicineFormTitleEdit : PH_TEXT.medicineFormTitleNew}</h2>
+                      <p className="mt-2 text-sm text-[var(--muted)]">{PH_TEXT.medicineFormDesc}</p>
                     </div>
 
                     <div className="grid gap-4 md:grid-cols-2">
-                      <Field label="اسم الدواء">
+                      <Field label={PH_TEXT.medicineName}>
                         <input value={medicineForm.name} onChange={(event) => setMedicineForm((current) => ({ ...current, name: event.target.value }))} className={inputClassName} />
                       </Field>
-                      <Field label="التصنيف">
+                      <Field label={PH_TEXT.categoryLabel}>
                         <input value={medicineForm.category} onChange={(event) => setMedicineForm((current) => ({ ...current, category: event.target.value }))} className={inputClassName} />
                       </Field>
-                      <Field label="الوحدة">
+                      <Field label={PH_TEXT.unit}>
                         <input value={medicineForm.unit} onChange={(event) => setMedicineForm((current) => ({ ...current, unit: event.target.value }))} className={inputClassName} />
                       </Field>
-                      <Field label="السعر الافتراضي">
+                      <Field label={PH_TEXT.defaultPrice}>
                         <input type="number" value={medicineForm.defaultPrice} onChange={(event) => setMedicineForm((current) => ({ ...current, defaultPrice: event.target.value }))} className={inputClassName} />
                       </Field>
                       {!editingMedicineId ? (
-                        <Field label="الكمية الحالية">
+                        <Field label={PH_TEXT.quantity}>
                           <input type="number" value={medicineForm.stockQuantity} onChange={(event) => setMedicineForm((current) => ({ ...current, stockQuantity: event.target.value }))} className={inputClassName} />
                         </Field>
                       ) : (
-                        <InfoCard label="المخزون الحالي" value={medicineForm.stockQuantity || "0"} />
+                        <InfoCard label={`${PH_TEXT.stock} ${PH_TEXT.quantity}`} value={medicineForm.stockQuantity || "0"} />
                       )}
-                      <Field label="حد التنبيه">
+                      <Field label={PH_TEXT.alertLimit}>
                         <input type="number" value={medicineForm.minStockAlert} onChange={(event) => setMedicineForm((current) => ({ ...current, minStockAlert: event.target.value }))} className={inputClassName} />
                       </Field>
-                      <Field label="تاريخ الانتهاء">
+                      <Field label={PH_TEXT.expiryDate}>
                         <input type="date" value={medicineForm.expiryDate} onChange={(event) => setMedicineForm((current) => ({ ...current, expiryDate: event.target.value }))} className={inputClassName} />
                       </Field>
-                      <Field label="المورد">
+                      <Field label={PH_TEXT.supplier}>
                         <input value={medicineForm.supplier} onChange={(event) => setMedicineForm((current) => ({ ...current, supplier: event.target.value }))} className={inputClassName} />
                       </Field>
                     </div>
 
-                    <Field label="ملاحظات">
+                    <Field label={PH_TEXT.notes}>
                       <textarea rows={3} value={medicineForm.notes} onChange={(event) => setMedicineForm((current) => ({ ...current, notes: event.target.value }))} className={inputClassName} />
                     </Field>
 
@@ -1021,7 +1168,7 @@ export default function PharmacyPage() {
                           checked={medicineForm.active}
                           onChange={(event) => setMedicineForm((current) => ({ ...current, active: event.target.checked }))}
                         />
-                        نشط
+                        {PH_TEXT.active}
                       </label>
                     ) : null}
 
@@ -1032,7 +1179,7 @@ export default function PharmacyPage() {
                           onClick={resetMedicineForm}
                           className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-3 text-sm font-bold"
                         >
-                          إلغاء التعديل
+                          {PH_TEXT.cancelEdit}
                         </button>
                       ) : null}
                       <button
@@ -1041,7 +1188,7 @@ export default function PharmacyPage() {
                         onClick={() => void handleSaveMedicine()}
                         className="rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950 disabled:opacity-60"
                       >
-                        {saving ? "جارٍ الحفظ..." : editingMedicineId ? "حفظ التعديل" : "إضافة الدواء"}
+                        {saving ? PH_TEXT.saving : editingMedicineId ? PH_TEXT.saveChanges : PH_TEXT.addMedicine}
                       </button>
                     </div>
                   </div>
@@ -1050,29 +1197,27 @@ export default function PharmacyPage() {
                 {activePanel === "stock" ? (
                   <div className="mt-5 space-y-5">
                     <div>
-                      <h2 className="text-2xl font-black">تعديل المخزون</h2>
-                      <p className="mt-2 text-sm text-[var(--muted)]">
-                        يسجل حركة مخزون واضحة ويظهر أثرها في سجل الحركات مباشرة.
-                      </p>
+                      <h2 className="text-2xl font-black">{PH_TEXT.stockTitle}</h2>
+                      <p className="mt-2 text-sm text-[var(--muted)]">{PH_TEXT.stockDesc}</p>
                     </div>
 
-                    <Field label="الدواء">
+                    <Field label={PH_TEXT.medicineName}>
                       <select
                         value={stockForm.medicineId}
                         onChange={(event) => setStockForm((current) => ({ ...current, medicineId: event.target.value }))}
                         className={inputClassName}
                       >
-                        <option value="">اختر الدواء</option>
+                        <option value="">{PH_TEXT.selectMedicine}</option>
                         {medicines.map((medicine) => (
                           <option key={medicine.id} value={medicine.id}>
-                            {medicine.name} - المتاح {medicine.stockQuantity}
+                            {medicine.name} - {PH_TEXT.stock} {medicine.stockQuantity}
                           </option>
                         ))}
                       </select>
                     </Field>
 
                     <div className="grid gap-4 md:grid-cols-2">
-                      <Field label="نوع الحركة">
+                      <Field label={PH_TEXT.movementType}>
                         <select
                           value={stockForm.type}
                           onChange={(event) =>
@@ -1083,11 +1228,11 @@ export default function PharmacyPage() {
                           }
                           className={inputClassName}
                         >
-                          <option value="IN">إضافة مخزون</option>
-                          <option value="ADJUSTMENT">تعديل يدوي</option>
+                          <option value="IN">{PH_TEXT.addStock}</option>
+                          <option value="ADJUSTMENT">{PH_TEXT.manualAdjustment}</option>
                         </select>
                       </Field>
-                      <Field label={stockForm.type === "ADJUSTMENT" ? "الكمية الجديدة" : "الكمية"}>
+                      <Field label={stockForm.type === "ADJUSTMENT" ? PH_TEXT.adjustmentQuantity : PH_TEXT.quantity}>
                         <input
                           type="number"
                           value={stockForm.quantity}
@@ -1097,7 +1242,7 @@ export default function PharmacyPage() {
                       </Field>
                     </div>
 
-                    <Field label="سبب الحركة">
+                    <Field label={PH_TEXT.reason}>
                       <textarea
                         rows={3}
                         value={stockForm.reason}
@@ -1112,7 +1257,7 @@ export default function PharmacyPage() {
                       onClick={() => void handleStockAdjustment()}
                       className="w-full rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950 disabled:opacity-60"
                     >
-                      {saving ? "جارٍ الحفظ..." : "حفظ حركة المخزون"}
+                      {saving ? PH_TEXT.saving : PH_TEXT.saveMovement}
                     </button>
                   </div>
                 ) : null}
@@ -1120,14 +1265,12 @@ export default function PharmacyPage() {
                 {activePanel === "registered" ? (
                   <div className="mt-5 space-y-5">
                     <div>
-                      <h2 className="text-2xl font-black">صرف علاج لمريض مسجل</h2>
-                      <p className="mt-2 text-sm text-[var(--muted)]">
-                        اختر المريض ثم ملفه العلاجي ثم أضف أكثر من دواء في وصفة واحدة.
-                      </p>
+                      <h2 className="text-2xl font-black">{PH_TEXT.registeredTitle}</h2>
+                      <p className="mt-2 text-sm text-[var(--muted)]">{PH_TEXT.registeredDesc}</p>
                     </div>
 
                     <SmartSelectWithCreate
-                      label="بحث عن مريض"
+                      label={PH_TEXT.patientSearch}
                       value={registeredForm.patientId}
                       options={patientOptions}
                       onSelect={(value) =>
@@ -1140,7 +1283,7 @@ export default function PharmacyPage() {
 
                     {selectedPatient ? (
                       selectedPatient.cases && selectedPatient.cases.length > 0 ? (
-                        <Field label="الملف العلاجي">
+                        <Field label={PH_TEXT.caseLabel}>
                           <select
                             value={registeredForm.caseId}
                             onChange={(event) =>
@@ -1151,7 +1294,7 @@ export default function PharmacyPage() {
                             }
                             className={inputClassName}
                           >
-                            <option value="">اختر الحالة</option>
+                            <option value="">{PH_TEXT.caseRequiredBody.replace("اختر ", "").replace(".", "")}</option>
                             {selectedPatient.cases.map((item) => (
                               <option key={item.id} value={item.id}>
                                 {(item.disease?.name || item.caseType || "حالة علاجية")} - {item.status}
@@ -1161,18 +1304,17 @@ export default function PharmacyPage() {
                         </Field>
                       ) : (
                         <div className="rounded-2xl border border-amber-400/20 bg-amber-400/10 p-4 text-sm text-amber-100">
-                          <p>يجب فتح ملف علاجي للمريض قبل صرف العلاج</p>
+                          <p>{PH_TEXT.noCasesBody}</p>
                           <Link
                             href={`/patients/${selectedPatient.id}`}
                             className="mt-3 inline-flex rounded-xl border border-amber-300/30 px-4 py-2 font-bold"
                           >
-                            فتح ملف المريض
+                            {PH_TEXT.openPatientFile}
                           </Link>
                         </div>
                       )
                     ) : null}
 
-                    {/* ── Budget Panel: shows when a case is selected ───── */}
                     {selectedCase ? (
                       <CaseBudgetPanel
                         approvedAmount={Number(selectedCase.approvedAmount || 0)}
@@ -1184,21 +1326,21 @@ export default function PharmacyPage() {
                     ) : null}
 
                     <SmartSelectWithCreate
-                      label="إضافة دواء إلى الوصفة"
+                      label={PH_TEXT.addMedicineToPrescription}
                       value=""
                       options={medicineOptions}
                       canCreate={canCreate}
-                      createLabel="إضافة دواء جديد"
+                      createLabel={PH_TEXT.createMedicineQuick}
                       createFields={[
-                        { id: "name", label: "اسم الدواء", required: true },
-                        { id: "category", label: "التصنيف" },
-                        { id: "unit", label: "الوحدة" },
-                        { id: "defaultPrice", label: "السعر الافتراضي", type: "number" },
-                        { id: "stockQuantity", label: "الكمية الحالية", type: "number" },
-                        { id: "minStockAlert", label: "حد التنبيه", type: "number" },
-                        { id: "expiryDate", label: "تاريخ الانتهاء" },
-                        { id: "supplier", label: "المورد" },
-                        { id: "notes", label: "ملاحظات", type: "textarea" },
+                        { id: "name", label: PH_TEXT.medicineName, required: true },
+                        { id: "category", label: PH_TEXT.categoryLabel },
+                        { id: "unit", label: PH_TEXT.unit },
+                        { id: "defaultPrice", label: PH_TEXT.defaultPrice, type: "number" },
+                        { id: "stockQuantity", label: PH_TEXT.quantity, type: "number" },
+                        { id: "minStockAlert", label: PH_TEXT.alertLimit, type: "number" },
+                        { id: "expiryDate", label: PH_TEXT.expiryDate },
+                        { id: "supplier", label: PH_TEXT.supplier },
+                        { id: "notes", label: PH_TEXT.notes, type: "textarea" },
                       ]}
                       onSelect={(_, option) => addMedicineDraft(setSelectedRegisteredMedicines, option)}
                       onCreate={createMedicineOption}
@@ -1219,7 +1361,7 @@ export default function PharmacyPage() {
                       onClick={() => void handleRegisteredDispense()}
                       className="w-full rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950 disabled:opacity-60"
                     >
-                      {saving ? "جارٍ الصرف..." : budgetExceeded ? "تجاوز سقف الاعتماد — لا يمكن الصرف" : "حفظ صرف العلاج"}
+                      {saving ? PH_TEXT.saving : budgetExceeded ? PH_TEXT.budgetExceeded : PH_TEXT.saveDispense}
                     </button>
                   </div>
                 ) : null}
@@ -1227,46 +1369,44 @@ export default function PharmacyPage() {
                 {activePanel === "direct" ? (
                   <div className="mt-5 space-y-5">
                     <div>
-                      <h2 className="text-2xl font-black">صرف مباشر لمريض غير مسجل</h2>
-                      <p className="mt-2 text-sm text-[var(--muted)]">
-                        الصرف المباشر مستقل ولا يدخل في مالية المرضى أو الحالات.
-                      </p>
+                      <h2 className="text-2xl font-black">{PH_TEXT.directTitle}</h2>
+                      <p className="mt-2 text-sm text-[var(--muted)]">{PH_TEXT.directDesc}</p>
                     </div>
 
                     <div className="grid gap-4 md:grid-cols-2">
-                      <Field label="اسم المريض">
+                      <Field label={PH_TEXT.patientNameLabel}>
                         <input value={directForm.patientName} onChange={(event) => setDirectForm((current) => ({ ...current, patientName: event.target.value }))} className={inputClassName} />
                       </Field>
-                      <Field label="الهاتف">
+                      <Field label={PH_TEXT.patientPhoneLabel}>
                         <input value={directForm.patientPhone} onChange={(event) => setDirectForm((current) => ({ ...current, patientPhone: event.target.value }))} className={inputClassName} />
                       </Field>
-                      <Field label="العمر">
+                      <Field label={PH_TEXT.ageLabel}>
                         <input value={directForm.age} onChange={(event) => setDirectForm((current) => ({ ...current, age: event.target.value }))} className={inputClassName} />
                       </Field>
-                      <Field label="التشخيص / سبب الصرف">
+                      <Field label={PH_TEXT.diagnosisLabel}>
                         <input value={directForm.diagnosis} onChange={(event) => setDirectForm((current) => ({ ...current, diagnosis: event.target.value }))} className={inputClassName} />
                       </Field>
                     </div>
 
-                    <Field label="ملاحظات">
+                    <Field label={PH_TEXT.notes}>
                       <textarea rows={3} value={directForm.notes} onChange={(event) => setDirectForm((current) => ({ ...current, notes: event.target.value }))} className={inputClassName} />
                     </Field>
 
                     <SmartSelectWithCreate
-                      label="إضافة دواء إلى الصرف المباشر"
+                      label={PH_TEXT.addMedicineToDirect}
                       value=""
                       options={medicineOptions}
                       canCreate={canCreate}
-                      createLabel="إضافة دواء جديد"
+                      createLabel={PH_TEXT.createMedicineQuick}
                       createFields={[
-                        { id: "name", label: "اسم الدواء", required: true },
-                        { id: "category", label: "التصنيف" },
-                        { id: "unit", label: "الوحدة" },
-                        { id: "defaultPrice", label: "السعر الافتراضي", type: "number" },
-                        { id: "stockQuantity", label: "الكمية الحالية", type: "number" },
-                        { id: "minStockAlert", label: "حد التنبيه", type: "number" },
-                        { id: "supplier", label: "المورد" },
-                        { id: "notes", label: "ملاحظات", type: "textarea" },
+                        { id: "name", label: PH_TEXT.medicineName, required: true },
+                        { id: "category", label: PH_TEXT.categoryLabel },
+                        { id: "unit", label: PH_TEXT.unit },
+                        { id: "defaultPrice", label: PH_TEXT.defaultPrice, type: "number" },
+                        { id: "stockQuantity", label: PH_TEXT.quantity, type: "number" },
+                        { id: "minStockAlert", label: PH_TEXT.alertLimit, type: "number" },
+                        { id: "supplier", label: PH_TEXT.supplier },
+                        { id: "notes", label: PH_TEXT.notes, type: "textarea" },
                       ]}
                       onSelect={(_, option) => addMedicineDraft(setSelectedDirectMedicines, option)}
                       onCreate={createMedicineOption}
@@ -1288,7 +1428,7 @@ export default function PharmacyPage() {
                       onClick={() => void handleDirectDispense()}
                       className="w-full rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-black text-slate-950 disabled:opacity-60"
                     >
-                      {saving ? "جارٍ الصرف..." : "حفظ الصرف المباشر"}
+                      {saving ? PH_TEXT.saving : PH_TEXT.saveDirectDispense}
                     </button>
                   </div>
                 ) : null}
@@ -1297,10 +1437,10 @@ export default function PharmacyPage() {
 
             <section className="grid gap-6 xl:grid-cols-3">
               <RecordsPanel
-                title="وصفات اليوم"
-                description="الوصفات المرتبطة بملفات المرضى."
-                emptyTitle="لا توجد وصفات اليوم"
-                emptyDescription="ستظهر هنا وصفات المرضى المسجلين بعد الصرف."
+                title={PH_TEXT.latestPrescriptions}
+                description={PH_TEXT.latestPrescriptionsDesc}
+                emptyTitle={PH_TEXT.noLatestPrescriptions}
+                emptyDescription={PH_TEXT.noLatestPrescriptionsDesc}
               >
                 {todayPrescriptions.map((prescription) => (
                   <MobileListCard key={prescription.id}>
@@ -1310,17 +1450,17 @@ export default function PharmacyPage() {
                           {prescription.patient?.fullName || `مريض #${prescription.patientId}`}
                         </h3>
                         <p className="mt-1 text-sm text-[var(--muted)]">
-                          {prescription.diagnosis || "بدون تشخيص"}
+                          {prescription.diagnosis || PH_TEXT.noDiagnosis}
                         </p>
                       </div>
                       <Link href={`/patients/${prescription.patientId}`} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-2 text-sm font-bold">
-                        فتح الملف
+                        {PH_TEXT.openFile}
                       </Link>
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {(prescription.items ?? []).map((item) => (
                         <span key={item.id} className="rounded-full border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-1 text-xs font-bold">
-                          {item.medicineName} × {item.quantity}
+                          {item.medicineName} ط£â€” {item.quantity}
                         </span>
                       ))}
                     </div>
@@ -1329,10 +1469,10 @@ export default function PharmacyPage() {
               </RecordsPanel>
 
               <RecordsPanel
-                title="الصرف المباشر اليوم"
-                description="سجل مستقل لا يدخل في مالية المرضى."
-                emptyTitle="لا يوجد صرف مباشر اليوم"
-                emptyDescription="سيظهر هنا سجل الصرف المباشر بعد تنفيذ أول عملية."
+                title={PH_TEXT.latestDirectDispense}
+                description={PH_TEXT.latestDirectDispenseDesc}
+                emptyTitle={PH_TEXT.noLatestDirectDispense}
+                emptyDescription={PH_TEXT.noLatestDirectDispenseDesc}
               >
                 {todayDirectDispenses.map((item) => (
                   <MobileListCard key={item.id}>
@@ -1340,7 +1480,7 @@ export default function PharmacyPage() {
                       <div>
                         <h3 className="font-black">{item.patientName}</h3>
                         <p className="mt-1 text-sm text-[var(--muted)]">
-                          {item.diagnosis || "بدون تشخيص"}
+                          {item.diagnosis || PH_TEXT.noDiagnosis}
                         </p>
                       </div>
                       <div className="text-sm font-black text-[var(--accent-strong)]">
@@ -1348,27 +1488,27 @@ export default function PharmacyPage() {
                       </div>
                     </div>
                     <p className="mt-2 text-sm text-[var(--muted)]">
-                      {item.medicineName} × {item.quantity}
+                      {item.medicineName} ط£â€” {item.quantity}
                     </p>
                   </MobileListCard>
                 ))}
               </RecordsPanel>
 
               <RecordsPanel
-                title="حركات المخزون الأخيرة"
-                description="تظهر الإضافات والتعديلات والصرف الدوائي."
-                emptyTitle="لا توجد حركات مخزون"
-                emptyDescription="سيظهر هنا سجل المخزون بعد أول حركة."
+                title={PH_TEXT.latestMovements}
+                description={PH_TEXT.latestMovementsDesc}
+                emptyTitle={PH_TEXT.noLatestMovements}
+                emptyDescription={PH_TEXT.noLatestMovementsDesc}
               >
                 {movements.length > 0 ? (
                   <>
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-color)] bg-[var(--surface-3)] px-4 py-3 text-sm text-[var(--muted)]">
                   <span>
-                    عرض <span className="font-black text-[var(--text)]">{movements.length}</span> من أصل{" "}
+                    {PH_TEXT.showResults} <span className="font-black text-[var(--text)]">{movements.length}</span> {PH_TEXT.totalLabel}{" "}
                     <span className="font-black text-[var(--text)]">{movementsMeta.total}</span>
                   </span>
                   <span>
-                    الصفحة <span className="font-black text-[var(--text)]">{movementsMeta.page}</span> /{" "}
+                    {PH_TEXT.pageLabel} <span className="font-black text-[var(--text)]">{movementsMeta.page}</span> /{" "}
                     <span className="font-black text-[var(--text)]">{movementsMeta.totalPages}</span>
                   </span>
                 </div>
@@ -1390,8 +1530,8 @@ export default function PharmacyPage() {
                         {movement.type}
                       </Badge>
                     </div>
-                    <p className="mt-2 text-sm text-[var(--muted)]">الكمية: {movement.quantity}</p>
-                    <p className="mt-1 text-sm text-[var(--muted)]">{movement.reason || "بدون سبب"}</p>
+                    <p className="mt-2 text-sm text-[var(--muted)]">{PH_TEXT.quantity}: {movement.quantity}</p>
+                    <p className="mt-1 text-sm text-[var(--muted)]">{movement.reason || `بدون ${PH_TEXT.reason}`}</p>
                     <p className="mt-1 text-xs text-[var(--muted)]">{formatDate(movement.createdAt)}</p>
                   </MobileListCard>
                 ))}
@@ -1434,38 +1574,38 @@ function MedicineCard({
   return (
     <MobileListCard
       title={medicine.name}
-      subtitle={[medicine.category || "", medicine.unit || ""].filter(Boolean).join(" � ") || "���� �����"}
-      meta={`������� ${medicine.stockQuantity} � ����� ${formatCurrency(medicine.defaultPrice)}`}
+      subtitle={[medicine.category || "", medicine.unit || ""].filter(Boolean).join(" • ") || PH_TEXT.medicineAdmin}
+      meta={`${PH_TEXT.stock} ${medicine.stockQuantity} • ${PH_TEXT.price} ${formatCurrency(medicine.defaultPrice)}`}
       statusBadge={
         <div className="flex flex-wrap gap-1">
           <Badge tone={medicine.active ? "success" : "neutral"}>
-            {medicine.active ? "���" : "��� ���"}
+            {medicine.active ? PH_TEXT.active : PH_TEXT.inactive}
           </Badge>
-          {isExpired(medicine.expiryDate) ? <Badge tone="danger">�����</Badge> : null}
+          {isExpired(medicine.expiryDate) ? <Badge tone="danger">{PH_TEXT.expired}</Badge> : null}
           {!isExpired(medicine.expiryDate) && isExpiringSoon(medicine.expiryDate) ? (
-            <Badge tone="warning">���� ��������</Badge>
+            <Badge tone="warning">{PH_TEXT.nearExpiry}</Badge>
           ) : null}
         </div>
       }
       primaryAction={
         canEdit ? (
           <button type="button" onClick={onEdit} className="rounded-xl bg-[var(--accent)] px-2.5 py-1.5 text-[10px] font-black text-slate-950">
-            �����
+            {PH_TEXT.edit}
           </button>
         ) : undefined
       }
       details={
         <>
           <div className="grid gap-2 sm:grid-cols-2">
-            <InfoCard label="�������" value={String(medicine.stockQuantity)} />
-            <InfoCard label="�� �������" value={String(medicine.minStockAlert)} />
-            <InfoCard label="�����" value={formatCurrency(medicine.defaultPrice)} />
-            <InfoCard label="��������" value={medicine.expiryDate ? formatDate(medicine.expiryDate) : "-"} />
+            <InfoCard label={PH_TEXT.stock} value={String(medicine.stockQuantity)} />
+            <InfoCard label={PH_TEXT.alertLimit} value={String(medicine.minStockAlert)} />
+            <InfoCard label={PH_TEXT.price} value={formatCurrency(medicine.defaultPrice)} />
+            <InfoCard label={PH_TEXT.expiryDate} value={medicine.expiryDate ? formatDate(medicine.expiryDate) : "-"} />
           </div>
 
           {medicine.supplier || medicine.notes ? (
             <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface-3)] p-3 text-xs text-[var(--muted)]">
-              {medicine.supplier ? <p>������: {medicine.supplier}</p> : null}
+              {medicine.supplier ? <p>{PH_TEXT.supplier}: {medicine.supplier}</p> : null}
               {medicine.notes ? <p className="mt-1">{medicine.notes}</p> : null}
             </div>
           ) : null}
@@ -1473,10 +1613,10 @@ function MedicineCard({
           {canEdit ? (
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={onStock} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-2 text-sm font-bold">
-                ����� �����
+                {PH_TEXT.editStock}
               </button>
               <button type="button" disabled={saving} onClick={onToggle} className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-2 text-sm font-bold disabled:opacity-60">
-                {medicine.active ? "�����" : "�����"}
+                {medicine.active ? PH_TEXT.inactive : PH_TEXT.active}
               </button>
             </div>
           ) : null}
@@ -1535,8 +1675,8 @@ function MedicineDraftList({
   if (items.length === 0) {
     return (
       <EmptyState
-        title="لا توجد أدوية مختارة"
-        description="اختر دواء واحدًا أو أكثر ليظهر هنا قبل الحفظ."
+        title={PH_TEXT.medicinesRequiredTitle}
+        description="اختر دواء من القائمة أو أضف عنصرًا جديدًا قبل الحفظ."
       />
     );
   }
@@ -1556,7 +1696,7 @@ function MedicineDraftList({
               <div>
                 <p className="font-black">{medicine?.name || `دواء #${row.medicineId}`}</p>
                 <p className="mt-1 text-sm text-[var(--muted)]">
-                  {medicine?.unit || "وحدة"} - متاح {available}
+                  {medicine?.unit || PH_TEXT.unit} - {PH_TEXT.stock} {available}
                 </p>
               </div>
               <button
@@ -1564,37 +1704,37 @@ function MedicineDraftList({
                 onClick={() => onRemove(row.medicineId)}
                 className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-sm font-bold text-rose-200"
               >
-                إزالة
+                {PH_TEXT.remove}
               </button>
             </div>
 
             {exceedsStock ? (
               <div className="mb-4 rounded-2xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-                الكمية المطلوبة أكبر من المتاح في المخزون.
+                {PH_TEXT.exceedsStock}
               </div>
             ) : null}
 
             <div className={`grid gap-3 ${compact ? "md:grid-cols-3 xl:grid-cols-4" : "md:grid-cols-2 xl:grid-cols-6"}`}>
-              <Field label="الكمية">
+              <Field label={PH_TEXT.quantity}>
                 <input type="number" value={row.quantity} onChange={(event) => onUpdate(row.medicineId, "quantity", event.target.value)} className={inputClassName} />
               </Field>
-              <Field label="السعر">
+              <Field label={PH_TEXT.price}>
                 <input type="number" value={row.unitPrice} onChange={(event) => onUpdate(row.medicineId, "unitPrice", event.target.value)} className={inputClassName} />
               </Field>
               {!compact ? (
                 <>
-                  <Field label="الجرعة">
+                  <Field label={PH_TEXT.dosage}>
                     <input value={row.dosage} onChange={(event) => onUpdate(row.medicineId, "dosage", event.target.value)} className={inputClassName} />
                   </Field>
-                  <Field label="مدة الاستخدام">
+                  <Field label={PH_TEXT.duration}>
                     <input value={row.duration} onChange={(event) => onUpdate(row.medicineId, "duration", event.target.value)} className={inputClassName} />
                   </Field>
-                  <Field label="التعليمات">
+                  <Field label={PH_TEXT.instructions}>
                     <input value={row.instructions} onChange={(event) => onUpdate(row.medicineId, "instructions", event.target.value)} className={inputClassName} />
                   </Field>
                 </>
               ) : null}
-              <InfoCard label="الإجمالي" value={formatCurrency(total)} />
+              <InfoCard label={PH_TEXT.total} value={formatCurrency(total)} />
             </div>
           </div>
         );
@@ -1780,7 +1920,7 @@ async function fetchJson<T>(url: string) {
 
   const payload = await readResponseBody<T>(response);
   if (!response.ok) {
-    throw new Error(payload.error || payload.message || "تعذر جلب البيانات.");
+    throw new Error(payload.error || payload.message || PH_TEXT.requestError);
   }
 
   return payload;
@@ -1799,7 +1939,7 @@ async function postJson<T = { message?: string }>(url: string, body: Record<stri
 
   const payload = await readResponseBody<T>(response);
   if (!response.ok) {
-    throw new Error(payload.error || payload.message || "تعذر حفظ البيانات.");
+    throw new Error(payload.error || payload.message || PH_TEXT.saveError);
   }
 
   return payload;
@@ -1818,7 +1958,7 @@ async function putJson<T = { message?: string }>(url: string, body: Record<strin
 
   const payload = await readResponseBody<T>(response);
   if (!response.ok) {
-    throw new Error(payload.error || payload.message || "تعذر تحديث البيانات.");
+    throw new Error(payload.error || payload.message || PH_TEXT.updateError);
   }
 
   return payload;
@@ -1859,9 +1999,9 @@ function isExpired(value?: string | null) {
   return new Date(value).getTime() < new Date().setHours(0, 0, 0, 0);
 }
 
-// ── CaseBudgetPanel ──────────────────────────────────────────────────────────
+// أ¢â€‌â‚¬أ¢â€‌â‚¬ CaseBudgetPanel أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬أ¢â€‌â‚¬
 // Displays the treatment approval budget for the selected patient case.
-// Pure display — no API calls, no schema changes, no financial logic touched.
+// Pure display أ¢â‚¬â€‌ no API calls, no schema changes, no financial logic touched.
 function CaseBudgetPanel({
   approvedAmount,
   spentAmount,
@@ -1900,17 +2040,17 @@ function CaseBudgetPanel({
       }`}
     >
       <div className="flex items-center justify-between gap-3">
-        <p className="font-black text-[var(--text)]">رصيد الاعتماد العلاجي</p>
+        <p className="font-black text-[var(--text)]">{PH_TEXT.selectedCaseBudget}</p>
         <span
           className={`rounded-full px-3 py-1 text-xs font-black ${
             exceeded
               ? "bg-red-500/20 text-red-300"
               : remainingAmount <= 0
                 ? "bg-amber-400/20 text-amber-300"
-                : "bg-emerald-500/20 text-emerald-300"
+              : "bg-emerald-500/20 text-emerald-300"
           }`}
         >
-          {exceeded ? "تجاوز السقف" : remainingAmount <= 0 ? "مستنفد" : "ضمن الحد"}
+          {exceeded ? PH_TEXT.budgetExceededShort : remainingAmount <= 0 ? PH_TEXT.exhausted : PH_TEXT.withinLimit}
         </span>
       </div>
 
@@ -1924,11 +2064,11 @@ function CaseBudgetPanel({
 
       <div className="grid grid-cols-3 gap-2 text-center">
         <div className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-2 py-2">
-          <p className="text-[10px] text-[var(--muted)]">الاعتماد</p>
+          <p className="text-[10px] text-[var(--muted)]">{PH_TEXT.approvedAmountLabel}</p>
           <p className="mt-1 font-black text-[var(--text)]">{fmt(approvedAmount)}</p>
         </div>
         <div className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-3)] px-2 py-2">
-          <p className="text-[10px] text-[var(--muted)]">المصروف</p>
+          <p className="text-[10px] text-[var(--muted)]">{PH_TEXT.spentAmountLabel}</p>
           <p className="mt-1 font-black text-amber-300">{fmt(spentAmount)}</p>
         </div>
         <div
@@ -1938,7 +2078,7 @@ function CaseBudgetPanel({
               : "border-emerald-500/30 bg-emerald-500/10"
           }`}
         >
-          <p className="text-[10px] text-[var(--muted)]">المتبقي</p>
+          <p className="text-[10px] text-[var(--muted)]">{PH_TEXT.remainingAmountLabel}</p>
           <p
             className={`mt-1 font-black ${
               remainingAmount <= 0 ? "text-red-300" : "text-emerald-300"
@@ -1958,19 +2098,18 @@ function CaseBudgetPanel({
               : "border-[var(--border-color)] bg-[var(--surface-3)] text-[var(--muted)]"
           }`}
         >
-          <span>إجمالي الوصفة الحالية</span>
+          <span>{PH_TEXT.draftPrescriptionTotal}</span>
           <span className="font-black">{fmt(draftTotal)}</span>
         </div>
       ) : null}
 
       {exceeded ? (
         <p className="text-xs font-bold text-red-300">
-          ⚠ الوصفة الحالية ({fmt(draftTotal)}) تتجاوز الرصيد المتبقي ({fmt(remainingAmount)}) بمقدار {fmt(draftTotal - remainingAmount)}.
-          يُمنع الصرف حتى تراجع الكمية أو تحصل على اعتماد إضافي.
+          {PH_TEXT.budgetExceededDetail} ({fmt(draftTotal)} / {fmt(remainingAmount)})
         </p>
       ) : draftTotal > 0 && afterDraft >= 0 ? (
         <p className="text-xs text-[var(--muted)]">
-          الرصيد بعد هذا الصرف: <span className="font-black text-emerald-300">{fmt(afterDraft)}</span>
+          {PH_TEXT.remainingAfterDraft}: <span className="font-black text-emerald-300">{fmt(afterDraft)}</span>
         </p>
       ) : null}
     </div>

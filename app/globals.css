@@ -339,6 +339,10 @@ input[type="search"]::-webkit-search-cancel-button {
       radial-gradient(circle at 0% 24%, rgba(73, 166, 255, 0.1), transparent 24%),
       var(--app-bg);
   }
+
+  .home-mobile-shell {
+    padding-bottom: calc(var(--mobile-bottom-offset) + 0.9rem);
+  }
 }
 
 @media print {

@@ -154,12 +154,53 @@ const defaultAsyncState = <T,>(): AsyncState<T> => ({
   error: "",
 });
 
+const TEXT = {
+  title: "\u0627\u0644\u062a\u0642\u0627\u0631\u064a\u0631",
+  subtitle: "\u0644\u0648\u062d\u0629\u0020\u062a\u0642\u0627\u0631\u064a\u0631\u0020\u0645\u0636\u063a\u0648\u0637\u0629\u0020\u0644\u0644\u0628\u062d\u062b\u0020\u0648\u0627\u0644\u0637\u0628\u0627\u0639\u0629\u0020\u0648\u0627\u0644\u062a\u0635\u062f\u064a\u0631\u002e",
+  print: "\u0637\u0628\u0627\u0639\u0629",
+  csv: "CSV",
+  total: "\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a",
+  search: "\u0628\u062d\u062b",
+  reset: "\u0625\u0639\u0627\u062f\u0629\u0020\u062a\u0639\u064a\u064a\u0646",
+  filters: "\u0641\u0644\u0627\u062a\u0631\u0020\u0627\u0644\u0628\u062d\u062b",
+  query: "\u0627\u0644\u0643\u0644\u0645\u0629",
+  section: "\u0627\u0644\u0642\u0633\u0645",
+  type: "\u0627\u0644\u0646\u0648\u0639",
+  from: "\u0645\u0646\u0020\u062a\u0627\u0631\u064a\u062e",
+  to: "\u0625\u0644\u0649\u0020\u062a\u0627\u0631\u064a\u062e",
+  period: "\u0627\u0644\u0645\u062f\u0629",
+  all: "\u0627\u0644\u0643\u0644",
+  patients: "\u0627\u0644\u0645\u0631\u0636\u0649",
+  services: "\u0627\u0644\u062e\u062f\u0645\u0627\u062a",
+  pharmacy: "\u0627\u0644\u0635\u064a\u062f\u0644\u064a\u0629",
+  finance: "\u0627\u0644\u0645\u0627\u0644\u064a\u0629",
+  overview: "\u0646\u0638\u0631\u0629\u0020\u0639\u0627\u0645\u0629",
+  searchTab: "\u0639\u0627\u0645",
+  noPermission: "\u0644\u0627\u0020\u062a\u0645\u0644\u0643\u0020\u0635\u0644\u0627\u062d\u064a\u0629\u0020\u0639\u0631\u0636\u0020\u0647\u0630\u0627\u0020\u0627\u0644\u0642\u0633\u0645\u002e",
+  loading: "\u062c\u0627\u0631\u064a\u0020\u062a\u062d\u0645\u064a\u0644\u0020\u0627\u0644\u062a\u0642\u0631\u064a\u0631\u002e\u002e\u002e",
+  loadError: "\u062a\u0639\u0630\u0631\u0020\u062c\u0644\u0628\u0020\u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a\u002e",
+  totalResults: "\u0625\u062c\u0645\u0627\u0644\u064a\u0020\u0627\u0644\u0646\u062a\u0627\u0626\u062c",
+  previous: "\u0627\u0644\u0633\u0627\u0628\u0642",
+  next: "\u0627\u0644\u062a\u0627\u0644\u064a",
+  emptySearch: "\u0644\u0627\u0020\u062a\u0648\u062c\u062f\u0020\u0646\u062a\u0627\u0626\u062c",
+  emptySearchDescription: "\u063a\u064a\u0651\u0631\u0020\u0627\u0644\u0641\u0644\u0627\u062a\u0631\u0020\u0623\u0648\u0020\u0627\u0644\u0643\u0644\u0645\u0629\u0020\u0627\u0644\u0645\u0628\u062d\u0648\u062b\u0629\u002e",
+  open: "\u0641\u062a\u062d",
+  remaining: "\u0627\u0644\u0645\u062a\u0628\u0642\u064a",
+  approved: "\u0627\u0644\u0627\u0639\u062a\u0645\u0627\u062f",
+  spent: "\u0627\u0644\u0645\u0635\u0631\u0648\u0641",
+  printId: "\u0631\u0642\u0645\u0020\u0627\u0644\u0637\u0628\u0627\u0639\u0629",
+  printDate: "\u062a\u0627\u0631\u064a\u062e\u0020\u0627\u0644\u0637\u0628\u0627\u0639\u0629",
+  signature: "\u0627\u0644\u062a\u0648\u0642\u064a\u0639",
+  stamp: "\u0627\u0644\u062e\u062a\u0645",
+  review: "\u0627\u0644\u0645\u0631\u0627\u062c\u0639\u0629",
+} as const;
+
 const periodOptions: Array<{ id: ReportPeriod; label: string }> = [
-  { id: "today", label: "�����" },
-  { id: "week", label: "��� �������" },
-  { id: "month", label: "��� �����" },
-  { id: "year", label: "��� �����" },
-  { id: "custom", label: "���� ����" },
+  { id: "today", label: "\u0627\u0644\u064a\u0648\u0645" },
+  { id: "week", label: "\u0647\u0630\u0627\u0020\u0627\u0644\u0623\u0633\u0628\u0648\u0639" },
+  { id: "month", label: "\u0647\u0630\u0627\u0020\u0627\u0644\u0634\u0647\u0631" },
+  { id: "year", label: "\u0647\u0630\u0627\u0020\u0627\u0644\u0639\u0627\u0645" },
+  { id: "custom", label: "\u0645\u062f\u0629\u0020\u0645\u062e\u0635\u0635\u0629" },
 ];
 
 export default function ReportsPage() {
@@ -168,15 +209,12 @@ export default function ReportsPage() {
   const [period, setPeriod] = useState<ReportPeriod>("month");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  
-  // Search Filters
   const [searchQuery, setSearchQuery] = useState("");
   const [searchType, setSearchType] = useState("");
   const [searchSection, setSearchSection] = useState("");
   const [searchFrom, setSearchFrom] = useState("");
   const [searchTo, setSearchTo] = useState("");
   const [searchPage, setSearchPage] = useState(1);
-  
   const [overview, setOverview] = useState(defaultAsyncState<OverviewData>());
   const [patients, setPatients] = useState(defaultAsyncState<PatientsData>());
   const [services, setServices] = useState(defaultAsyncState<ServicesData>());
@@ -190,17 +228,16 @@ export default function ReportsPage() {
   const canViewPharmacy = !!user && canUserPerform(user, "pharmacy", "read");
   const canViewFinance = !!user && canUserPerform(user, "finance", "read");
   const canExport = !!user && canUserPerform(user, "reports", "export");
-  // Printing is a privileged action (same permission level as export)
   const canPrint = canExport;
 
   const visibleTabs = useMemo(() => {
     const tabs: Array<{ id: ReportTab; label: string; visible: boolean }> = [
-      { id: "overview", label: "Overview", visible: true },
-      { id: "patients", label: "Patients", visible: canViewPatients },
-      { id: "services", label: "Services", visible: canViewPatients },
-      { id: "pharmacy", label: "Pharmacy", visible: canViewPharmacy },
-      { id: "finance", label: "Finance", visible: canViewFinance },
-      { id: "search", label: "Search", visible: canViewPatients },
+      { id: "overview", label: TEXT.overview, visible: true },
+      { id: "patients", label: TEXT.patients, visible: canViewPatients },
+      { id: "services", label: TEXT.services, visible: canViewPatients },
+      { id: "pharmacy", label: TEXT.pharmacy, visible: canViewPharmacy },
+      { id: "finance", label: TEXT.finance, visible: canViewFinance },
+      { id: "search", label: TEXT.searchTab, visible: canViewPatients },
     ];
     return tabs.filter((tab) => tab.visible);
   }, [canViewFinance, canViewPatients, canViewPharmacy]);
@@ -219,7 +256,6 @@ export default function ReportsPage() {
     const timer = window.setTimeout(() => {
       setDebouncedSearchQuery(searchQuery.trim());
     }, 350);
-
     return () => window.clearTimeout(timer);
   }, [searchQuery]);
 
@@ -315,17 +351,11 @@ export default function ReportsPage() {
     setActiveTab("search");
   };
 
-  const handleSearch = () => fetchSearch(1, searchQuery);
+  const handleSearch = () => void fetchSearch(1, searchQuery);
 
   useEffect(() => {
-    if (activeTab !== "search") {
-      return;
-    }
-
-    if (!debouncedSearchQuery && !searchType && !searchSection && !searchFrom && !searchTo) {
-      return;
-    }
-
+    if (activeTab !== "search") return;
+    if (!debouncedSearchQuery && !searchType && !searchSection && !searchFrom && !searchTo) return;
     void fetchSearch(1);
   }, [activeTab, debouncedSearchQuery, searchFrom, searchSection, searchTo, searchType]);
 
@@ -345,10 +375,7 @@ export default function ReportsPage() {
   };
 
   const handleExportCsv = () => {
-    if (!canExport) {
-      return;
-    }
-
+    if (!canExport) return;
     const rows = buildCsvRows(activeTab, {
       overview: overview.data,
       patients: patients.data,
@@ -357,48 +384,45 @@ export default function ReportsPage() {
       finance: finance.data,
       search: search.data?.data ?? null,
     });
-
-    if (rows.length === 0) {
-      return;
-    }
-
+    if (rows.length === 0) return;
     downloadCsv(`reports-${activeTab}.csv`, rows);
   };
 
   return (
     <ProtectedPage section="reports">
-      <div className="page-shell space-y-3" dir="rtl">
+      <div className="page-shell space-y-4" dir="rtl">
         <PrintHeader />
-        <section className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between no-print">
+
+        <section className="no-print flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h1 className="text-xl font-black md:text-3xl">������ ������</h1>
-            <p className="mt-1 text-xs text-[var(--text-muted)] compact-clamp-1">������ ������ ������� �� ������.</p>
+            <h1 className="text-xl font-black md:text-3xl">{TEXT.title}</h1>
+            <p className="mt-1 text-xs text-[var(--text-muted)] compact-clamp-2">{TEXT.subtitle}</p>
           </div>
           <div className="flex gap-2 shrink-0">
-            {canPrint && (
-              <button onClick={handlePrint} className="flex-1 lg:flex-none justify-center rounded-xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2 text-xs font-black active:scale-95">
-                �����
+            {canPrint ? (
+              <button onClick={handlePrint} className="rounded-[1rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2.5 text-xs font-black">
+                {TEXT.print}
               </button>
-            )}
-            {canExport && (
-              <button onClick={handleExportCsv} className="flex-1 lg:flex-none justify-center rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-black text-slate-950 active:scale-95">
-                ����� CSV
+            ) : null}
+            {canExport ? (
+              <button onClick={handleExportCsv} className="rounded-[1rem] bg-[var(--accent)] px-4 py-2.5 text-xs font-black text-slate-950">
+                {TEXT.csv}
               </button>
-            )}
+            ) : null}
           </div>
         </section>
 
-        <section className="space-y-3 no-print">
-          <div className="flex overflow-x-auto no-scrollbar gap-2 pb-1">
+        <section className="no-print space-y-3">
+          <div className="flex gap-2 overflow-x-auto compact-chip-row pb-1">
             {visibleTabs.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`shrink-0 rounded-[1rem] px-4 py-1.5 text-[10px] font-black transition ${
+                className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-black transition ${
                   activeTab === tab.id
                     ? "bg-[var(--accent)] text-slate-950"
-                    : "border border-[var(--border-color)] bg-[var(--surface-2)] hover:bg-[var(--surface-3)]"
+                    : "border border-[var(--border-color)] bg-[var(--surface-2)] text-[var(--text-soft)]"
                 }`}
               >
                 {tab.label}
@@ -406,140 +430,102 @@ export default function ReportsPage() {
             ))}
           </div>
 
-          <details className="group rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] shadow-sm">
-            <summary className="flex cursor-pointer items-center justify-between p-3 marker:hidden">
-              <span className="text-xs font-black">������ ������� ��������</span>
-              <svg viewBox="0 0 24 24" className="h-4.5 w-4.5 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
-            </summary>
-            <div className="border-t border-[var(--border-color)] bg-[var(--surface-1)] p-3">
-              <div className="grid gap-2 grid-cols-2 md:grid-cols-4 xl:grid-cols-6">
-                <Field label="���">
-                  <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="���..." className={fieldClass} />
-                </Field>
-                <Field label="�����">
-                  <select value={searchSection} onChange={(event) => setSearchSection(event.target.value)} className={fieldClass}>
-                    <option value="">����</option>
-                    <option value="patients">����</option>
-                    <option value="pharmacy">������</option>
-                    <option value="finance">�����</option>
-                    <option value="services">�����</option>
-                  </select>
-                </Field>
-                <Field label="�����">
-                  <input value={searchType} onChange={(event) => setSearchType(event.target.value)} placeholder="�����..." className={fieldClass} />
-                </Field>
-                <Field label="�� �����">
-                  <input type="date" value={searchFrom} onChange={(event) => setSearchFrom(event.target.value)} className={fieldClass} />
-                </Field>
-                <Field label="��� �����">
-                  <input type="date" value={searchTo} onChange={(event) => setSearchTo(event.target.value)} className={fieldClass} />
-                </Field>
-                <div className="flex gap-2 items-end col-span-2 md:col-span-1">
-                  <button onClick={handleSearch} className="flex-1 rounded-xl bg-[var(--accent)] py-2 text-xs font-black text-slate-950 active:scale-95">���</button>
-                  <button onClick={handleReset} className="flex-1 rounded-xl border border-[var(--border-color)] bg-[var(--surface-2)] py-2 text-xs font-black active:scale-95">�����</button>
-                </div>
+          <section className="rounded-[1.35rem] border border-[rgba(64,110,170,0.16)] bg-[linear-gradient(180deg,rgba(10,20,36,0.96),rgba(8,24,41,0.98))] p-3 shadow-[0_18px_34px_rgba(0,0,0,0.22)]">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-sm font-black">{TEXT.filters}</h2>
+              <div className="flex gap-2">
+                <button onClick={handleSearch} className="rounded-[0.9rem] bg-[var(--accent)] px-3 py-2 text-[11px] font-black text-slate-950">
+                  {TEXT.search}
+                </button>
+                <button onClick={handleReset} className="rounded-[0.9rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-3 py-2 text-[11px] font-black">
+                  {TEXT.reset}
+                </button>
               </div>
             </div>
-          </details>
-          {activeTab !== "search" && (
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
-              <Field label="������">
-                <select value={period} onChange={(event) => setPeriod(event.target.value as ReportPeriod)} className={fieldClass}>
-                  {periodOptions.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-6">
+              <Field label={TEXT.query}>
+                <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder={TEXT.search} className={fieldClass} />
+              </Field>
+              <Field label={TEXT.section}>
+                <select value={searchSection} onChange={(event) => setSearchSection(event.target.value)} className={fieldClass}>
+                  <option value="">{TEXT.all}</option>
+                  <option value="patients">{TEXT.patients}</option>
+                  <option value="pharmacy">{TEXT.pharmacy}</option>
+                  <option value="finance">{TEXT.finance}</option>
+                  <option value="services">{TEXT.services}</option>
                 </select>
               </Field>
-              {period === "custom" && (
-                <>
-                  <Field label="��"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={fieldClass} /></Field>
-                  <Field label="���"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={fieldClass} /></Field>
-                </>
-              )}
+              <Field label={TEXT.type}>
+                <input value={searchType} onChange={(event) => setSearchType(event.target.value)} placeholder={TEXT.type} className={fieldClass} />
+              </Field>
+              <Field label={TEXT.from}>
+                <input type="date" value={searchFrom} onChange={(event) => setSearchFrom(event.target.value)} className={fieldClass} />
+              </Field>
+              <Field label={TEXT.to}>
+                <input type="date" value={searchTo} onChange={(event) => setSearchTo(event.target.value)} className={fieldClass} />
+              </Field>
+              {activeTab !== "search" ? (
+                <Field label={TEXT.period}>
+                  <select value={period} onChange={(event) => setPeriod(event.target.value as ReportPeriod)} className={fieldClass}>
+                    {periodOptions.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              ) : null}
             </div>
-          )}
+
+            {activeTab !== "search" && period === "custom" ? (
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <Field label={TEXT.from}>
+                  <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={fieldClass} />
+                </Field>
+                <Field label={TEXT.to}>
+                  <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={fieldClass} />
+                </Field>
+              </div>
+            ) : null}
+          </section>
         </section>
 
         {activeTab === "overview" ? (
-          <SectionState state={overview}>
-            {overview.data ? <OverviewSection data={overview.data} /> : null}
-          </SectionState>
+          <SectionState state={overview}>{overview.data ? <OverviewSection data={overview.data} /> : null}</SectionState>
         ) : null}
-
-        {activeTab === "patients" ? (
-          canViewPatients ? (
-            <SectionState state={patients}>
-              {patients.data ? <PatientsSection data={patients.data} /> : null}
-            </SectionState>
-          ) : (
-            <PermissionState />
-          )
-        ) : null}
-
-        {activeTab === "services" ? (
-          canViewPatients ? (
-            <SectionState state={services}>
-              {services.data ? <ServicesSection data={services.data} /> : null}
-            </SectionState>
-          ) : (
-            <PermissionState />
-          )
-        ) : null}
-
-        {activeTab === "pharmacy" ? (
-          canViewPharmacy ? (
-            <SectionState state={pharmacy}>
-              {pharmacy.data ? <PharmacySection data={pharmacy.data} /> : null}
-            </SectionState>
-          ) : (
-            <PermissionState />
-          )
-        ) : null}
-
-        {activeTab === "finance" ? (
-          canViewFinance ? (
-            <SectionState state={finance}>
-              {finance.data ? <FinanceSection data={finance.data} /> : null}
-            </SectionState>
-          ) : (
-            <PermissionState />
-          )
-        ) : null}
-
+        {activeTab === "patients" ? (canViewPatients ? <SectionState state={patients}>{patients.data ? <PatientsSection data={patients.data} /> : null}</SectionState> : <PermissionState />) : null}
+        {activeTab === "services" ? (canViewPatients ? <SectionState state={services}>{services.data ? <ServicesSection data={services.data} /> : null}</SectionState> : <PermissionState />) : null}
+        {activeTab === "pharmacy" ? (canViewPharmacy ? <SectionState state={pharmacy}>{pharmacy.data ? <PharmacySection data={pharmacy.data} /> : null}</SectionState> : <PermissionState />) : null}
+        {activeTab === "finance" ? (canViewFinance ? <SectionState state={finance}>{finance.data ? <FinanceSection data={finance.data} /> : null}</SectionState> : <PermissionState />) : null}
         {activeTab === "search" ? (
           canViewPatients ? (
             <SectionState state={search}>
-              <div className="flex items-center justify-between rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-4">
-                <p className="text-sm text-[var(--muted)]">
-                  ������ �������: <span className="font-black text-[var(--text-primary)]">{search.data?.meta?.total ?? 0}</span>
-                </p>
-                {search.data?.meta && search.data.meta.totalPages > 1 && (
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      disabled={searchPage <= 1}
-                      onClick={() => fetchSearch(searchPage - 1)}
-                      className="rounded-lg border border-[var(--border-color)] px-3 py-1 text-sm disabled:opacity-50 hover:bg-[var(--surface)] transition"
-                    >
-                      ������
-                    </button>
-                    <span className="text-sm font-bold">{searchPage} / {search.data.meta.totalPages}</span>
-                    <button
-                      type="button"
-                      disabled={searchPage >= search.data.meta.totalPages}
-                      onClick={() => fetchSearch(searchPage + 1)}
-                      className="rounded-lg border border-[var(--border-color)] px-3 py-1 text-sm disabled:opacity-50 hover:bg-[var(--surface)] transition"
-                    >
-                      ������
-                    </button>
-                  </div>
-                )}
-              </div>
-              <SearchSection results={search.data?.data ?? []} />
+              <section className="rounded-[1.35rem] border border-[rgba(64,110,170,0.16)] bg-[linear-gradient(180deg,rgba(10,20,36,0.96),rgba(8,24,41,0.98))] p-3 shadow-[0_18px_34px_rgba(0,0,0,0.22)]">
+                <div className="mb-3 flex items-center justify-between">
+                  <p className="text-sm text-[var(--text-soft)]">
+                    {TEXT.totalResults}: <span className="font-black text-[var(--text-primary)]">{search.data?.meta?.total ?? 0}</span>
+                  </p>
+                  {search.data?.meta && search.data.meta.totalPages > 1 ? (
+                    <div className="flex items-center gap-2">
+                      <button type="button" disabled={searchPage <= 1} onClick={() => void fetchSearch(searchPage - 1)} className="rounded-[0.85rem] border border-[var(--border-color)] px-3 py-1 text-[11px] disabled:opacity-50">
+                        {TEXT.previous}
+                      </button>
+                      <span className="text-xs font-black">{searchPage} / {search.data.meta.totalPages}</span>
+                      <button type="button" disabled={searchPage >= search.data.meta.totalPages} onClick={() => void fetchSearch(searchPage + 1)} className="rounded-[0.85rem] border border-[var(--border-color)] px-3 py-1 text-[11px] disabled:opacity-50">
+                        {TEXT.next}
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+                <SearchSection results={search.data?.data ?? []} />
+              </section>
             </SectionState>
           ) : (
             <PermissionState />
           )
         ) : null}
-        
+
         <PrintFooter />
       </div>
     </ProtectedPage>
@@ -547,291 +533,245 @@ export default function ReportsPage() {
 }
 
 function SectionState<T>({ state, children }: { state: AsyncState<T>; children: ReactNode }) {
-  if (state.loading) {
-    return <LoadingBlock label="���� ����� �������..." />;
-  }
-
-  if (state.error) {
-    return <div className="rounded-[1.4rem] border border-red-500/25 bg-red-500/10 px-5 py-4 text-sm text-red-200">{state.error}</div>;
-  }
-
+  if (state.loading) return <LoadingBlock label={TEXT.loading} />;
+  if (state.error) return <div className="rounded-[1rem] border border-rose-500/25 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">{state.error}</div>;
   return <>{children}</>;
 }
 
 function PermissionState() {
-  return (
-    <div className="rounded-[1.4rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-5 py-4 text-sm text-[var(--muted)]">
-      ��� ���� ������ ���� ��� �����.
-    </div>
-  );
+  return <div className="rounded-[1rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm text-[var(--text-muted)]">{TEXT.noPermission}</div>;
 }
 
 function OverviewSection({ data }: { data: OverviewData }) {
   return (
-    <div className="space-y-5">
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-7">
-        <MetricCard title="������ ������" value={data.overview.totalPatients} />
-        <MetricCard title="������� ��������" value={data.overview.totalCases} />
-        <MetricCard title="������ ����������" value={formatCurrency(data.overview.totalApprovals)} />
-        <MetricCard title="������ ���������" value={formatCurrency(data.overview.totalExpenses)} />
-        <MetricCard title="������ �������" value={formatCurrency(data.overview.totalRemaining)} />
-        <MetricCard title="������ �������" value={data.overview.totalServices} />
-        <MetricCard title="�������� ��������" value={data.overview.totalDispensedTreatments} />
+    <div className="space-y-3">
+      <section className="grid grid-cols-2 gap-2.5 md:grid-cols-4 xl:grid-cols-8">
+        <MetricCard title={TEXT.patients} value={data.overview.totalPatients} />
+        <MetricCard title="\u0627\u0644\u062d\u0627\u0644\u0627\u062a" value={data.overview.totalCases} />
+        <MetricCard title="\u0627\u0644\u0627\u0639\u062a\u0645\u0627\u062f\u0627\u062a" value={formatCurrency(data.overview.totalApprovals)} />
+        <MetricCard title="\u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062a" value={formatCurrency(data.overview.totalExpenses)} />
+        <MetricCard title={TEXT.remaining} value={formatCurrency(data.overview.totalRemaining)} />
+        <MetricCard title={TEXT.services} value={data.overview.totalServices} />
+        <MetricCard title="\u0639\u0644\u0627\u062c\u0020\u0645\u0635\u0631\u0648\u0641" value={data.overview.totalDispensedTreatments} />
+        <MetricCard title="\u0635\u0631\u0641\u0020\u0645\u0628\u0627\u0634\u0631" value={data.overview.totalDirectDispense} />
       </section>
-      <section className="grid gap-5 xl:grid-cols-3">
-        <Card title="������ ������" description="��� ����� ���� ������� ������ ������� ���.">
+      <div className="grid gap-3 lg:grid-cols-3">
+        <PanelCard title="\u0627\u0644\u0645\u0631\u0636\u0649">
           <SimpleList
             rows={[
-              { label: "������ ����������", value: formatCurrency(data.separation.patients.approvals) },
-              { label: "������ ���������", value: formatCurrency(data.separation.patients.expenses) },
+              { label: "\u0627\u0644\u0627\u0639\u062a\u0645\u0627\u062f\u0627\u062a", value: formatCurrency(data.separation.patients.approvals) },
+              { label: "\u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062a", value: formatCurrency(data.separation.patients.expenses) },
             ]}
           />
-        </Card>
-        <Card title="������ ��������" description="��� ����� �������� ������ �������.">
+        </PanelCard>
+        <PanelCard title={TEXT.pharmacy}>
           <SimpleList
             rows={[
-              { label: "�������� ��������", value: String(data.separation.pharmacy.dispensedTreatments) },
-              { label: "������ ����� �������", value: formatCurrency(data.separation.pharmacy.directDispenseTotal) },
-              { label: "��� ����� �������", value: String(data.separation.pharmacy.directDispenseCount) },
+              { label: "\u0639\u0644\u0627\u062c\u0020\u0645\u0635\u0631\u0648\u0641", value: String(data.separation.pharmacy.dispensedTreatments) },
+              { label: "\u0635\u0631\u0641\u0020\u0645\u0628\u0627\u0634\u0631", value: formatCurrency(data.separation.pharmacy.directDispenseTotal) },
+              { label: "\u0639\u062f\u062f\u0020\u0627\u0644\u0635\u0631\u0641", value: String(data.separation.pharmacy.directDispenseCount) },
             ]}
           />
-        </Card>
-        <Card title="������ ������" description="������� ������ ������� ��� ��� ���� ������.">
+        </PanelCard>
+        <PanelCard title="\u0627\u0644\u0633\u062c\u0646\u0627\u0621">
           <SimpleList
             rows={[
-              { label: "������", value: "�����" },
-              { label: "��������", value: "�����" },
-              { label: "�������", value: data.separation.prisoners ? "�������" : "�� ���� ������" },
+              { label: "\u0627\u0644\u0648\u0636\u0639", value: data.separation.prisoners ? "\u0645\u062a\u0627\u062d" : "\u0636\u0645\u0646\u0020\u0627\u0644\u0646\u0638\u0631\u0629\u0020\u0627\u0644\u0639\u0627\u0645\u0629" },
+              { label: "\u0627\u0644\u0639\u062f\u062f", value: String(data.separation.prisoners?.count ?? 0) },
             ]}
           />
-        </Card>
-      </section>
+        </PanelCard>
+      </div>
     </div>
   );
 }
 
 function PatientsSection({ data }: { data: PatientsData }) {
   return (
-    <div className="space-y-5">
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-7">
-        <MetricCard title="��� ������" value={data.totals.patients} />
-        <MetricCard title="��� �������" value={data.totals.cases} />
-        <MetricCard title="������� ��������" value={data.totals.openCases} />
-        <MetricCard title="������� ��������" value={data.totals.closedCases} />
-        <MetricCard title="��� ������" value={data.totals.underTreatment} />
-        <MetricCard title="����� ��� ������ ��������" value={data.totals.nearLimit} />
-        <MetricCard title="������ �����" value={data.totals.overLimit} />
+    <div className="space-y-3">
+      <section className="grid grid-cols-2 gap-2.5 md:grid-cols-4 xl:grid-cols-7">
+        <MetricCard title={TEXT.patients} value={data.totals.patients} />
+        <MetricCard title="\u0627\u0644\u062d\u0627\u0644\u0627\u062a" value={data.totals.cases} />
+        <MetricCard title="\u0645\u0641\u062a\u0648\u062d\u0629" value={data.totals.openCases} />
+        <MetricCard title="\u0645\u063a\u0644\u0642\u0629" value={data.totals.closedCases} />
+        <MetricCard title="\u062a\u062d\u062a\u0020\u0627\u0644\u0639\u0644\u0627\u062c" value={data.totals.underTreatment} />
+        <MetricCard title="\u0642\u0631\u064a\u0628\u0629\u0020\u0645\u0646\u0020\u0627\u0644\u062d\u062f" value={data.totals.nearLimit} />
+        <MetricCard title="\u0645\u062a\u062c\u0627\u0648\u0632\u0629" value={data.totals.overLimit} />
       </section>
-      <section className="grid gap-5 xl:grid-cols-3">
-        <CaseListCard title="���� ������� �����" rows={data.topCostCases} />
-        <CaseListCard title="����� ����� ��� ������ ��������" rows={data.nearLimitCases} />
-        <CaseListCard title="����� ������ �����" rows={data.overLimitCases} />
-      </section>
+      <div className="grid gap-3 lg:grid-cols-3">
+        <CaseListCard title="\u0623\u0639\u0644\u0649\u0020\u062d\u0627\u0644\u0627\u062a\u0020\u062a\u0643\u0644\u0641\u0629" rows={data.topCostCases} />
+        <CaseListCard title="\u062d\u0627\u0644\u0627\u062a\u0020\u0642\u0631\u064a\u0628\u0629\u0020\u0645\u0646\u0020\u0627\u0644\u062d\u062f" rows={data.nearLimitCases} />
+        <CaseListCard title="\u062d\u0627\u0644\u0627\u062a\u0020\u0645\u062a\u062c\u0627\u0648\u0632\u0629" rows={data.overLimitCases} />
+      </div>
     </div>
   );
 }
 
 function ServicesSection({ data }: { data: ServicesData }) {
   return (
-    <div className="space-y-5">
-      <section className="grid gap-4 md:grid-cols-3">
-        <MetricCard title="��� �������" value={data.totals.totalServices} />
-        <MetricCard title="������ �������" value={formatCurrency(data.totals.totalCost)} />
-        <MetricCard title="����� ����� ������" value={formatCurrency(data.totals.averageCost)} />
+    <div className="space-y-3">
+      <section className="grid grid-cols-2 gap-2.5 md:grid-cols-3">
+        <MetricCard title={TEXT.services} value={data.totals.totalServices} />
+        <MetricCard title={TEXT.total} value={formatCurrency(data.totals.totalCost)} />
+        <MetricCard title="\u0645\u062a\u0648\u0633\u0637\u0020\u0627\u0644\u062a\u0643\u0644\u0641\u0629" value={formatCurrency(data.totals.averageCost)} />
       </section>
-      <section className="grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
-        <Card title="������� ��� �������" description="��� ������� �������� ��� �� ����� ���.">
-          <div className="space-y-3">
+      <div className="grid gap-3 lg:grid-cols-2">
+        <PanelCard title="\u0627\u0644\u0641\u0626\u0627\u062a">
+          <div className="space-y-2">
             {data.categories.map((row) => (
-              <ProgressRow key={row.category} label={row.category} value={row.count} secondary={formatCurrency(row.totalCost)} max={Math.max(...data.categories.map((item) => item.count), 1)} />
+              <ProgressRow key={row.category} label={translateCategory(row.category)} value={row.count} secondary={formatCurrency(row.totalCost)} max={Math.max(...data.categories.map((item) => item.count), 1)} />
             ))}
           </div>
-        </Card>
-        <Card title="���� ������� ���������" description="���� ������� ������� ������ ���� ������ �������.">
-          <div className="space-y-3">
+        </PanelCard>
+        <PanelCard title="\u0627\u0644\u062e\u062f\u0645\u0627\u062a\u0020\u0627\u0644\u0623\u0639\u0644\u0649">
+          <div className="space-y-2">
             {data.topServices.map((row) => (
-              <div key={row.serviceId} className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="font-black">{row.serviceName}</p>
-                    <p className="mt-1 text-sm text-[var(--muted)]">{row.category}</p>
-                  </div>
-                  <div className="text-left text-sm">
-                    <p>{row.quantity}</p>
-                    <p className="text-[var(--muted)]">{formatCurrency(row.totalCost)}</p>
-                  </div>
-                </div>
-              </div>
+              <MobileListCard
+                key={row.serviceId}
+                title={row.serviceName}
+                subtitle={translateCategory(row.category)}
+                meta={`${row.quantity} • ${formatCurrency(row.totalCost)}`}
+                statusBadge={<span className="rounded-full bg-sky-500/10 px-2 py-1 text-[10px] font-black text-sky-300">{row.count}</span>}
+              />
             ))}
           </div>
-        </Card>
-      </section>
+        </PanelCard>
+      </div>
     </div>
   );
 }
 
 function PharmacySection({ data }: { data: PharmacyData }) {
   return (
-    <div className="space-y-5">
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
-        <MetricCard title="������ �������" value={data.totals.totalMedicines} />
-        <MetricCard title="������ �������" value={data.totals.lowStockMedicines} />
-        <MetricCard title="��� ��������" value={data.totals.nearExpiryMedicines} />
-        <MetricCard title="����� ������" value={formatCurrency(data.totals.dispensedTreatmentCost)} />
-        <MetricCard title="����� �������" value={data.totals.directDispenseCount} />
-        <MetricCard title="������ ����� �������" value={formatCurrency(data.totals.directDispenseTotal)} />
+    <div className="space-y-3">
+      <section className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-6">
+        <MetricCard title="\u0627\u0644\u0623\u062f\u0648\u064a\u0629" value={data.totals.totalMedicines} />
+        <MetricCard title="\u0645\u0646\u062e\u0641\u0636\u0629\u0020\u0627\u0644\u0645\u062e\u0632\u0648\u0646" value={data.totals.lowStockMedicines} />
+        <MetricCard title="\u0642\u0631\u064a\u0628\u0629\u0020\u0627\u0644\u0627\u0646\u062a\u0647\u0627\u0621" value={data.totals.nearExpiryMedicines} />
+        <MetricCard title="\u0639\u0644\u0627\u062c\u0020\u0645\u0635\u0631\u0648\u0641" value={formatCurrency(data.totals.dispensedTreatmentCost)} />
+        <MetricCard title="\u0635\u0631\u0641\u0020\u0645\u0628\u0627\u0634\u0631" value={data.totals.directDispenseCount} />
+        <MetricCard title="\u0625\u062c\u0645\u0627\u0644\u064a\u0020\u0627\u0644\u0635\u0631\u0641\u0020\u0627\u0644\u0645\u0628\u0627\u0634\u0631" value={formatCurrency(data.totals.directDispenseTotal)} />
       </section>
-      <section className="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
-        <Card title="���� ������� �����" description="������� ������ ����� ���� ������ �������.">
-          <div className="space-y-3">
+      <div className="grid gap-3 lg:grid-cols-2">
+        <PanelCard title="\u0623\u0643\u062b\u0631\u0020\u0627\u0644\u0623\u062f\u0648\u064a\u0629\u0020\u0635\u0631\u0641\u064b\u0627">
+          <div className="space-y-2">
             {data.topMedicines.map((row) => (
               <ProgressRow key={`${row.medicineId ?? row.medicineName}`} label={row.medicineName} value={row.quantity} secondary={formatCurrency(row.totalCost)} max={Math.max(...data.topMedicines.map((item) => item.quantity), 1)} />
             ))}
           </div>
-        </Card>
-        <Card title="���� �������" description="��� ������� �������� ��������� ���� ������ �������.">
-          <div className="space-y-3">
+        </PanelCard>
+        <PanelCard title="\u0622\u062e\u0631\u0020\u062d\u0631\u0643\u0627\u062a\u0020\u0627\u0644\u0645\u062e\u0632\u0648\u0646">
+          <div className="space-y-2">
             {data.stockMovements.map((row) => (
-              <div key={row.id} className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="font-black">{row.medicineName}</p>
-                    <p className="mt-1 text-sm text-[var(--muted)]">{row.reason || row.type}</p>
-                    {row.patientId ? (
-                      <Link href={`/patients/${row.patientId}`} className="mt-2 inline-block text-sm font-bold text-[var(--accent-strong)]">
-                        {row.patientName || "��� ��� ������"}
-                      </Link>
-                    ) : null}
-                  </div>
-                  <div className="text-left text-sm">
-                    <p>{row.type}</p>
-                    <p className="text-[var(--muted)]">{row.quantity}</p>
-                  </div>
-                </div>
-              </div>
+              <MobileListCard
+                key={row.id}
+                title={row.medicineName}
+                subtitle={row.reason || row.type}
+                meta={`${row.quantity} • ${formatDate(row.createdAt)}`}
+                primaryAction={
+                  row.patientId ? (
+                    <Link href={`/patients/${row.patientId}`} className="rounded-[0.85rem] bg-[var(--surface-3)] px-2.5 py-1 text-[10px] font-bold">
+                      {TEXT.open}
+                    </Link>
+                  ) : undefined
+                }
+              />
             ))}
           </div>
-        </Card>
-      </section>
+        </PanelCard>
+      </div>
     </div>
   );
 }
 
 function FinanceSection({ data }: { data: FinanceData }) {
   return (
-    <div className="space-y-5">
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
-        <MetricCard title="������ ����������" value={formatCurrency(data.totals.totalApproved)} />
-        <MetricCard title="������ ���������" value={formatCurrency(data.totals.totalSpent)} />
-        <MetricCard title="�������" value={formatCurrency(data.totals.totalRemaining)} />
-        <MetricCard title="������" value={formatCurrency(data.totals.totalSurplus)} />
-        <MetricCard title="��� ����������" value={data.totals.approvalCount} />
-        <MetricCard title="��� ���������" value={data.totals.expenseCount} />
+    <div className="space-y-3">
+      <section className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-6">
+        <MetricCard title="\u0627\u0644\u0627\u0639\u062a\u0645\u0627\u062f\u0627\u062a" value={formatCurrency(data.totals.totalApproved)} />
+        <MetricCard title="\u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062a" value={formatCurrency(data.totals.totalSpent)} />
+        <MetricCard title={TEXT.remaining} value={formatCurrency(data.totals.totalRemaining)} />
+        <MetricCard title="\u0627\u0644\u0641\u0627\u0626\u0636" value={formatCurrency(data.totals.totalSurplus)} />
+        <MetricCard title="\u0639\u062f\u062f\u0020\u0627\u0644\u0627\u0639\u062a\u0645\u0627\u062f\u0627\u062a" value={data.totals.approvalCount} />
+        <MetricCard title="\u0639\u062f\u062f\u0020\u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062a" value={data.totals.expenseCount} />
       </section>
-      <section className="grid gap-5 xl:grid-cols-3">
-        <Card title="����� ��������� ��� ������" description="������� ����� ��� �������� ��������� ��������.">
-          <div className="space-y-3">
+      <div className="grid gap-3 lg:grid-cols-3">
+        <PanelCard title="\u0627\u0644\u062d\u0633\u0627\u0628\u0627\u062a">
+          <div className="space-y-2">
             {data.accountDistribution.map((row) => (
               <ProgressRow key={row.accountId} label={`${row.name} - ${row.code}`} value={row.total} secondary={formatCurrency(row.total)} max={Math.max(...data.accountDistribution.map((item) => item.total), 1)} currencyScale />
             ))}
           </div>
-        </Card>
-        <Card title="����� ��������� ��� ���� �������" description="��� ���� �� ����� ������� ��� ��� ����.">
-          <div className="space-y-3">
+        </PanelCard>
+        <PanelCard title="\u0645\u0631\u0627\u0643\u0632\u0020\u0627\u0644\u062a\u0643\u0644\u0641\u0629">
+          <div className="space-y-2">
             {data.costCenterDistribution.map((row) => (
               <ProgressRow key={row.costCenterId} label={`${row.name} - ${row.code}`} value={row.total} secondary={formatCurrency(row.total)} max={Math.max(...data.costCenterDistribution.map((item) => item.total), 1)} currencyScale />
             ))}
           </div>
-        </Card>
-        <CaseListCard title="���� 10 ����� ������ �����" rows={data.topCases.map((row) => ({ ...row, financialStatus: row.caseType }))} />
-      </section>
-      <Card title="��� ������� �������" description="���� ������� ������� �������� ������ ������ ���.">
-        <div className="space-y-3">
+        </PanelCard>
+        <CaseListCard title="\u0623\u0639\u0644\u0649\u0020\u062d\u0627\u0644\u0627\u062a\u0020\u0625\u0646\u0641\u0627\u0642\u064b\u0627" rows={data.topCases.map((row) => ({ ...row, financialStatus: row.caseType }))} />
+      </div>
+      <PanelCard title="\u0622\u062e\u0631\u0020\u0627\u0644\u062d\u0631\u0643\u0627\u062a">
+        <div className="space-y-2">
           {data.recentTransactions.map((row) => (
-            <div key={row.id} className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="font-black">{row.patientName || "���� �����"}</p>
-                  <p className="mt-1 text-sm text-[var(--muted)]">{row.account.name} - {row.account.code}</p>
-                  <p className="mt-1 text-sm text-[var(--muted)]">{row.costCenter?.name || "���� ���� �����"}</p>
-                  {row.patientId ? (
-                    <Link href={`/patients/${row.patientId}`} className="mt-2 inline-block text-sm font-bold text-[var(--accent-strong)]">
-                      ��� ��� ������
-                    </Link>
-                  ) : null}
-                </div>
-                <div className="text-left text-sm">
-                  <p>{formatCurrency(row.amount)}</p>
-                  <p className="text-[var(--muted)]">{formatDate(row.date)}</p>
-                </div>
-              </div>
-            </div>
+            <MobileListCard
+              key={row.id}
+              title={row.patientName || "\u062d\u0631\u0643\u0629\u0020\u0645\u0627\u0644\u064a\u0629"}
+              subtitle={row.account.name}
+              meta={`${row.costCenter?.name || "-"} • ${formatDate(row.date)}`}
+              statusBadge={<span className="rounded-full bg-sky-500/10 px-2 py-1 text-[10px] font-black text-sky-300">{formatCurrency(row.amount)}</span>}
+              primaryAction={
+                row.patientId ? (
+                  <Link href={`/patients/${row.patientId}`} className="rounded-[0.85rem] bg-[var(--surface-3)] px-2.5 py-1 text-[10px] font-bold">
+                    {TEXT.open}
+                  </Link>
+                ) : undefined
+              }
+            />
           ))}
         </div>
-      </Card>
+      </PanelCard>
     </div>
   );
 }
 
 function SearchSection({ results }: { results: SearchResult[] }) {
   if (!results.length) {
-    return <EmptyState title="�� ���� �����" description="���� ����� ���� ������ �� ������ �� �������� �� ������� �� ������ �� ������." />;
+    return <EmptyState title={TEXT.emptySearch} description={TEXT.emptySearchDescription} />;
   }
 
   return (
-    <Card title="����� �����" description="����� ������ �� ����� ������ ��������.">
-      <div className="hidden space-y-3 lg:block">
-        {results.map((row) => (
-          <Link key={`${row.patientId}-${row.caseId}`} href={row.patientUrl} className="block rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4 transition-all hover:bg-[var(--surface)] hover:border-[var(--accent)]/50 hover:shadow-lg hover:shadow-[var(--accent)]/5">
-            <div className="grid gap-3 xl:grid-cols-[1.1fr_0.9fr]">
-              <div>
-                <p className="font-black">{row.patientName}</p>
-                <p className="mt-1 text-sm text-[var(--muted)]">{row.diagnosis}</p>
-                <p className="mt-1 text-sm text-[var(--muted)]">{row.hospital || row.phone || "-"}</p>
-              </div>
-              <div className="grid gap-2 sm:grid-cols-3">
-                <MiniStat title="��������" value={formatCurrency(row.totalApproved)} />
-                <MiniStat title="�������" value={formatCurrency(row.totalSpent)} />
-                <MiniStat title="�������" value={formatCurrency(row.remaining)} />
-              </div>
+    <div className="space-y-2">
+      {results.map((row) => (
+        <MobileListCard
+          key={`${row.patientId}-${row.caseId}`}
+          title={row.patientName}
+          subtitle={row.diagnosis}
+          meta={row.hospital || row.phone || "-"}
+          statusBadge={<span className="rounded-full bg-emerald-500/12 px-2 py-1 text-[10px] font-black text-emerald-300">{formatCurrency(row.remaining)}</span>}
+          primaryAction={
+            <Link href={row.patientUrl} className="rounded-[0.85rem] bg-[var(--accent)] px-2.5 py-1 text-[10px] font-black text-slate-950">
+              {TEXT.open}
+            </Link>
+          }
+          details={
+            <div className="grid gap-2 sm:grid-cols-3">
+              <MiniStat title={TEXT.approved} value={formatCurrency(row.totalApproved)} />
+              <MiniStat title={TEXT.spent} value={formatCurrency(row.totalSpent)} />
+              <MiniStat title={TEXT.remaining} value={formatCurrency(row.remaining)} />
             </div>
-          </Link>
-        ))}
-      </div>
-      <div className="space-y-3 lg:hidden">
-        {results.map((row) => (
-          <MobileListCard
-            key={`${row.patientId}-${row.caseId}`}
-            title={row.patientName}
-            subtitle={row.diagnosis}
-            meta={row.hospital || row.phone || "-"}
-            statusBadge={<span className="rounded-full bg-emerald-500/12 px-2 py-1 text-[10px] font-black text-emerald-300">{formatCurrency(row.remaining)}</span>}
-            primaryAction={
-              <Link href={row.patientUrl} className="rounded-xl bg-[var(--accent)] px-2.5 py-1.5 text-[10px] font-black text-slate-950">
-                ���
-              </Link>
-            }
-            details={
-              <div className="grid gap-2 sm:grid-cols-3">
-                <MiniStat title="��������" value={formatCurrency(row.totalApproved)} />
-                <MiniStat title="�������" value={formatCurrency(row.totalSpent)} />
-                <MiniStat title="�������" value={formatCurrency(row.remaining)} />
-              </div>
-            }
-          />
-        ))}
-      </div>
-    </Card>
+          }
+        />
+      ))}
+    </div>
   );
 }
 
-function Card({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+function PanelCard({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="glass-panel p-4 sm:p-5 lg:p-6">
-      <div className="mb-5">
-        <h2 className="text-lg font-black sm:text-2xl">{title}</h2>
-        <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{description}</p>
-      </div>
+    <section className="rounded-[1.35rem] border border-[rgba(64,110,170,0.16)] bg-[linear-gradient(180deg,rgba(10,20,36,0.96),rgba(8,24,41,0.98))] p-3 shadow-[0_18px_34px_rgba(0,0,0,0.22)]">
+      <h2 className="mb-3 text-sm font-black">{title}</h2>
       {children}
     </section>
   );
@@ -840,7 +780,7 @@ function Card({ title, description, children }: { title: string; description: st
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-2 block text-sm font-bold text-[var(--muted)]">{label}</span>
+      <span className="mb-2 block text-[11px] font-bold text-[var(--text-muted)]">{label}</span>
       {children}
     </label>
   );
@@ -848,17 +788,17 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 function MetricCard({ title, value }: { title: string; value: string | number }) {
   return (
-    <div className="glass-panel p-3.5 sm:p-4">
-      <p className="text-[11px] text-[var(--muted)] compact-clamp-2">{title}</p>
-      <h3 className="mt-2 text-base font-black sm:text-xl">{value}</h3>
+    <div className="rounded-[1.25rem] border border-[rgba(64,110,170,0.16)] bg-[linear-gradient(180deg,rgba(10,20,36,0.96),rgba(8,24,41,0.98))] p-3 shadow-[0_18px_34px_rgba(0,0,0,0.22)]">
+      <p className="compact-clamp-2 text-[10px] text-[var(--text-muted)]">{title}</p>
+      <h3 className="mt-2 text-sm font-black sm:text-base">{value}</h3>
     </div>
   );
 }
 
 function MiniStat({ title, value }: { title: string; value: string }) {
   return (
-    <div className="rounded-[1rem] border border-[var(--border-color)] bg-[var(--surface)] p-3">
-      <p className="text-[11px] text-[var(--muted)]">{title}</p>
+    <div className="rounded-[1rem] border border-[var(--border-color)] bg-[var(--surface-3)] p-3">
+      <p className="text-[10px] text-[var(--text-muted)]">{title}</p>
       <p className="mt-1 text-sm font-black">{value}</p>
     </div>
   );
@@ -866,9 +806,9 @@ function MiniStat({ title, value }: { title: string; value: string }) {
 
 function SimpleList({ rows }: { rows: Array<{ label: string; value: string }> }) {
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {rows.map((row) => (
-        <div key={row.label} className="flex items-center justify-between rounded-[1.1rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm">
+        <div key={row.label} className="flex items-center justify-between rounded-[1rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-3 py-2.5 text-sm">
           <span>{row.label}</span>
           <span className="font-black">{row.value}</span>
         </div>
@@ -892,15 +832,15 @@ function ProgressRow({
 }) {
   const width = Math.max(8, Math.min(100, Math.round((value / max) * 100)));
   return (
-    <div className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+    <div className="rounded-[1rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-3">
       <div className="flex items-center justify-between gap-3">
-        <p className="font-black">{label}</p>
-        <p className="text-sm">{secondary}</p>
+        <p className="compact-clamp-1 text-sm font-black">{label}</p>
+        <p className="text-[11px] text-[var(--text-soft)]">{secondary}</p>
       </div>
-      <div className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--surface)]">
+      <div className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--surface-3)]">
         <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${width}%` }} />
       </div>
-      <p className="mt-2 text-xs text-[var(--muted)]">{currencyScale ? formatCurrency(value) : value}</p>
+      <p className="mt-2 text-[10px] text-[var(--text-muted)]">{currencyScale ? formatCurrency(value) : value}</p>
     </div>
   );
 }
@@ -913,29 +853,35 @@ function CaseListCard({
   rows: Array<{ id: number; patientId: number; patientName: string; caseType: string; approvedAmount: number; spentAmount: number; remainingAmount: number; financialStatus: string; hospital?: string | null }>;
 }) {
   return (
-    <Card title={title} description="������ ���� ������ ������ ������ �����.">
+    <PanelCard title={title}>
       {rows.length === 0 ? (
-        <EmptyState title="�� ���� �����" description="�� ���� ����� ������ ���� ����� ���� ������ �������." />
+        <EmptyState title={TEXT.emptySearch} description={TEXT.emptySearchDescription} />
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2">
           {rows.map((row) => (
-            <Link key={row.id} href={`/patients/${row.patientId}`} className="block rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4 transition-all hover:bg-[var(--surface)] hover:border-[var(--accent)]/50 hover:shadow-lg hover:shadow-[var(--accent)]/5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="font-black transition-colors">{row.patientName}</p>
-                  <p className="mt-1 text-sm text-[var(--muted)]">{row.caseType}</p>
-                  <p className="mt-1 text-sm text-[var(--muted)]">{row.hospital || row.financialStatus}</p>
+            <MobileListCard
+              key={row.id}
+              title={row.patientName}
+              subtitle={row.caseType}
+              meta={row.hospital || row.financialStatus}
+              statusBadge={<span className="rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-black text-amber-300">{formatCurrency(row.spentAmount)}</span>}
+              primaryAction={
+                <Link href={`/patients/${row.patientId}`} className="rounded-[0.85rem] bg-[var(--surface-3)] px-2.5 py-1 text-[10px] font-bold">
+                  {TEXT.open}
+                </Link>
+              }
+              details={
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <MiniStat title={TEXT.approved} value={formatCurrency(row.approvedAmount)} />
+                  <MiniStat title={TEXT.spent} value={formatCurrency(row.spentAmount)} />
+                  <MiniStat title={TEXT.remaining} value={formatCurrency(row.remainingAmount)} />
                 </div>
-                <div className="text-left text-sm">
-                  <p className="font-bold">{formatCurrency(row.spentAmount)}</p>
-                  <p className="text-[var(--muted)]">{formatCurrency(row.remainingAmount)}</p>
-                </div>
-              </div>
-            </Link>
+              }
+            />
           ))}
         </div>
       )}
-    </Card>
+    </PanelCard>
   );
 }
 
@@ -946,35 +892,16 @@ async function fetchSection<T>(url: string, signal?: AbortSignal): Promise<Async
       credentials: "same-origin",
       cache: "no-store",
       signal,
-      headers: {
-        Accept: "application/json; charset=utf-8",
-      },
+      headers: { Accept: "application/json; charset=utf-8" },
     });
-
     const payload = (await response.json()) as { data?: T; error?: string };
     if (!response.ok || payload.data === undefined) {
-      return {
-        data: null,
-        loading: false,
-        error: payload.error || "���� ����� ��������.",
-      };
+      return { data: null, loading: false, error: payload.error || TEXT.loadError };
     }
-
-    return {
-      data: payload.data,
-      loading: false,
-      error: "",
-    };
+    return { data: payload.data, loading: false, error: "" };
   } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") {
-      return { data: null, loading: false, error: "" };
-    }
-
-    return {
-      data: null,
-      loading: false,
-      error: error instanceof Error ? error.message : "���� ����� ��������.",
-    };
+    if (error instanceof DOMException && error.name === "AbortError") return { data: null, loading: false, error: "" };
+    return { data: null, loading: false, error: error instanceof Error ? error.message : TEXT.loadError };
   }
 }
 
@@ -999,7 +926,6 @@ function buildCsvRows(
       financial_status: row.financialStatus,
     }));
   }
-
   if (activeTab === "services" && data.services) {
     return data.services.topServices.map((row) => ({
       service_name: row.serviceName,
@@ -1008,7 +934,6 @@ function buildCsvRows(
       total_cost: row.totalCost,
     }));
   }
-
   if (activeTab === "pharmacy" && data.pharmacy) {
     return data.pharmacy.topMedicines.map((row) => ({
       medicine_name: row.medicineName,
@@ -1017,7 +942,6 @@ function buildCsvRows(
       prescriptions: row.prescriptions,
     }));
   }
-
   if (activeTab === "finance" && data.finance) {
     return data.finance.recentTransactions.map((row) => ({
       patient_name: row.patientName || "",
@@ -1027,7 +951,6 @@ function buildCsvRows(
       date: row.date,
     }));
   }
-
   if (activeTab === "search" && data.search) {
     return data.search.map((row) => ({
       patient_name: row.patientName,
@@ -1037,19 +960,15 @@ function buildCsvRows(
       remaining: row.remaining,
     }));
   }
-
   if (activeTab === "overview" && data.overview) {
-    return [
-      {
-        total_patients: data.overview.overview.totalPatients,
-        total_cases: data.overview.overview.totalCases,
-        total_approvals: data.overview.overview.totalApprovals,
-        total_expenses: data.overview.overview.totalExpenses,
-        total_remaining: data.overview.overview.totalRemaining,
-      },
-    ];
+    return [{
+      total_patients: data.overview.overview.totalPatients,
+      total_cases: data.overview.overview.totalCases,
+      total_approvals: data.overview.overview.totalApprovals,
+      total_expenses: data.overview.overview.totalExpenses,
+      total_remaining: data.overview.overview.totalRemaining,
+    }];
   }
-
   return [];
 }
 
@@ -1059,10 +978,7 @@ function downloadCsv(filename: string, rows: Array<Record<string, string | numbe
     headers.join(","),
     ...rows.map((row) =>
       headers
-        .map((header) => {
-          const value = String(row[header] ?? "");
-          return `"${value.replaceAll('"', '""')}"`;
-        })
+        .map((header) => `"${String(row[header] ?? "").replaceAll('"', '""')}"`)
         .join(","),
     ),
   ].join("\n");
@@ -1076,12 +992,17 @@ function downloadCsv(filename: string, rows: Array<Record<string, string | numbe
   URL.revokeObjectURL(url);
 }
 
+function translateCategory(category: string) {
+  const normalized = category.trim().toLowerCase();
+  if (normalized.includes("lab")) return "\u0641\u062d\u0648\u0635\u0627\u062a";
+  if (normalized.includes("radio")) return "\u0623\u0634\u0639\u0629";
+  if (normalized.includes("medic")) return "\u0623\u062f\u0648\u064a\u0629";
+  if (normalized.includes("surg")) return "\u0639\u0645\u0644\u064a\u0627\u062a";
+  return category || "-";
+}
+
 function formatCurrency(value: number) {
-  return new Intl.NumberFormat("ar-YE", {
-    style: "currency",
-    currency: "YER",
-    maximumFractionDigits: 0,
-  }).format(value || 0);
+  return new Intl.NumberFormat("ar-YE", { style: "currency", currency: "YER", maximumFractionDigits: 0 }).format(value || 0);
 }
 
 function formatDate(value: string) {
@@ -1096,7 +1017,6 @@ function formatDate(value: string) {
 
 function PrintHeader() {
   const { settings } = usePrintSettings();
-
   const printId = useMemo(() => {
     const now = new Date();
     const yyyy = now.getFullYear();
@@ -1109,30 +1029,24 @@ function PrintHeader() {
     return `${prefix}-${yyyy}${mm}${dd}-${hh}${min}${ss}`;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
   const printDate = useMemo(() => formatDate(new Date().toISOString()), []);
 
   return (
-    <div className="hidden print-only print-header flex-col gap-4">
+    <div className="print-header print-only hidden flex-col gap-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           {settings.logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={settings.logoUrl}
-              alt={settings.organizationName}
-              className="h-14 w-auto object-contain"
-              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
-            />
+            <img src={settings.logoUrl} alt={settings.organizationName} className="h-14 w-auto object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
           ) : null}
           <div>
             <h1 className="text-2xl font-black">{settings.organizationName}</h1>
-            <p className="mt-1 text-sm text-[var(--accent)] font-bold">{settings.headerText}</p>
+            <p className="mt-1 text-sm font-bold text-[var(--accent)]">{settings.headerText}</p>
           </div>
         </div>
         <div className="text-left text-sm">
-          <p><span className="text-[var(--muted)]">��� ������:</span> {printId}</p>
-          <p className="mt-1"><span className="text-[var(--muted)]">����� �������:</span> {printDate}</p>
+          <p><span className="text-[var(--text-muted)]">{TEXT.printId}:</span> {printId}</p>
+          <p className="mt-1"><span className="text-[var(--text-muted)]">{TEXT.printDate}:</span> {printDate}</p>
         </div>
       </div>
     </div>
@@ -1141,49 +1055,36 @@ function PrintHeader() {
 
 function PrintFooter() {
   const { settings } = usePrintSettings();
-
   return (
-    <div className="hidden print-only print-footer flex-col gap-4">
+    <div className="print-footer print-only hidden flex-col gap-4">
       <div className="flex items-center justify-between text-sm">
         <div className="text-center">
-          <p className="font-bold text-[var(--muted)] mb-4">����� �������</p>
+          <p className="mb-4 font-bold text-[var(--text-muted)]">{TEXT.signature}</p>
           {settings.signatureUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={settings.signatureUrl}
-              alt="�����"
-              className="h-14 w-auto object-contain mx-auto"
-              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
-            />
+            <img src={settings.signatureUrl} alt={TEXT.signature} className="mx-auto h-14 w-auto object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
           ) : (
             <p>___________________</p>
           )}
         </div>
         <div className="text-center">
-          <p className="font-bold text-[var(--muted)] mb-4">����� ������</p>
+          <p className="mb-4 font-bold text-[var(--text-muted)]">{TEXT.stamp}</p>
           {settings.stampUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={settings.stampUrl}
-              alt="���"
-              className="h-14 w-auto object-contain mx-auto"
-              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
-            />
+            <img src={settings.stampUrl} alt={TEXT.stamp} className="mx-auto h-14 w-auto object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
           ) : (
             <p>___________________</p>
           )}
         </div>
         <div className="text-center">
-          <p className="font-bold text-[var(--muted)] mb-4">����� �������</p>
+          <p className="mb-4 font-bold text-[var(--text-muted)]">{TEXT.review}</p>
           <p>___________________</p>
         </div>
       </div>
-      {settings.contactPhone ? (
-        <p className="text-center text-xs text-[var(--muted)]">{settings.organizationName} � {settings.contactPhone}</p>
-      ) : null}
+      {settings.contactPhone ? <p className="text-center text-xs text-[var(--text-muted)]">{settings.organizationName} • {settings.contactPhone}</p> : null}
     </div>
   );
 }
 
 const fieldClass =
-  "w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)]/60";
+  "w-full rounded-[1rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)]/60";

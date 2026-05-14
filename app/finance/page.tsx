@@ -7,7 +7,6 @@ import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
 import ProtectedPage from "@/components/layout/protected-page";
 import PaginationControls from "@/components/shared/pagination-controls";
-import DataTable from "@/components/shared/data-table";
 import MobileListCard from "@/components/shared/mobile-list-card";
 import { canUserPerform } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
@@ -104,12 +103,35 @@ type FinanceSummaryResponse = {
   error?: string;
 };
 
+const TEXT = {
+  title: "\u0627\u0644\u0645\u0627\u0644\u064a\u0629",
+  subtitle: "\u0645\u062a\u0627\u0628\u0639\u0629\u0020\u0627\u0644\u0625\u064a\u0631\u0627\u062f\u0627\u062a\u0020\u0648\u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062a\u0020\u0648\u0627\u0644\u062d\u0631\u0643\u0627\u062a\u0020\u0627\u0644\u0645\u0627\u0644\u064a\u0629\u0020\u0628\u0634\u0643\u0644\u0020\u0645\u0636\u063a\u0648\u0637\u0020\u0648\u0648\u0627\u0636\u062d\u002e",
+  refresh: "\u062a\u062d\u062f\u064a\u062b",
+  reports: "\u0627\u0644\u062a\u0642\u0627\u0631\u064a\u0631",
+  loading: "\u062c\u0627\u0631\u064a\u0020\u062a\u062d\u0645\u064a\u0644\u0020\u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a\u002e\u002e\u002e",
+  loadError: "\u062a\u0639\u0630\u0631\u0020\u062a\u062d\u0645\u064a\u0644\u0020\u0644\u0648\u062d\u0629\u0020\u0627\u0644\u0645\u0627\u0644\u064a\u0629\u002e",
+  total: "\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a",
+  income: "\u0627\u0644\u0625\u064a\u0631\u0627\u062f\u0627\u062a",
+  expenses: "\u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062a",
+  balance: "\u0627\u0644\u0631\u0635\u064a\u062f",
+  patientsFinance: "\u0645\u0627\u0644\u064a\u0629\u0020\u0627\u0644\u0645\u0631\u0636\u0649",
+  criticalAlerts: "\u062a\u0646\u0628\u064a\u0647\u0627\u062a\u0020\u0645\u0627\u0644\u064a\u0629",
+  recentExpenses: "\u0622\u062e\u0631\u0020\u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062a",
+  transactions: "\u0627\u0644\u062d\u0631\u0643\u0627\u062a\u0020\u0627\u0644\u0645\u0627\u0644\u064a\u0629",
+  noAlerts: "\u0644\u0627\u0020\u062a\u0648\u062c\u062f\u0020\u062a\u0646\u0628\u064a\u0647\u0627\u062a",
+  noAlertsDescription: "\u0627\u0644\u0648\u0636\u0639\u0020\u0627\u0644\u0645\u0627\u0644\u064a\u0020\u0645\u0633\u062a\u0642\u0631\u0020\u062d\u0627\u0644\u064a\u064b\u0627\u002e",
+  noTransactions: "\u0644\u0627\u0020\u062a\u0648\u062c\u062f\u0020\u062d\u0631\u0643\u0627\u062a\u0020\u0645\u0627\u0644\u064a\u0629",
+  open: "\u0641\u062a\u062d",
+  record: "\u0627\u0644\u0633\u062c\u0644",
+  general: "\u0639\u0627\u0645",
+} as const;
+
 const sectionFilters = [
-  { id: "all", label: "الكل" },
-  { id: "patients", label: "المرضى" },
-  { id: "pharmacy", label: "الصيدلية" },
-  { id: "services", label: "الخدمات" },
-  { id: "general", label: "عام" },
+  { id: "all", label: "\u0627\u0644\u0643\u0644" },
+  { id: "patients", label: "\u0627\u0644\u0645\u0631\u0636\u0649" },
+  { id: "pharmacy", label: "\u0627\u0644\u0635\u064a\u062f\u0644\u064a\u0629" },
+  { id: "services", label: "\u0627\u0644\u062e\u062f\u0645\u0627\u062a" },
+  { id: "general", label: "\u0639\u0627\u0645" },
 ] as const;
 
 export default function FinancePage() {
@@ -124,128 +146,147 @@ export default function FinancePage() {
 
   const canExport = !!user && canUserPerform(user, "finance", "export");
 
-  const loadSummary = useCallback(async (section = transactionFilter, page = transactionPage, force = false) => {
-    const cacheKey = `${section}:${page}:${transactionMeta.take}`;
-    if (!force) {
-      const cached = summaryCacheRef.current.get(cacheKey);
-      if (cached) {
-        setSummary(cached.data);
-        setTransactionMeta(cached.meta);
-        setLoading(false);
-        return;
+  const loadSummary = useCallback(
+    async (section = transactionFilter, page = transactionPage, force = false) => {
+      const cacheKey = `${section}:${page}:${transactionMeta.take}`;
+      if (!force) {
+        const cached = summaryCacheRef.current.get(cacheKey);
+        if (cached) {
+          setSummary(cached.data);
+          setTransactionMeta(cached.meta);
+          setLoading(false);
+          return;
+        }
       }
-    }
 
-    setLoading(true);
-    setError("");
+      setLoading(true);
+      setError("");
 
-    try {
-      const query = new URLSearchParams({
-        transactionSection: section,
-        transactionPage: String(page),
-        transactionTake: String(transactionMeta.take),
-      });
+      try {
+        const query = new URLSearchParams({
+          transactionSection: section,
+          transactionPage: String(page),
+          transactionTake: String(transactionMeta.take),
+        });
 
-      const response = await fetch(`/api/finance/summary?${query.toString()}`, {
-        method: "GET",
-        cache: "no-store",
-        credentials: "same-origin",
-      });
+        const response = await fetch(`/api/finance/summary?${query.toString()}`, {
+          method: "GET",
+          cache: "no-store",
+          credentials: "same-origin",
+        });
 
-      const payload = (await response.json()) as FinanceSummaryResponse;
-      if (!response.ok || !payload.data) throw new Error(payload.error || "تعذر تحميل لوحة المالية.");
+        const payload = (await response.json()) as FinanceSummaryResponse;
+        if (!response.ok || !payload.data) throw new Error(payload.error || TEXT.loadError);
 
-      setSummary(payload.data);
-      const nextMeta = {
-        page: payload.meta?.recentTransactions?.page ?? 1,
-        take: payload.meta?.recentTransactions?.take ?? 8,
-        total: payload.meta?.recentTransactions?.total ?? 0,
-        totalPages: payload.meta?.recentTransactions?.totalPages ?? 1,
-      };
-      setTransactionMeta(nextMeta);
-      summaryCacheRef.current.set(cacheKey, { data: payload.data, meta: nextMeta });
-    } catch (loadFailure) {
-      setError(loadFailure instanceof Error ? loadFailure.message : "تعذر تحميل لوحة المالية.");
-    } finally {
-      setLoading(false);
-    }
-  }, [transactionFilter, transactionMeta.take, transactionPage]);
+        setSummary(payload.data);
+        const nextMeta = {
+          page: payload.meta?.recentTransactions?.page ?? 1,
+          take: payload.meta?.recentTransactions?.take ?? 8,
+          total: payload.meta?.recentTransactions?.total ?? 0,
+          totalPages: payload.meta?.recentTransactions?.totalPages ?? 1,
+        };
+        setTransactionMeta(nextMeta);
+        summaryCacheRef.current.set(cacheKey, { data: payload.data, meta: nextMeta });
+      } catch (loadFailure) {
+        setError(loadFailure instanceof Error ? loadFailure.message : TEXT.loadError);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [transactionFilter, transactionMeta.take, transactionPage],
+  );
 
   useEffect(() => {
     void loadSummary(transactionFilter, transactionPage);
   }, [loadSummary, transactionFilter, transactionPage]);
 
+  const totalIncome = summary ? summary.patients.approved + (summary.prisoners?.approved ?? 0) : 0;
+  const totalExpenses = summary
+    ? summary.patients.spent + (summary.prisoners?.spent ?? 0) + summary.general.pharmacyDirectSpent + summary.general.externalTreatmentSpent + summary.general.suppliesSpent
+    : 0;
+  const totalBalance = summary ? totalIncome - totalExpenses : 0;
+
   return (
     <ProtectedPage section="finance">
-      <div className="page-shell space-y-3">
-        {/* COMPACT HEADER */}
+      <div className="page-shell space-y-4">
         <section className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h1 className="text-xl font-black md:text-3xl">المالية المترابطة</h1>
-            <p className="mt-1 text-xs text-[var(--text-muted)] compact-clamp-1">إدارة مالية شاملة وسريعة.</p>
+            <h1 className="text-xl font-black md:text-3xl">{TEXT.title}</h1>
+            <p className="mt-1 text-xs text-[var(--text-muted)] compact-clamp-2">{TEXT.subtitle}</p>
           </div>
           <div className="flex gap-2 shrink-0">
             <button
               onClick={() => void loadSummary(transactionFilter, transactionPage, true)}
-              className="flex-1 lg:flex-none justify-center rounded-xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2 text-xs font-black transition hover:border-[var(--accent)]/40 active:scale-95"
+              className="rounded-[1rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2.5 text-xs font-black transition hover:border-[var(--accent)]/40 active:scale-[0.985]"
             >
-              تحديث
+              {TEXT.refresh}
             </button>
-            {canExport && (
+            {canExport ? (
               <Link
                 href="/reports"
-                className="flex-1 lg:flex-none flex items-center justify-center rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-black text-slate-950 shadow-[0_4px_12px_var(--accent-ring)] transition hover:brightness-110 active:scale-95"
+                className="flex items-center justify-center rounded-[1rem] bg-[var(--accent)] px-4 py-2.5 text-xs font-black text-slate-950 shadow-[0_8px_20px_var(--accent-ring)] transition hover:brightness-110 active:scale-[0.985]"
               >
-                التقارير
+                {TEXT.reports}
               </Link>
-            )}
+            ) : null}
           </div>
         </section>
 
-        {loading ? <LoadingBlock label="جارٍ التحميل..." /> : null}
-        {error ? <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-3 text-xs font-bold text-rose-300">{error}</div> : null}
+        {loading ? <LoadingBlock label={TEXT.loading} /> : null}
+        {error ? <div className="rounded-[1rem] border border-rose-500/20 bg-rose-500/10 p-3 text-xs font-bold text-rose-300">{error}</div> : null}
 
         {summary ? (
           <>
-            {/* PATIENTS FINANCE ACCORDION */}
-            <details className="group rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] shadow-sm" open>
-              <summary className="flex cursor-pointer items-center justify-between p-3.5 marker:hidden">
-                <span className="text-xs font-black text-[var(--text-primary)]">ملخص مالية المرضى</span>
-                <svg viewBox="0 0 24 24" className="h-4.5 w-4.5 text-[var(--text-muted)] transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
-              </summary>
-              <div className="border-t border-[var(--border-color)] bg-[var(--surface-1)] p-3 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
-                <MetricCard title="الاعتمادات" value={formatCurrency(summary.patients.approved)} accent="sky" />
-                <MetricCard title="المصروفات" value={formatCurrency(summary.patients.spent)} accent="rose" />
-                <MetricCard title="المتبقي" value={formatCurrency(summary.patients.remaining)} accent="emerald" />
-                <MetricCard title="تجاوز السقف" value={String(summary.patients.casesOverLimit)} />
-                <MetricCard title="قاربت على الانتهاء" value={String(summary.patients.casesNearLimit)} />
-                <MetricCard title="عدد الاعتمادات" value={String(summary.patients.approvalCount)} />
-              </div>
-            </details>
+            <section className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
+              <SummaryCard title={TEXT.total} value={formatCurrency(totalIncome)} accent="violet" />
+              <SummaryCard title={TEXT.income} value={formatCurrency(totalIncome)} accent="sky" />
+              <SummaryCard title={TEXT.expenses} value={formatCurrency(totalExpenses)} accent="rose" />
+              <SummaryCard title={TEXT.balance} value={formatCurrency(totalBalance)} accent={totalBalance >= 0 ? "emerald" : "rose"} />
+            </section>
 
-            {/* ALERTS & RECENT COMPACT */}
+            <section className="rounded-[1.35rem] border border-[rgba(64,110,170,0.16)] bg-[linear-gradient(180deg,rgba(10,20,36,0.96),rgba(8,24,41,0.98))] p-3 shadow-[0_18px_34px_rgba(0,0,0,0.22)]">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="text-sm font-black">{TEXT.patientsFinance}</h2>
+                <span className="rounded-full bg-[var(--surface-3)] px-3 py-1 text-[10px] font-black text-[var(--text-soft)]">
+                  {summary.patients.approvalCount}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+                <MiniMetric label="\u0627\u0644\u0627\u0639\u062a\u0645\u0627\u062f\u0627\u062a" value={formatCurrency(summary.patients.approved)} />
+                <MiniMetric label="\u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062a" value={formatCurrency(summary.patients.spent)} />
+                <MiniMetric label="\u0627\u0644\u0645\u062a\u0628\u0642\u064a" value={formatCurrency(summary.patients.remaining)} />
+                <MiniMetric label="\u062a\u062c\u0627\u0648\u0632\u0020\u0627\u0644\u0633\u0642\u0641" value={String(summary.patients.casesOverLimit)} />
+                <MiniMetric label="\u0642\u0631\u064a\u0628\u0629\u0020\u0645\u0646\u0020\u0627\u0644\u062d\u062f" value={String(summary.patients.casesNearLimit)} />
+                <MiniMetric label="\u0635\u0631\u0641\u0020\u0645\u0628\u0627\u0634\u0631" value={formatCurrency(summary.general.pharmacyDirectSpent)} />
+              </div>
+            </section>
+
             <section className="grid gap-3 lg:grid-cols-2">
-              <Card title="تنبيهات حرجة">
+              <PanelCard title={TEXT.criticalAlerts}>
                 {summary.patients.alerts.length === 0 ? (
-                  <EmptyState title="لا توجد تنبيهات" description="كل شيء على ما يرام." />
+                  <EmptyState title={TEXT.noAlerts} description={TEXT.noAlertsDescription} />
                 ) : (
                   <div className="grid gap-2">
                     {summary.patients.alerts.map((alert) => (
-                      <Link key={`${alert.caseId}-${alert.type}`} href={`/patients/${alert.id}`} className={`flex items-center justify-between rounded-xl border p-2.5 ${alert.type === "danger" ? "border-rose-500/30 bg-rose-500/10" : "border-amber-400/30 bg-amber-400/10"}`}>
+                      <Link
+                        key={`${alert.caseId}-${alert.type}`}
+                        href={`/patients/${alert.id}`}
+                        className={`flex items-center justify-between rounded-[1rem] border p-3 ${alert.type === "danger" ? "border-rose-500/30 bg-rose-500/10" : "border-amber-400/30 bg-amber-400/10"}`}
+                      >
                         <div className="min-w-0">
-                          <p className={`truncate text-xs font-black ${alert.type === "danger" ? "text-rose-400" : "text-amber-400"}`}>{alert.patientName}</p>
-                          <p className="truncate text-[9px] opacity-80">{alert.message}</p>
+                          <p className={`truncate text-xs font-black ${alert.type === "danger" ? "text-rose-300" : "text-amber-300"}`}>{alert.patientName}</p>
+                          <p className="compact-clamp-2 mt-1 text-[11px] text-[var(--text-soft)]">{alert.message}</p>
                         </div>
-                        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 opacity-50 rtl:rotate-180" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                        <span className="text-sm text-[var(--text-muted)]">‹</span>
                       </Link>
                     ))}
                   </div>
                 )}
-              </Card>
+              </PanelCard>
 
-              <Card title="آخر المصروفات">
+              <PanelCard title={TEXT.recentExpenses}>
                 {summary.patients.recentExpenses.length === 0 ? (
-                   <EmptyState title="لا يوجد" description="" />
+                  <EmptyState title={TEXT.noTransactions} description="" />
                 ) : (
                   <div className="grid gap-2">
                     {summary.patients.recentExpenses.slice(0, 4).map((expense) => (
@@ -253,27 +294,33 @@ export default function FinancePage() {
                         key={expense.id}
                         title={expense.patientName}
                         subtitle={expense.description}
-                        meta={formatDate(expense.createdAt)}
-                        statusBadge={<span className="text-[10px] font-black text-rose-400">{formatCurrency(expense.total)}</span>}
+                        meta={`${translateCategory(expense.category)} • ${formatDate(expense.createdAt)}`}
+                        statusBadge={<span className="rounded-full bg-rose-500/10 px-2 py-1 text-[10px] font-black text-rose-300">{formatCurrency(expense.total)}</span>}
                         primaryAction={
-                           <Link href={`/patients/${expense.patientId}`} className="rounded-[0.85rem] bg-[var(--surface-3)] px-2.5 py-1 text-[9px] font-bold text-[var(--text-primary)]">عرض</Link>
+                          <Link href={`/patients/${expense.patientId}`} className="rounded-[0.85rem] bg-[var(--surface-3)] px-2.5 py-1 text-[10px] font-bold">
+                            {TEXT.open}
+                          </Link>
                         }
                       />
                     ))}
                   </div>
                 )}
-              </Card>
+              </PanelCard>
             </section>
 
-            {/* TRANSACTIONS FILTER */}
-            <Card title="حركة الحسابات">
-              <div className="mb-3 flex overflow-x-auto no-scrollbar gap-2 pb-1">
+            <PanelCard title={TEXT.transactions}>
+              <div className="mb-3 flex gap-2 overflow-x-auto compact-chip-row pb-1">
                 {sectionFilters.map((filter) => (
                   <button
                     key={filter.id}
-                    onClick={() => { setTransactionFilter(filter.id); setTransactionPage(1); }}
-                    className={`shrink-0 rounded-[1rem] px-3.5 py-1.5 text-[10px] font-black transition-colors ${
-                      transactionFilter === filter.id ? "bg-[var(--accent)] text-slate-950" : "border border-[var(--border-color)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:bg-[var(--surface-3)]"
+                    onClick={() => {
+                      setTransactionFilter(filter.id);
+                      setTransactionPage(1);
+                    }}
+                    className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-black transition ${
+                      transactionFilter === filter.id
+                        ? "bg-[var(--accent)] text-slate-950"
+                        : "border border-[var(--border-color)] bg-[var(--surface-2)] text-[var(--text-soft)]"
                     }`}
                   >
                     {filter.label}
@@ -282,29 +329,51 @@ export default function FinancePage() {
               </div>
 
               {summary.recentTransactions.length === 0 ? (
-                <EmptyState title="لا يوجد حركات مالية" description="" />
+                <EmptyState title={TEXT.noTransactions} description="" />
               ) : (
                 <div className="grid gap-2">
                   {summary.recentTransactions.map((transaction) => {
-                     const patientHref = transaction.patientId ? `/patients/${transaction.patientId}` : null;
-                     const prisonerHref = transaction.section === "general" && transaction.entityType?.toLowerCase() === "prisoner" ? `/prisoners/${transaction.entityId}` : null;
-                     const href = patientHref || prisonerHref;
+                    const patientHref = transaction.patientId ? `/patients/${transaction.patientId}` : null;
+                    const prisonerHref =
+                      transaction.section === "general" && transaction.entityType?.toLowerCase() === "prisoner"
+                        ? `/prisoners/${transaction.entityId}`
+                        : null;
+                    const href = patientHref || prisonerHref;
+                    const statusTone =
+                      transaction.section === "pharmacy"
+                        ? "text-cyan-300 bg-cyan-500/10"
+                        : transaction.section === "services"
+                          ? "text-violet-300 bg-violet-500/10"
+                          : transaction.section === "patients"
+                            ? "text-sky-300 bg-sky-500/10"
+                            : "text-amber-300 bg-amber-500/10";
 
                     return (
                       <MobileListCard
                         key={transaction.id}
-                        title={transaction.label || transaction.notes || "حركة مالية"}
-                        subtitle={`${transaction.patientName || "عام"} • ${transaction.account.name}`}
-                        meta={formatDate(transaction.date)}
-                        statusBadge={<span className="text-[10px] font-black text-sky-400">{formatCurrency(transaction.amount)}</span>}
+                        title={transaction.label || transaction.notes || "\u062d\u0631\u0643\u0629\u0020\u0645\u0627\u0644\u064a\u0629"}
+                        subtitle={`${transaction.patientName || TEXT.general} • ${transaction.account.name}`}
+                        meta={`${transaction.account.code}${transaction.costCenter ? ` • ${transaction.costCenter.name}` : ""} • ${formatDate(transaction.date)}`}
+                        statusBadge={<span className={`rounded-full px-2 py-1 text-[10px] font-black ${statusTone}`}>{formatCurrency(transaction.amount)}</span>}
                         primaryAction={
-                          href ? <Link href={href} className="rounded-[0.85rem] bg-[var(--surface-3)] px-2.5 py-1 text-[9px] font-bold">السجل</Link> : undefined
+                          href ? (
+                            <Link href={href} className="rounded-[0.85rem] bg-[var(--surface-3)] px-2.5 py-1 text-[10px] font-bold">
+                              {TEXT.record}
+                            </Link>
+                          ) : undefined
+                        }
+                        details={
+                          <div className="grid gap-2 sm:grid-cols-3">
+                            <InfoTile label="\u0627\u0644\u0645\u0628\u0644\u063a" value={formatCurrency(transaction.amount)} />
+                            <InfoTile label="\u0627\u0644\u0642\u0633\u0645" value={translateSection(transaction.section)} />
+                            <InfoTile label="\u0627\u0644\u062a\u0627\u0631\u064a\u062e" value={formatDate(transaction.date)} />
+                          </div>
                         }
                       />
                     );
                   })}
-                  
-                  <div className="pt-2">
+
+                  <div className="pt-1">
                     <PaginationControls
                       page={transactionMeta.page}
                       totalPages={transactionMeta.totalPages}
@@ -318,7 +387,7 @@ export default function FinancePage() {
                   </div>
                 </div>
               )}
-            </Card>
+            </PanelCard>
           </>
         ) : null}
       </div>
@@ -326,49 +395,91 @@ export default function FinancePage() {
   );
 }
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+function SummaryCard({
+  title,
+  value,
+  accent,
+}: {
+  title: string;
+  value: string;
+  accent: "sky" | "rose" | "emerald" | "violet";
+}) {
+  const colorMap: Record<string, string> = {
+    sky: "text-sky-300 bg-sky-500/10",
+    rose: "text-rose-300 bg-rose-500/10",
+    emerald: "text-emerald-300 bg-emerald-500/10",
+    violet: "text-violet-300 bg-violet-500/10",
+  };
+
   return (
-    <div className="rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-1)] p-3 shadow-sm">
-      <h2 className="mb-3 text-xs font-black text-[var(--text-primary)]">{title}</h2>
-      {children}
+    <div className="rounded-[1.25rem] border border-[rgba(64,110,170,0.16)] bg-[linear-gradient(180deg,rgba(10,20,36,0.96),rgba(8,24,41,0.98))] p-3 shadow-[0_18px_34px_rgba(0,0,0,0.22)]">
+      <div className={`mb-3 inline-flex rounded-full px-2.5 py-1 text-[10px] font-black ${colorMap[accent]}`}>{title}</div>
+      <p className="compact-clamp-1 text-base font-black text-white">{value}</p>
     </div>
   );
 }
 
-function MetricCard({ title, value, accent }: { title: string; value: string; accent?: "emerald" | "rose" | "sky" | "violet" }) {
-  const colorMap: Record<string, string> = {
-    emerald: "text-emerald-400",
-    rose: "text-rose-400",
-    sky: "text-sky-400",
-    violet: "text-violet-400",
-  };
-  const colorClass = accent ? colorMap[accent] : "text-[var(--text-primary)]";
-  
+function MiniMetric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl bg-[var(--surface-2)] p-2">
-      <p className="text-[8px] text-[var(--text-muted)] compact-clamp-1">{title}</p>
-      <h3 className={`mt-0.5 text-xs font-black sm:text-sm ${colorClass}`}>{value}</h3>
+    <div className="rounded-[1rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-2.5">
+      <p className="text-[10px] text-[var(--text-muted)]">{label}</p>
+      <p className="mt-1 text-sm font-black">{value}</p>
     </div>
   );
+}
+
+function PanelCard({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="rounded-[1.35rem] border border-[rgba(64,110,170,0.16)] bg-[linear-gradient(180deg,rgba(10,20,36,0.96),rgba(8,24,41,0.98))] p-3 shadow-[0_18px_34px_rgba(0,0,0,0.22)]">
+      <h2 className="mb-3 text-sm font-black">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function InfoTile({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-[1rem] border border-[var(--border-color)] bg-[var(--surface-3)] p-3">
+      <p className="text-[10px] text-[var(--text-muted)]">{label}</p>
+      <p className="mt-1 text-sm font-black">{value}</p>
+    </div>
+  );
+}
+
+function translateSection(section: "patients" | "pharmacy" | "services" | "general") {
+  if (section === "patients") return "\u0627\u0644\u0645\u0631\u0636\u0649";
+  if (section === "pharmacy") return "\u0627\u0644\u0635\u064a\u062f\u0644\u064a\u0629";
+  if (section === "services") return "\u0627\u0644\u062e\u062f\u0645\u0627\u062a";
+  return TEXT.general;
 }
 
 function translateCategory(category: string) {
   const normalized = category.trim().toLowerCase();
-  if (normalized.includes("lab")) return "فحوصات";
-  if (normalized.includes("radio")) return "أشعة";
-  if (normalized.includes("medic")) return "أدوية";
-  if (normalized.includes("surg")) return "عمليات";
-  if (normalized.includes("emer")) return "طوارئ";
-  if (normalized.includes("compan")) return "مرافق";
-  if (normalized.includes("admin")) return "إداري";
-  if (normalized.includes("trans")) return "نقل";
-  return "أخرى";
+  if (normalized.includes("lab")) return "\u0641\u062d\u0648\u0635\u0627\u062a";
+  if (normalized.includes("radio")) return "\u0623\u0634\u0639\u0629";
+  if (normalized.includes("medic")) return "\u0623\u062f\u0648\u064a\u0629";
+  if (normalized.includes("surg")) return "\u0639\u0645\u0644\u064a\u0627\u062a";
+  if (normalized.includes("emer")) return "\u0637\u0648\u0627\u0631\u0626";
+  if (normalized.includes("compan")) return "\u0645\u0631\u0627\u0641\u0642";
+  if (normalized.includes("admin")) return "\u0625\u062f\u0627\u0631\u064a";
+  if (normalized.includes("trans")) return "\u0646\u0642\u0644";
+  return "\u0623\u062e\u0631\u0649";
 }
 
 function formatCurrency(value: number) {
-  return new Intl.NumberFormat("ar-YE", { style: "currency", currency: "YER", maximumFractionDigits: 0 }).format(value || 0);
+  return new Intl.NumberFormat("ar-YE", {
+    style: "currency",
+    currency: "YER",
+    maximumFractionDigits: 0,
+  }).format(value || 0);
 }
 
 function formatDate(value: string) {
-  return new Date(value).toLocaleString("ar-YE", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  return new Date(value).toLocaleString("ar-YE", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }

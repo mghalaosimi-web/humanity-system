@@ -196,6 +196,19 @@ export const mobilePrimarySections: AppSection[] = [
 ];
 
 export function getPageTitle(pathname: string) {
+  if (pathname === "/") return "\u0644\u0648\u062d\u0629\u0020\u0627\u0644\u062a\u062d\u0643\u0645";
+  if (pathname.startsWith("/patients/")) return "\u0645\u0644\u0641\u0020\u0627\u0644\u0645\u0631\u064a\u0636";
+  if (pathname.startsWith("/patients")) return "\u0627\u0644\u0645\u0631\u0636\u0649\u0020\u0648\u0627\u0644\u062d\u0627\u0644\u0627\u062a\u0020\u0627\u0644\u0637\u0628\u064a\u0629";
+  if (pathname.startsWith("/cases/")) return "\u062a\u0641\u0627\u0635\u064a\u0644\u0020\u0627\u0644\u062d\u0627\u0644\u0629";
+  if (pathname.startsWith("/cases")) return "\u062a\u0642\u0627\u0631\u064a\u0631\u0020\u0627\u0644\u062d\u0627\u0644\u0627\u062a";
+  if (pathname.startsWith("/prisoners/")) return "\u062a\u0641\u0627\u0635\u064a\u0644\u0020\u0627\u0644\u0633\u062c\u064a\u0646";
+  if (pathname.startsWith("/prisoners")) return "\u0627\u0644\u0633\u062c\u0646\u0627\u0621";
+  if (pathname.startsWith("/pharmacy")) return "\u0627\u0644\u0635\u064a\u062f\u0644\u064a\u0629";
+  if (pathname.startsWith("/finance")) return "\u0627\u0644\u0645\u0627\u0644\u064a\u0629";
+  if (pathname.startsWith("/reports")) return "\u0627\u0644\u062a\u0642\u0627\u0631\u064a\u0631";
+  if (pathname.startsWith("/settings")) return "\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a";
+  if (pathname.startsWith("/hospital-services")) return "\u062a\u0639\u0631\u064a\u0641\u0020\u0627\u0644\u062e\u062f\u0645\u0627\u062a\u0020\u0627\u0644\u0637\u0628\u064a\u0629";
+  if (pathname.startsWith("/services")) return "\u0627\u0644\u062e\u062f\u0645\u0627\u062a\u0020\u0627\u0644\u0637\u0628\u064a\u0629";
   if (pathname === "/") return "لوحة التحكم";
   if (pathname.startsWith("/patients/")) return "ملف المريض";
   if (pathname.startsWith("/patients")) return "المرضى والحالات الطبية";

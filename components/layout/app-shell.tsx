@@ -79,7 +79,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <div className="md:hidden">
         <TopHeader onOpenMobileMenu={() => setMobileMenuOpen(true)} />
         <main className="app-content-stage px-3 py-3 pb-[calc(var(--mobile-bottom-offset)+1rem)]">{children}</main>
-        <MobileBottomNav user={user} />
+        <MobileBottomNav />
         <MobileMenuSheet open={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)}>
           <Sidebar
             user={user}
