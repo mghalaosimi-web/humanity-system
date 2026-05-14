@@ -127,6 +127,7 @@ export default function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () =
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const pageTitle = pathname.startsWith("/settings/import") ? "استيراد البيانات القديمة" : getPageTitle(pathname);
 
   const normalizedQuery = searchQuery.trim();
 
@@ -266,7 +267,7 @@ export default function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () =
             <UserAvatar name={user?.name ?? TEXT.guest} imageUrl={user?.profileImageUrl ?? null} size="sm" className="h-11 w-11 rounded-full ring-1 ring-white/10" />
             <div className="min-w-0 text-right">
               <p className="truncate text-[10px] font-black uppercase tracking-[0.22em] text-[#F6D58A]">M.GH.AL ERP</p>
-              <h1 className="truncate text-[1rem] font-black text-[var(--text-primary)]">{getPageTitle(pathname)}</h1>
+              <h1 className="truncate text-[1rem] font-black text-[var(--text-primary)]">{pageTitle}</h1>
             </div>
           </button>
 

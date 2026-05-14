@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import ConfirmDialog from "@/components/feedback/confirm-dialog";
 import EmptyState from "@/components/feedback/empty-state";
@@ -192,6 +193,22 @@ export default function SettingsPage() {
           <p className="mt-2 text-[12px] leading-6 text-[var(--text-muted)]">
             إدارة مظهر النظام والإعدادات التشغيلية من نفس الواجهة مع تطبيق التغييرات بصريًا بشكل فوري.
           </p>
+        </section>
+
+        <section className="glass-panel flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-[0.24em] text-[#F6D58A]">Data Management</p>
+            <h2 className="mt-1 text-base font-black text-white">استيراد البيانات القديمة</h2>
+            <p className="mt-2 text-xs leading-6 text-[var(--text-muted)]">
+              استيراد آمن لملفات Excel القديمة مع ربط الأعمدة، معاينة الصفوف، واكتشاف التكرارات قبل حفظ أي سجل جديد.
+            </p>
+          </div>
+          <Link
+            href="/settings/import"
+            className="inline-flex items-center justify-center rounded-[1rem] border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-4 py-3 text-sm font-black text-[var(--accent)]"
+          >
+            فتح شاشة الاستيراد
+          </Link>
         </section>
 
         <section className="grid gap-3 xl:grid-cols-[1.05fr_0.95fr]">

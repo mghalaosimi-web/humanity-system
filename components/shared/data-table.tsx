@@ -16,7 +16,7 @@ interface DataTableProps {
 
 export default function DataTable({ columns, children, minWidth = "1000px" }: DataTableProps) {
   return (
-    <div className="table-shell hidden lg:block">
+    <div className="table-shell hidden overflow-x-auto overscroll-x-contain lg:block">
       <table className="w-full text-right" style={{ minWidth }}>
         <thead className="bg-[var(--surface-3)] text-sm text-[var(--text-muted)]">
           <tr>

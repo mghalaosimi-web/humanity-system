@@ -21,6 +21,7 @@ type MobileListCardProps = {
 
 function stopToggle(event: MouseEvent<HTMLElement>) {
   event.stopPropagation();
+  event.preventDefault();
 }
 
 export default function MobileListCard({
@@ -45,14 +46,14 @@ export default function MobileListCard({
     <div className="flex min-w-0 items-center gap-3">
       {leading ? <div className="shrink-0">{leading}</div> : null}
       <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
+        <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1">
             {title ? <div className="compact-clamp-1 text-xs font-black text-[var(--text-primary)]">{title}</div> : null}
             {subtitle ? (
               <div className="compact-clamp-1 mt-0.5 text-[10px] text-[var(--text-muted)]">{subtitle}</div>
             ) : null}
           </div>
-          {statusBadge ? <div className="shrink-0">{statusBadge}</div> : null}
+          {statusBadge ? <div className="shrink-0 self-start sm:self-auto">{statusBadge}</div> : null}
         </div>
         {meta ? (
           <div className="mt-1 compact-clamp-1 text-[9px] font-bold text-[var(--text-soft)]">{meta}</div>
@@ -91,9 +92,9 @@ export default function MobileListCard({
       className={`group overflow-hidden rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] shadow-sm transition-all open:border-[var(--accent)]/30 ${className}`.trim()}
       open={defaultOpen}
     >
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3 marker:hidden hover:bg-[var(--surface-3)] active:scale-[0.99] transition-transform">
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-3 p-3 marker:hidden hover:bg-[var(--surface-3)] active:scale-[0.99] transition-transform">
         <div className="min-w-0 flex-1">{summaryContent}</div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 pt-0.5">
           {controls}
           {arrow}
         </div>

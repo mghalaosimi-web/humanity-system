@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
 import ProtectedPage from "@/components/layout/protected-page";
+import MobileListCard from "@/components/shared/mobile-list-card";
 
 type NotificationRecord = {
   id: number;
@@ -18,50 +19,100 @@ type NotificationRecord = {
   actionUrl: string | null;
 };
 
+const TEXT = {
+  heading: "الإشعارات والمتابعة",
+  subtitle: "كل التنبيهات المرتبطة بالمرضى والحالات والسجناء والمالية تظهر هنا مع روابط سريعة إلى السجل المرتبط.",
+  center: "مركز التنبيهات",
+  markAll: "تعليم الكل كمقروء",
+  total: "إجمالي الإشعارات",
+  unread: "غير المقروءة",
+  filtered: "الظاهرة الآن",
+  allStatuses: "كل الحالات",
+  unreadOnly: "غير المقروء فقط",
+  readOnly: "المقروء فقط",
+  allModules: "كل الوحدات",
+  patients: "المرضى",
+  cases: "الحالات",
+  prisoners: "السجناء",
+  finance: "المالية",
+  pharmacy: "الصيدلية",
+  system: "النظام",
+  loading: "جاري تحميل الإشعارات...",
+  loadError: "تعذر تحميل الإشعارات.",
+  noResults: "لا توجد إشعارات مطابقة",
+  noResultsDesc: "جرّب تغيير الفلاتر أو انتظر وصول إشعارات جديدة.",
+  openDetails: "فتح التفاصيل",
+  markRead: "تعليم كمقروء",
+  new: "جديد",
+  low: "منخفضة",
+  medium: "متوسطة",
+  high: "مرتفعة",
+} as const;
+
 export default function NotificationsPage() {
   const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filterModule, setFilterModule] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
+  const [busyId, setBusyId] = useState<number | "all" | null>(null);
 
-  const fetchNotifications = async () => {
+  const fetchNotifications = useCallback(async () => {
     setLoading(true);
     setError("");
 
     try {
       const response = await fetch("/api/notifications", { cache: "no-store" });
-      const payload = (await response.json()) as {
-        data?: NotificationRecord[];
-        error?: string;
-      };
+      const payload = (await response.json()) as { data?: NotificationRecord[]; error?: string };
 
       if (!response.ok) {
-        throw new Error(payload.error || "تعذر تحميل الإشعارات.");
+        throw new Error(payload.error || TEXT.loadError);
       }
 
-      setNotifications(payload.data ?? []);
+      setNotifications(Array.isArray(payload.data) ? payload.data : []);
     } catch (fetchError) {
-      setError(
-        fetchError instanceof Error ? fetchError.message : "تعذر تحميل الإشعارات.",
-      );
+      setError(fetchError instanceof Error ? fetchError.message : TEXT.loadError);
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    void fetchNotifications();
   }, []);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void fetchNotifications();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [fetchNotifications]);
+
   const handleMarkRead = async (id: number) => {
-    await fetch(`/api/notifications/${id}`, { method: "PATCH" });
-    await fetchNotifications();
+    setBusyId(id);
+    try {
+      const response = await fetch(`/api/notifications/${id}`, { method: "PATCH" });
+      if (!response.ok) {
+        throw new Error(TEXT.loadError);
+      }
+      setNotifications((current) => current.map((item) => (item.id === id ? { ...item, isRead: true } : item)));
+    } catch (markError) {
+      setError(markError instanceof Error ? markError.message : TEXT.loadError);
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const handleMarkAllRead = async () => {
-    await fetch("/api/notifications/read-all", { method: "PATCH" });
-    await fetchNotifications();
+    setBusyId("all");
+    try {
+      const response = await fetch("/api/notifications/read-all", { method: "PATCH" });
+      if (!response.ok) {
+        throw new Error(TEXT.loadError);
+      }
+      setNotifications((current) => current.map((item) => ({ ...item, isRead: true })));
+    } catch (markError) {
+      setError(markError instanceof Error ? markError.message : TEXT.loadError);
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const filteredNotifications = useMemo(
@@ -79,132 +130,109 @@ export default function NotificationsPage() {
 
   return (
     <ProtectedPage section="dashboard">
-      <div className="page-shell space-y-8">
-        <section className="hero-panel p-6 lg:p-8">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="page-shell space-y-3">
+        <section className="hero-panel">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <p className="text-sm font-bold text-[var(--accent-strong)]">مركز التنبيهات</p>
-              <h1 className="mt-3 text-3xl font-black md:text-5xl">الإشعارات والمتابعة</h1>
-              <p className="mt-4 max-w-4xl leading-8 text-[var(--muted)]">
-                كل التنبيهات المرتبطة بالحالات والمرضى والسجناء والمالية تظهر هنا مع روابط
-                الانتقال إلى السجل المرتبط.
-              </p>
+              <p className="text-[10px] font-black uppercase tracking-[0.28em] text-[var(--accent)]">{TEXT.center}</p>
+              <h1 className="mt-1 text-lg font-black">{TEXT.heading}</h1>
+              <p className="mt-2 text-[12px] leading-6 text-[var(--text-muted)]">{TEXT.subtitle}</p>
             </div>
 
             <button
               type="button"
               onClick={() => void handleMarkAllRead()}
-              className="rounded-2xl border border-[var(--accent)]/30 px-5 py-3 text-sm font-black text-[var(--accent)] transition hover:bg-[var(--accent)]/10"
+              disabled={busyId === "all" || unreadCount === 0}
+              className="rounded-[1rem] border border-[var(--accent)]/30 px-4 py-2.5 text-xs font-black text-[var(--accent)] transition hover:bg-[var(--accent)]/10 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              تعليم الكل كمقروء
+              {TEXT.markAll}
             </button>
           </div>
         </section>
 
-        <section className="grid gap-4 md:grid-cols-3">
-          <StatCard title="إجمالي الإشعارات" value={notifications.length} />
-          <StatCard title="غير المقروءة" value={unreadCount} />
-          <StatCard title="المفلترة حاليًا" value={filteredNotifications.length} />
+        <section className="grid grid-cols-3 gap-2">
+          <StatCard title={TEXT.total} value={notifications.length} />
+          <StatCard title={TEXT.unread} value={unreadCount} />
+          <StatCard title={TEXT.filtered} value={filteredNotifications.length} />
         </section>
 
-        <section className="glass-panel p-6">
-          <div className="flex flex-col gap-3 lg:flex-row">
-            <select
-              value={filterStatus}
-              onChange={(event) => setFilterStatus(event.target.value)}
-              className={fieldClass}
-            >
-              <option value="all">كل الحالات</option>
-              <option value="unread">غير المقروء فقط</option>
-              <option value="read">المقروء فقط</option>
+        <section className="glass-panel space-y-3">
+          <div className="grid gap-2 md:grid-cols-2">
+            <select value={filterStatus} onChange={(event) => setFilterStatus(event.target.value)} className="field-control">
+              <option value="all">{TEXT.allStatuses}</option>
+              <option value="unread">{TEXT.unreadOnly}</option>
+              <option value="read">{TEXT.readOnly}</option>
             </select>
-            <select
-              value={filterModule}
-              onChange={(event) => setFilterModule(event.target.value)}
-              className={fieldClass}
-            >
-              <option value="">كل الوحدات</option>
-              <option value="patients">المرضى</option>
-              <option value="cases">الحالات</option>
-              <option value="prisoners">السجناء</option>
-              <option value="finance">المالية</option>
-              <option value="pharmacy">الصيدلية</option>
-              <option value="system">النظام</option>
+            <select value={filterModule} onChange={(event) => setFilterModule(event.target.value)} className="field-control">
+              <option value="">{TEXT.allModules}</option>
+              <option value="patients">{TEXT.patients}</option>
+              <option value="cases">{TEXT.cases}</option>
+              <option value="prisoners">{TEXT.prisoners}</option>
+              <option value="finance">{TEXT.finance}</option>
+              <option value="pharmacy">{TEXT.pharmacy}</option>
+              <option value="system">{TEXT.system}</option>
             </select>
           </div>
 
-          {loading ? <LoadingBlock label="جارٍ تحميل الإشعارات..." /> : null}
-
-          {error ? (
-            <div className="mt-6 rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-200">
-              {error}
-            </div>
-          ) : null}
+          {loading ? <LoadingBlock label={TEXT.loading} /> : null}
+          {error ? <div className="rounded-[1rem] border border-rose-500/20 bg-rose-500/10 p-3 text-xs font-bold text-rose-300">{error}</div> : null}
 
           {!loading && !error ? (
-            <div className="mt-6 space-y-4">
-              {filteredNotifications.length === 0 ? (
-                <EmptyState
-                  title="لا توجد إشعارات مطابقة"
-                  description="جرّب تغيير الفلاتر أو انتظر وصول إشعارات جديدة."
-                />
-              ) : (
-                filteredNotifications.map((item) => (
-                  <div
+            filteredNotifications.length === 0 ? (
+              <EmptyState title={TEXT.noResults} description={TEXT.noResultsDesc} />
+            ) : (
+              <div className="grid gap-2">
+                {filteredNotifications.map((item) => (
+                  <MobileListCard
                     key={item.id}
-                    className={`rounded-[1.75rem] border p-5 transition ${
-                      item.isRead
-                        ? "border-[var(--border-color)] bg-[var(--surface-2)] opacity-80"
-                        : "border-[var(--accent)]/20 bg-[var(--surface-1)]"
-                    }`}
-                  >
-                    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-full border border-[var(--border-color)] px-3 py-1 text-[11px] font-black text-[var(--muted)]">
-                            {item.module}
+                    defaultOpen={false}
+                    title={item.title}
+                    subtitle={item.message}
+                    meta={`${translateModule(item.module)} • ${new Date(item.createdAt).toLocaleString("ar-YE")}`}
+                    statusBadge={
+                      <div className="flex flex-wrap gap-1">
+                        <span className="rounded-full border border-white/10 bg-white/[0.03] px-2 py-1 text-[10px] font-black text-[var(--text-soft)]">
+                          {translatePriority(item.priority)}
+                        </span>
+                        {!item.isRead ? (
+                          <span className="rounded-full bg-[var(--accent)] px-2 py-1 text-[10px] font-black text-slate-950">
+                            {TEXT.new}
                           </span>
-                          <span className="rounded-full border border-[var(--border-color)] px-3 py-1 text-[11px] font-black">
-                            {item.priority}
-                          </span>
+                        ) : null}
+                      </div>
+                    }
+                    details={
+                      <div className="space-y-3">
+                        <div className="rounded-[0.95rem] border border-white/10 bg-white/[0.03] p-3 text-[12px] leading-6 text-[var(--text-soft)]">
+                          {item.message}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {item.actionUrl ? (
+                            <Link
+                              href={item.actionUrl}
+                              onClick={() => void handleMarkRead(item.id)}
+                              className="rounded-[0.9rem] border border-[var(--accent)]/30 px-3 py-2 text-xs font-black text-[var(--accent)] transition hover:bg-[var(--accent)]/10"
+                            >
+                              {TEXT.openDetails}
+                            </Link>
+                          ) : null}
                           {!item.isRead ? (
-                            <span className="rounded-full bg-[var(--accent)] px-3 py-1 text-[11px] font-black text-slate-950">
-                              جديد
-                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void handleMarkRead(item.id)}
+                              disabled={busyId === item.id}
+                              className="rounded-[0.9rem] border border-emerald-500/30 px-3 py-2 text-xs font-black text-emerald-300 transition hover:bg-emerald-500/10 disabled:opacity-50"
+                            >
+                              {TEXT.markRead}
+                            </button>
                           ) : null}
                         </div>
-                        <h3 className="mt-3 text-xl font-black">{item.title}</h3>
-                        <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{item.message}</p>
-                        <p className="mt-3 text-xs text-[var(--muted)]">
-                          {new Date(item.createdAt).toLocaleString("ar-YE")}
-                        </p>
                       </div>
-
-                      <div className="flex flex-wrap gap-2">
-                        {item.actionUrl ? (
-                          <Link
-                            href={item.actionUrl}
-                            onClick={() => void handleMarkRead(item.id)}
-                            className="rounded-xl border border-[var(--accent)]/30 px-3 py-2 text-xs font-black text-[var(--accent)] transition hover:bg-[var(--accent)]/10"
-                          >
-                            فتح التفاصيل
-                          </Link>
-                        ) : null}
-                        {!item.isRead ? (
-                          <button
-                            type="button"
-                            onClick={() => void handleMarkRead(item.id)}
-                            className="rounded-xl border border-emerald-500/30 px-3 py-2 text-xs font-black text-emerald-300 transition hover:bg-emerald-500/10"
-                          >
-                            تعليم كمقروء
-                          </button>
-                        ) : null}
-                      </div>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
+                    }
+                  />
+                ))}
+              </div>
+            )
           ) : null}
         </section>
       </div>
@@ -214,12 +242,27 @@ export default function NotificationsPage() {
 
 function StatCard({ title, value }: { title: string; value: number }) {
   return (
-    <div className="glass-panel p-5">
-      <p className="text-sm text-[var(--muted)]">{title}</p>
-      <h2 className="mt-3 text-3xl font-black">{value}</h2>
+    <div className="glass-panel p-4">
+      <p className="compact-clamp-2 text-[11px] text-[var(--text-muted)]">{title}</p>
+      <h2 className="mt-2 text-xl font-black">{value}</h2>
     </div>
   );
 }
 
-const fieldClass =
-  "w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)]/60 lg:max-w-xs";
+function translateModule(module: string) {
+  if (module === "patients") return TEXT.patients;
+  if (module === "cases") return TEXT.cases;
+  if (module === "prisoners") return TEXT.prisoners;
+  if (module === "finance") return TEXT.finance;
+  if (module === "pharmacy") return TEXT.pharmacy;
+  if (module === "system") return TEXT.system;
+  return module || TEXT.system;
+}
+
+function translatePriority(priority: string) {
+  const value = priority.toLowerCase();
+  if (value.includes("high")) return TEXT.high;
+  if (value.includes("medium")) return TEXT.medium;
+  if (value.includes("low")) return TEXT.low;
+  return priority;
+}

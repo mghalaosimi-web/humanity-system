@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import Link from "next/link";
 import EmptyState from "@/components/feedback/empty-state";
@@ -12,7 +12,6 @@ import SmartSelectWithCreate, {
   type SmartSelectOption,
 } from "@/components/ui/smart-select-with-create";
 import SmartFilterBar from "@/components/shared/smart-filter-bar";
-import DataTable from "@/components/shared/data-table";
 import MobileListCard from "@/components/shared/mobile-list-card";
 import { fetchPatients } from "@/lib/api-client";
 import { canUserPerform } from "@/lib/permissions";
@@ -167,6 +166,9 @@ const defaultRegisteredDispense: RegisteredDispenseState = {
   patientId: "",
   caseId: "",
 };
+
+const MEDICINES_PAGE_SIZE = 12;
+const MOVEMENTS_PAGE_SIZE = 12;
 
 const inputClassName =
   "w-full rounded-2xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm text-[var(--text)] outline-none transition focus:border-[var(--accent)]/60";
@@ -348,13 +350,13 @@ export default function PharmacyPage() {
   const [movementPage, setMovementPage] = useState(1);
   const [medicinesMeta, setMedicinesMeta] = useState<PaginationMeta>({
     page: 1,
-    take: 12,
+    take: MEDICINES_PAGE_SIZE,
     total: 0,
     totalPages: 1,
   });
   const [movementsMeta, setMovementsMeta] = useState<PaginationMeta>({
     page: 1,
-    take: 12,
+    take: MOVEMENTS_PAGE_SIZE,
     total: 0,
     totalPages: 1,
   });
@@ -366,6 +368,26 @@ export default function PharmacyPage() {
   const [registeredForm, setRegisteredForm] = useState(defaultRegisteredDispense);
   const [selectedDirectMedicines, setSelectedDirectMedicines] = useState<Record<number, SelectedMedicineDraft>>({});
   const [selectedRegisteredMedicines, setSelectedRegisteredMedicines] = useState<Record<number, SelectedMedicineDraft>>({});
+
+  const updateSearch = (value: string) => {
+    setSearch(value);
+    setMedicinePage(1);
+  };
+
+  const updateCategoryFilter = (value: string) => {
+    setCategoryFilter(value);
+    setMedicinePage(1);
+  };
+
+  const updateShowLowStockOnly = (value: boolean) => {
+    setShowLowStockOnly(value);
+    setMedicinePage(1);
+  };
+
+  const updateShowExpiringOnly = (value: boolean) => {
+    setShowExpiringOnly(value);
+    setMedicinePage(1);
+  };
 
   const canView = !!user && canUserPerform(user, "pharmacy", "read");
   const canCreate = !!user && canUserPerform(user, "pharmacy", "create");
@@ -379,28 +401,6 @@ export default function PharmacyPage() {
 
     return () => window.clearTimeout(timer);
   }, [search]);
-
-  useEffect(() => {
-    void loadWorkspace({
-      includePatients: true,
-      includeCatalog: true,
-      includeRecords: true,
-      includeMovements: true,
-      includeMedicines: true,
-    });
-  }, []);
-
-  useEffect(() => {
-    void loadWorkspace({ includeMedicines: true });
-  }, [categoryFilter, debouncedSearch, medicinePage, showExpiringOnly, showLowStockOnly]);
-
-  useEffect(() => {
-    void loadWorkspace({ includeMovements: true });
-  }, [movementPage]);
-
-  useEffect(() => {
-    setMedicinePage(1);
-  }, [categoryFilter, debouncedSearch, showExpiringOnly, showLowStockOnly]);
 
   const patientOptions = useMemo<SmartSelectOption[]>(
     () =>
@@ -504,18 +504,37 @@ export default function PharmacyPage() {
       ),
     [todayPrescriptions],
   );
-  const todayDirectCost = useMemo(
-    () => todayDirectDispenses.reduce((sum, item) => sum + Number(item.total || 0), 0),
-    [todayDirectDispenses],
+  const workspaceQueryState = useMemo(
+    () => ({
+      medicinePage,
+      movementPage,
+      debouncedSearch,
+      categoryFilter,
+      showLowStockOnly,
+      showExpiringOnly,
+    }),
+    [categoryFilter, debouncedSearch, medicinePage, movementPage, showExpiringOnly, showLowStockOnly],
   );
 
-  async function loadWorkspace(options?: {
-    includePatients?: boolean;
-    includeCatalog?: boolean;
-    includeRecords?: boolean;
-    includeMovements?: boolean;
-    includeMedicines?: boolean;
-  }) {
+  const loadWorkspace = useCallback(
+    async (
+      options?: {
+        includePatients?: boolean;
+        includeCatalog?: boolean;
+        includeRecords?: boolean;
+        includeMovements?: boolean;
+        includeMedicines?: boolean;
+      },
+      queryState?: {
+        medicinePage: number;
+        movementPage: number;
+        debouncedSearch: string;
+        categoryFilter: string;
+        showLowStockOnly: boolean;
+        showExpiringOnly: boolean;
+      },
+    ) => {
+      const currentQueryState = queryState ?? workspaceQueryState;
     const {
       includePatients = false,
       includeCatalog = false,
@@ -529,13 +548,13 @@ export default function PharmacyPage() {
 
     try {
       const medicinesQuery = new URLSearchParams({
-        page: String(medicinePage),
-        take: String(medicinesMeta.take),
+        page: String(currentQueryState.medicinePage),
+        take: String(MEDICINES_PAGE_SIZE),
       });
-      if (debouncedSearch) medicinesQuery.set("q", debouncedSearch);
-      if (categoryFilter !== "all") medicinesQuery.set("category", categoryFilter);
-      if (showLowStockOnly) medicinesQuery.set("lowStock", "1");
-      if (showExpiringOnly) medicinesQuery.set("expiring", "1");
+      if (currentQueryState.debouncedSearch) medicinesQuery.set("q", currentQueryState.debouncedSearch);
+      if (currentQueryState.categoryFilter !== "all") medicinesQuery.set("category", currentQueryState.categoryFilter);
+      if (currentQueryState.showLowStockOnly) medicinesQuery.set("lowStock", "1");
+      if (currentQueryState.showExpiringOnly) medicinesQuery.set("expiring", "1");
 
       const [nextPatients, medicinesPayload, catalogPayload, prescriptionsPayload, movementsPayload, directPayload] =
         await Promise.all([
@@ -543,7 +562,7 @@ export default function PharmacyPage() {
           includeMedicines ? fetchJson<MedicinesPayload>(`/api/pharmacy/medicines?${medicinesQuery.toString()}`) : Promise.resolve(null),
           includeCatalog ? fetchJson<MedicinesPayload>("/api/pharmacy/medicines?forOptions=1&activeOnly=1&take=200") : Promise.resolve(null),
           includeRecords ? fetchJson<PrescriptionsPayload>("/api/pharmacy/prescriptions?page=1&take=12") : Promise.resolve(null),
-          includeMovements ? fetchJson<MovementsPayload>(`/api/pharmacy/stock-movements?page=${movementPage}&take=${movementsMeta.take}`) : Promise.resolve(null),
+          includeMovements ? fetchJson<MovementsPayload>(`/api/pharmacy/stock-movements?page=${currentQueryState.movementPage}&take=${MOVEMENTS_PAGE_SIZE}`) : Promise.resolve(null),
           includeRecords ? fetchJson<DirectDispensesPayload>("/api/pharmacy/direct-dispense?page=1&take=12") : Promise.resolve(null),
         ]);
 
@@ -583,7 +602,42 @@ export default function PharmacyPage() {
     } finally {
       setLoading(false);
     }
-  }
+    },
+    [workspaceQueryState],
+  );
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadWorkspace(
+        {
+          includePatients: true,
+          includeCatalog: true,
+          includeRecords: true,
+          includeMovements: true,
+          includeMedicines: true,
+        },
+        workspaceQueryState,
+      );
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [loadWorkspace, workspaceQueryState]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadWorkspace({ includeMedicines: true }, workspaceQueryState);
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [categoryFilter, debouncedSearch, loadWorkspace, medicinePage, showExpiringOnly, showLowStockOnly, workspaceQueryState]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadWorkspace({ includeMovements: true }, workspaceQueryState);
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [loadWorkspace, movementPage, workspaceQueryState]);
 
   function resetMedicineForm() {
     setMedicineForm(defaultMedicineForm);
@@ -726,7 +780,10 @@ export default function PharmacyPage() {
       }
 
       resetMedicineForm();
-      await loadWorkspace({ includeCatalog: true, includeRecords: true, includeMovements: true, includeMedicines: true });
+      await loadWorkspace(
+        { includeCatalog: true, includeRecords: true, includeMovements: true, includeMedicines: true },
+        workspaceQueryState,
+      );
     } catch (submitError) {
       toast.error(
         PH_TEXT.medicineSaveErrorTitle,
@@ -753,7 +810,10 @@ export default function PharmacyPage() {
       });
       setStockForm(defaultStockForm);
       toast.success(PH_TEXT.stockUpdatedTitle, PH_TEXT.stockUpdatedBody);
-      await loadWorkspace({ includeCatalog: true, includeRecords: true, includeMovements: true, includeMedicines: true });
+      await loadWorkspace(
+        { includeCatalog: true, includeRecords: true, includeMovements: true, includeMedicines: true },
+        workspaceQueryState,
+      );
     } catch (submitError) {
       toast.error(
         PH_TEXT.stockUpdateErrorTitle,
@@ -813,7 +873,10 @@ export default function PharmacyPage() {
 
       toast.success(PH_TEXT.registeredDispenseTitle, PH_TEXT.registeredDispenseBody);
       resetDispenseForms();
-      await loadWorkspace({ includeCatalog: true, includeRecords: true, includeMovements: true, includeMedicines: true });
+      await loadWorkspace(
+        { includeCatalog: true, includeRecords: true, includeMovements: true, includeMedicines: true },
+        workspaceQueryState,
+      );
     } catch (submitError) {
       toast.error(
         PH_TEXT.registeredDispenseErrorTitle,
@@ -860,7 +923,10 @@ export default function PharmacyPage() {
 
       toast.success(PH_TEXT.directDispenseTitle, PH_TEXT.directDispenseBody);
       resetDispenseForms();
-      await loadWorkspace({ includeCatalog: true, includeRecords: true, includeMovements: true, includeMedicines: true });
+      await loadWorkspace(
+        { includeCatalog: true, includeRecords: true, includeMovements: true, includeMedicines: true },
+        workspaceQueryState,
+      );
     } catch (submitError) {
       toast.error(
         PH_TEXT.directDispenseErrorTitle,
@@ -916,7 +982,10 @@ export default function PharmacyPage() {
         medicine.active ? PH_TEXT.medicineStatusDisabled : PH_TEXT.medicineStatusEnabled,
         `${PH_TEXT.medicineStatusBody} ${medicine.name}.`,
       );
-      await loadWorkspace({ includeCatalog: true, includeRecords: true, includeMovements: true, includeMedicines: true });
+      await loadWorkspace(
+        { includeCatalog: true, includeRecords: true, includeMovements: true, includeMedicines: true },
+        workspaceQueryState,
+      );
     } catch (submitError) {
       toast.error(
         PH_TEXT.medicineStatusErrorTitle,
@@ -1028,13 +1097,13 @@ export default function PharmacyPage() {
                   <div className="flex flex-wrap gap-2">
                     <FilterChip
                       active={showLowStockOnly}
-                      onClick={() => setShowLowStockOnly((current) => !current)}
+                      onClick={() => updateShowLowStockOnly(!showLowStockOnly)}
                     >
                       {PH_TEXT.filterLow}
                     </FilterChip>
                     <FilterChip
                       active={showExpiringOnly}
-                      onClick={() => setShowExpiringOnly((current) => !current)}
+                      onClick={() => updateShowExpiringOnly(!showExpiringOnly)}
                     >
                       {PH_TEXT.filterExpiry}
                     </FilterChip>
@@ -1044,14 +1113,14 @@ export default function PharmacyPage() {
                 <div className="mt-5">
                   <SmartFilterBar
                     searchQuery={search}
-                    onSearchChange={setSearch}
+                    onSearchChange={updateSearch}
                     searchPlaceholder={PH_TEXT.searchPlaceholder}
                     filters={[
                       {
                         key: "category",
                         label: PH_TEXT.categoryLabel,
                         value: categoryFilter,
-                        onChange: setCategoryFilter,
+                        onChange: updateCategoryFilter,
                         options: categories.map((cat) => ({ value: cat, label: cat })),
                       },
                     ]}
@@ -1460,7 +1529,7 @@ export default function PharmacyPage() {
                     <div className="mt-3 flex flex-wrap gap-2">
                       {(prescription.items ?? []).map((item) => (
                         <span key={item.id} className="rounded-full border border-[var(--border-color)] bg-[var(--surface-3)] px-3 py-1 text-xs font-bold">
-                          {item.medicineName} ط£â€” {item.quantity}
+                          {item.medicineName} — {item.quantity}
                         </span>
                       ))}
                     </div>
@@ -1488,7 +1557,7 @@ export default function PharmacyPage() {
                       </div>
                     </div>
                     <p className="mt-2 text-sm text-[var(--muted)]">
-                      {item.medicineName} ط£â€” {item.quantity}
+                      {item.medicineName} — {item.quantity}
                     </p>
                   </MobileListCard>
                 ))}
