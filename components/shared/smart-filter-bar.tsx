@@ -49,7 +49,7 @@ export default function SmartFilterBar({
           value={searchQuery}
           onChange={(event) => onSearchChange(event.target.value)}
           placeholder={searchPlaceholder}
-          className="field-control w-full text-sm placeholder:text-[var(--text-muted)] lg:max-w-md"
+          className="field-control w-full h-10 px-3 text-sm placeholder:text-[var(--text-muted)] rounded-xl lg:max-w-md"
         />
 
         {filters.map((filter) => (
@@ -70,7 +70,7 @@ export default function SmartFilterBar({
               <button
                 type="button"
                 onClick={() => filter.onChange("all")}
-                className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                className={`rounded-full border px-4 py-2 min-h-[40px] text-sm font-bold transition ${
                   !filter.value || filter.value === "all"
                     ? "border-[var(--accent)]/45 bg-[var(--accent)]/15 text-[var(--accent)]"
                     : "border-[var(--border-color)] bg-[var(--surface-2)] text-[var(--text-muted)]"
@@ -85,7 +85,7 @@ export default function SmartFilterBar({
                     key={opt.value}
                     type="button"
                     onClick={() => filter.onChange(active ? "all" : opt.value)}
-                    className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                    className={`rounded-full border px-4 py-2 min-h-[40px] text-sm font-bold transition ${
                       active
                         ? "border-[var(--accent)]/45 bg-[var(--accent)]/15 text-[var(--accent)]"
                         : "border-[var(--border-color)] bg-[var(--surface-2)] text-[var(--text-muted)]"

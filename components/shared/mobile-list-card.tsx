@@ -80,7 +80,7 @@ export default function MobileListCard({
   if (!summaryContent && !details) {
     return (
       <article
-        className={`overflow-hidden rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-2.5 shadow-sm transition-colors hover:bg-[var(--surface-3)] ${className}`.trim()}
+        className={`overflow-hidden rounded-[1.25rem] border border-[var(--border-color)] backdrop-blur-sm bg-[var(--surface-2)] p-3 shadow-sm transition-colors hover:bg-[var(--surface-3)] ${className}`.trim()}
       >
         <div className="min-w-0">{children}</div>
       </article>
@@ -92,14 +92,14 @@ export default function MobileListCard({
       className={`group overflow-hidden rounded-[1.25rem] border border-[var(--border-color)] bg-[var(--surface-2)] shadow-sm transition-all open:border-[var(--accent)]/30 ${className}`.trim()}
       open={defaultOpen}
     >
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-3 p-3 marker:hidden hover:bg-[var(--surface-3)] active:scale-[0.99] transition-transform">
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-3 p-3 min-h-[56px] marker:hidden hover:bg-[var(--surface-3)] active:scale-[0.99] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/30 rounded-[0.9rem]">
         <div className="min-w-0 flex-1">{summaryContent}</div>
         <div className="flex shrink-0 items-center gap-2 pt-0.5">
           {controls}
           {arrow}
         </div>
       </summary>
-      <div className="border-t border-[var(--border-color)] bg-[var(--surface-1)] p-3">
+      <div className="border-t border-[var(--border-color)] backdrop-blur-sm bg-[var(--surface-1)]/80 p-3">
         <div className="min-w-0 space-y-2.5">{details ?? children}</div>
       </div>
     </details>

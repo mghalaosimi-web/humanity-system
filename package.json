@@ -17,6 +17,7 @@
     "android:assets": "npx @capacitor/assets generate --android --pwa --iconBackgroundColor #04111f --iconBackgroundColorDark #04111f --splashBackgroundColor #04111f --splashBackgroundColorDark #04111f --logoSplashScale 0.24",
     "postinstall": "prisma generate",
     "prisma:generate": "prisma generate",
+    "postinstall:webauthn": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
@@ -34,7 +35,9 @@
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "xlsx": "^0.18.5",
-    "zod": "^4.3.6"
+    "zod": "^4.3.6",
+    "@simplewebauthn/server": "^13.1.1",
+    "@simplewebauthn/browser": "^13.1.1"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",

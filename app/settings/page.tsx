@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+
 import ConfirmDialog from "@/components/feedback/confirm-dialog";
 import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
@@ -10,6 +11,7 @@ import ProtectedPage from "@/components/layout/protected-page";
 import { useTheme } from "@/components/theme/theme-provider";
 import { canUserPerform } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
+
 
 type SettingType = "string" | "number" | "boolean";
 type SettingRecord = {
@@ -319,7 +321,8 @@ export default function SettingsPage() {
         {error ? <div className="rounded-[1rem] border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-300">{error}</div> : null}
 
         {!loading && !error ? (
-          <section className="glass-panel space-y-3">
+          <>
+            <section className="glass-panel space-y-3">
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.24em] text-[var(--accent)]">{groupLabels[activeGroup] ?? activeGroup}</p>
               <h2 className="text-base font-black">الإعدادات التفصيلية</h2>
@@ -383,6 +386,29 @@ export default function SettingsPage() {
               <EmptyState title="لا توجد إعدادات في هذا القسم" description="قد لا يكون لهذا القسم إعدادات مخزنة بعد." />
             )}
           </section>
+
+          {/* Passkeys section temporarily commented out to fix JSX parsing error in CI/build.
+              Copy the block below back in when ready.
+
+          <section className="glass-panel space-y-3">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[0.24em] text-[var(--accent)]">الأمان</p>
+              <h2 className="text-base font-black">البصمة ومفاتيح المرور</h2>
+            </div>
+
+            <div className="grid gap-3">
+              <div>
+                <div id="passkey-section">
+                  <PasskeyDevicesList />
+                </div>
+              </div>
+            </div>
+
+            <p className="mt-2 text-xs text-[var(--text-muted)]">لا يتم حفظ البصمة نفسها، يتم حفظ مفتاح عام آمن فقط.</p>
+          </section>
+
+          */}
+          </>
         ) : null}
       </div>
 

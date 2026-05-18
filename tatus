@@ -1,0 +1,59 @@
+[1mdiff --git a/prisma/schema.prisma b/prisma/schema.prisma[m
+[1mindex 7ca4c4f..436e0f8 100644[m
+[1m--- a/prisma/schema.prisma[m
+[1m+++ b/prisma/schema.prisma[m
+[36m@@ -70,6 +70,10 @@[m [mmodel User {[m
+   createdFinancialTransactions FinancialTransaction[] @relation("FinancialTransactionCreatedBy")[m
+   approvalRequestsCreated ApprovalRequest[] @relation("ApprovalRequestRequester")[m
+   approvalRequestsReviewed ApprovalRequest[] @relation("ApprovalRequestApprovedBy")[m
+[32m+[m
+[32m+[m[32m  // WebAuthn relations[m
+[32m+[m[32m  webAuthnCredentials WebAuthnCredential[][m
+[32m+[m[32m  webAuthnChallenges  WebAuthnChallenge[][m
+ }[m
+ [m
+ model Session {[m
+[36m@@ -1045,3 +1049,43 @@[m [mmodel SupporterContribution {[m
+   @@index([prisonerId])[m
+   @@index([supporterId])[m
+ }[m
+[32m+[m
+[32m+[m[32m// WebAuthn / Passkeys[m
+[32m+[m[32mmodel WebAuthnCredential {[m
+[32m+[m[32m  id               Int      @id @default(autoincrement())[m
+[32m+[m[32m  userId           Int[m
+[32m+[m[32m  credentialId     String   @unique[m
+[32m+[m[32m  publicKey        String   @db.Text[m
+[32m+[m[32m  transports       String?[m
+[32m+[m[32m  attestationType  String?[m
+[32m+[m[32m  signCount        Int      @default(0)[m
+[32m+[m[32m  name             String?[m
+[32m+[m[32m  createdAt        DateTime @default(now())[m
+[32m+[m[32m  lastUsedAt       DateTime?[m
+[32m+[m[32m  revoked          Boolean  @default(false)[m
+[32m+[m[32m  deviceMeta       String?  @db.Text[m
+[32m+[m[32m  trusted          Boolean  @default(false)[m
+[32m+[m[32m  trustedExpiresAt DateTime?[m
+[32m+[m
+[32m+[m[32m  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)[m
+[32m+[m
+[32m+[m[32m  @@index([userId])[m
+[32m+[m[32m  @@index([revoked])[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m// Optional short-lived server-side challenge store (single-use challenges for registration/authentication)[m
+[32m+[m[32mmodel WebAuthnChallenge {[m
+[32m+[m[32m  id        Int      @id @default(autoincrement())[m
+[32m+[m[32m  challenge String   @unique[m
+[32m+[m[32m  purpose   String[m
+[32m+[m[32m  expiresAt DateTime[m
+[32m+[m[32m  userId    Int?[m
+[32m+[m[32m  payload   Json?[m
+[32m+[m[32m  createdAt DateTime @default(now())[m
+[32m+[m
+[32m+[m[32m  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)[m
+[32m+[m
+[32m+[m[32m  @@index([expiresAt])[m
+[32m+[m[32m  @@index([userId])[m
+[32m+[m[32m}[m
+[41m+[m

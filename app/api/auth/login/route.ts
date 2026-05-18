@@ -221,13 +221,30 @@ export async function POST(request: NextRequest) {
     applySessionCookie(response, cookieValue, expiresAt);
     return response;
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-
     if (process.env.NODE_ENV !== "production") {
       console.error("[auth/login] route error:", error);
     }
 
-    return jsonUtf8({ error: errorMessage }, { status: 500 });
+    // Prisma P1001: Can't reach database server
+    const isPrismaConnectionError =
+      (error instanceof Error &&
+        (error.message.includes("P1001") ||
+          error.message.includes("Can't reach database server") ||
+          error.message.includes("connect ECONNREFUSED"))) ||
+      (typeof error === "object" && error !== null && (error as { code?: string }).code === "P1001");
+
+    if (isPrismaConnectionError) {
+      return jsonUtf8(
+        {
+          error:
+            "تعذر الاتصال بقاعدة البيانات. تأكد من تشغيل PostgreSQL أو صحة رابط DATABASE_URL.",
+        },
+        { status: 503 },
+      );
+    }
+
+    // Generic server error – do NOT expose raw message to the client
+    return jsonUtf8({ error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }
 

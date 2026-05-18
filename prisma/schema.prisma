@@ -70,6 +70,10 @@ model User {
   createdFinancialTransactions FinancialTransaction[] @relation("FinancialTransactionCreatedBy")
   approvalRequestsCreated ApprovalRequest[] @relation("ApprovalRequestRequester")
   approvalRequestsReviewed ApprovalRequest[] @relation("ApprovalRequestApprovedBy")
+
+  // WebAuthn relations
+  webAuthnCredentials WebAuthnCredential[]
+  webAuthnChallenges  WebAuthnChallenge[]
 }
 
 model Session {
@@ -1045,3 +1049,43 @@ model SupporterContribution {
   @@index([prisonerId])
   @@index([supporterId])
 }
+
+// WebAuthn / Passkeys
+model WebAuthnCredential {
+  id               Int      @id @default(autoincrement())
+  userId           Int
+  credentialId     String   @unique
+  publicKey        String   @db.Text
+  transports       String?
+  attestationType  String?
+  signCount        Int      @default(0)
+  name             String?
+  createdAt        DateTime @default(now())
+  lastUsedAt       DateTime?
+  revoked          Boolean  @default(false)
+  deviceMeta       String?  @db.Text
+  trusted          Boolean  @default(false)
+  trustedExpiresAt DateTime?
+
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([revoked])
+}
+
+// Optional short-lived server-side challenge store (single-use challenges for registration/authentication)
+model WebAuthnChallenge {
+  id        Int      @id @default(autoincrement())
+  challenge String   @unique
+  purpose   String
+  expiresAt DateTime
+  userId    Int?
+  payload   Json?
+  createdAt DateTime @default(now())
+
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([expiresAt])
+  @@index([userId])
+}
+

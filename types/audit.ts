@@ -23,3 +23,17 @@ export interface AuditLogEntry {
   isEmergency?: boolean;
   createdAt: string;
 }
+
+// WebAuthn specific audit action constants
+export const WEB_AUTHN_AUDIT_ACTIONS = {
+  REGISTER: "webauthn.register",
+  REGISTER_FAILED: "webauthn.register.failed",
+  LOGIN: "webauthn.login",
+  LOGIN_FAILED: "webauthn.login.failed",
+  REVOKE: "webauthn.revoke",
+  TRUST_ADD: "webauthn.trust.add",
+  TRUST_REMOVE: "webauthn.trust.remove",
+} as const;
+
+export type WebAuthnAuditAction = (typeof WEB_AUTHN_AUDIT_ACTIONS)[keyof typeof WEB_AUTHN_AUDIT_ACTIONS];
+

@@ -22,7 +22,8 @@ export type PermissionModuleKey =
   | "chat"
   | "assistant"
   | "supplies"
-  | "notifications";
+  | "notifications"
+  | "webauthn";
 
 export type PermissionKey = `${PermissionModuleKey}.${string}`;
 
@@ -288,6 +289,15 @@ const permissionModules: PermissionModuleDefinition[] = [
     permissions: [
       { key: "notifications.view", label: "عرض", description: "عرض الإشعارات", module: "notifications", kind: "core" },
       { key: "notifications.markRead", label: "تعليم كمقروء", description: "تعليم الإشعار كمقروء", module: "notifications", kind: "special" },
+    ],
+  },
+  {
+    key: "webauthn",
+    label: "Passkeys / WebAuthn",
+    description: "إدارة الأجهزة والاعتماد الآمن للمستخدم باستخدام Passkeys",
+    permissions: [
+      { key: "webauthn.view", label: "عرض الأجهزة", description: "عرض أجهزة Passkeys المسجلة للمستخدم", module: "webauthn", kind: "core" },
+      { key: "webauthn.manage", label: "إدارة Passkeys", description: "إلغاء تسجيل أو فرض Passkeys للمستخدمين", module: "webauthn", kind: "special" },
     ],
   },
 ];
