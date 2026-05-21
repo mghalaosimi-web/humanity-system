@@ -11,6 +11,7 @@ import ProtectedPage from "@/components/layout/protected-page";
 import { useTheme } from "@/components/theme/theme-provider";
 import { canUserPerform } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
+import PasskeyDevicesList from "@/components/PasskeyDevicesList";
 
 
 type SettingType = "string" | "number" | "boolean";
@@ -401,9 +402,6 @@ export default function SettingsPage() {
             )}
           </section>
 
-          {/* Passkeys section temporarily commented out to fix JSX parsing error in CI/build.
-              Copy the block below back in when ready.
-
           <section className="glass-panel space-y-3">
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.24em] text-[var(--accent)]">الأمان</p>
@@ -420,8 +418,6 @@ export default function SettingsPage() {
 
             <p className="mt-2 text-xs text-[var(--text-muted)]">لا يتم حفظ البصمة نفسها، يتم حفظ مفتاح عام آمن فقط.</p>
           </section>
-
-          */}
           </>
         ) : null}
       </div>
