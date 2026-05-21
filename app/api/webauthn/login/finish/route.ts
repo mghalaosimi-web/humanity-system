@@ -8,6 +8,7 @@ import { createAuditLog } from "@/lib/audit-server";
 import { buildPermissionOverrides } from "@/lib/permissions";
 import { isEmergencyModeActiveForOwner } from "@/lib/system-settings-server";
 import { buildSessionForUser, applySessionCookie } from "@/lib/session";
+import { applyDeviceCookie, syncTrustedDevice } from "@/lib/trusted-devices";
 import { getEffectivePermissionKeysForUser } from "@/lib/user-access";
 import type { AppSection } from "@/types/auth";
 
@@ -181,6 +182,12 @@ export async function POST(request: NextRequest) {
             updatedAt: permission.updatedAt.toISOString(),
           }));
 
+    const { trustedDevice } = await syncTrustedDevice({
+      userId: updatedUser.id,
+      request,
+      passkeyBound: true,
+    });
+
     const { cookieValue, expiresAt, session } = await buildSessionForUser({
       id: updatedUser.id,
       employeeNumber: updatedUser.employeeNumber,
@@ -198,6 +205,8 @@ export async function POST(request: NextRequest) {
       lastLoginAt: updatedUser.lastLoginAt?.toISOString() ?? null,
       profileImageUrl: updatedUser.profileImageUrl ?? null,
       permissions: effectivePermissions,
+    }, {
+      deviceId: trustedDevice.deviceId,
     });
 
     const permissionKeys = await getEffectivePermissionKeysForUser({
@@ -219,6 +228,7 @@ export async function POST(request: NextRequest) {
     });
 
     applySessionCookie(response, cookieValue, expiresAt);
+    applyDeviceCookie(response, trustedDevice.deviceId);
     return response;
   } catch (error) {
     if (process.env.NODE_ENV !== "production") {

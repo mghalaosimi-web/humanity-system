@@ -8,6 +8,7 @@ import { getAuthenticatedUser } from "@/lib/guards";
 import { verifyRegistrationResponse } from "@simplewebauthn/server";
 import { base64UrlEncode } from "@/lib/webauthn";
 import { createAuditLog } from "@/lib/audit-server";
+import { syncTrustedDevice } from "@/lib/trusted-devices";
 
 export const runtime = "nodejs";
 
@@ -58,6 +59,12 @@ export async function POST(request: NextRequest) {
       deviceMeta: request.headers.get("user-agent") || null,
       revoked: false,
     },
+  });
+
+  await syncTrustedDevice({
+    userId: (user as { id: number }).id,
+    request,
+    passkeyBound: true,
   });
 
   await prisma.webAuthnChallenge.deleteMany({ where: { id: challengeRow.id } });

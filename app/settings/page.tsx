@@ -239,6 +239,12 @@ export default function SettingsPage() {
             </p>
           </div>
           <Link
+            href="/settings/devices"
+            className="inline-flex items-center justify-center rounded-[1rem] border border-white/10 bg-white/[0.04] px-4 py-3 text-sm font-black text-white hover:bg-white/[0.08] transition"
+          >
+            إدارة الأجهزة
+          </Link>
+          <Link
             href="/settings/sessions"
             className="inline-flex items-center justify-center rounded-[1rem] border border-[#4FD8FF]/30 bg-[#4FD8FF]/10 px-4 py-3 text-sm font-black text-[#4FD8FF] hover:bg-[#4FD8FF]/20 transition"
           >

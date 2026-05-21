@@ -22,6 +22,10 @@ export interface SessionClaims {
   exp: number;
 }
 
+type CreateSessionOptions = {
+  deviceId?: string | null;
+};
+
 function getSessionSecret() {
   return process.env.SESSION_SECRET || "humanity-system-dev-session-secret";
 }
@@ -119,11 +123,17 @@ export async function decodeSessionCookie(cookieValue?: string | null) {
   }
 }
 
-export async function createDatabaseSession(userId: number, token: string, expiresAt: Date) {
+export async function createDatabaseSession(
+  userId: number,
+  token: string,
+  expiresAt: Date,
+  options: CreateSessionOptions = {},
+) {
   const session = await prisma.session.create({
     data: {
       userId,
       token,
+      deviceId: options.deviceId ?? null,
       expiresAt,
     },
   });
@@ -222,7 +232,7 @@ export function toAuthSession(user: SessionUserInput, claims: SessionClaims): Au
   };
 }
 
-export async function buildSessionForUser(user: SessionUserInput) {
+export async function buildSessionForUser(user: SessionUserInput, options: CreateSessionOptions = {}) {
   const claims = await createSessionClaims({
     id: user.id,
     role: user.role as UserRole,
@@ -232,7 +242,7 @@ export async function buildSessionForUser(user: SessionUserInput) {
   const session = toAuthSession(user, claims);
   const expiresAt = new Date(claims.exp);
 
-  await createDatabaseSession(user.id, claims.token, expiresAt);
+  await createDatabaseSession(user.id, claims.token, expiresAt, options);
 
   return { claims, cookieValue, session, expiresAt };
 }
