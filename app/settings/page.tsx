@@ -230,6 +230,22 @@ export default function SettingsPage() {
           </Link>
         </section>
 
+        <section className="glass-panel flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-[0.24em] text-[#4FD8FF]">Security</p>
+            <h2 className="mt-1 text-base font-black text-white">الأجهزة والجلسات النشطة</h2>
+            <p className="mt-2 text-xs leading-6 text-[var(--text-muted)]">
+              راجع جميع الجلسات النشطة على حسابك وأنهِ أي جلسة غير مألوفة لحماية حسابك من الوصول غير المصرح به.
+            </p>
+          </div>
+          <Link
+            href="/settings/sessions"
+            className="inline-flex items-center justify-center rounded-[1rem] border border-[#4FD8FF]/30 bg-[#4FD8FF]/10 px-4 py-3 text-sm font-black text-[#4FD8FF] hover:bg-[#4FD8FF]/20 transition"
+          >
+            إدارة الجلسات
+          </Link>
+        </section>
+
         <section className="grid gap-3 xl:grid-cols-[1.05fr_0.95fr]">
           <div className="glass-panel space-y-3">
             <div className="flex items-center justify-between">
