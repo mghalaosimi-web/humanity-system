@@ -213,6 +213,22 @@ export default function SettingsPage() {
           </Link>
         </section>
 
+        <section className="glass-panel flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-[0.24em] text-[#F6D58A]">System Protection</p>
+            <h2 className="mt-1 text-base font-black text-white">نظام النسخ الاحتياطي والسجلات</h2>
+            <p className="mt-2 text-xs leading-6 text-[var(--text-muted)]">
+              إنشاء نسخ احتياطية يدوية، تحميل ملفات البيانات بتنسيق JSON، ومراجعة سجلات النسخ السابقة لحماية النظام بأمان.
+            </p>
+          </div>
+          <Link
+            href="/settings/backup"
+            className="inline-flex items-center justify-center rounded-[1rem] border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-4 py-3 text-sm font-black text-[var(--accent)] hover:bg-[var(--accent)]/20 transition"
+          >
+            إدارة النسخ الاحتياطي
+          </Link>
+        </section>
+
         <section className="grid gap-3 xl:grid-cols-[1.05fr_0.95fr]">
           <div className="glass-panel space-y-3">
             <div className="flex items-center justify-between">
@@ -293,14 +309,12 @@ export default function SettingsPage() {
             <StatusRow label="نمط الهيدر" value={appearance.headerStyle === "glass" ? "زجاجي" : "صلب"} />
             <StatusRow label="أسلوب اللوحات" value={appearance.sidebarStyle === "floating" ? "عائم" : "لوحي"} />
 
-            <button
-              type="button"
-              onClick={() => setConfirmBackup(true)}
-              disabled={!canCreateSettings}
-              className="w-full rounded-[1rem] border border-[var(--accent)]/20 bg-[var(--accent)]/10 px-4 py-3 text-sm font-black text-[var(--text-primary)] disabled:opacity-50"
+            <Link
+              href="/settings/backup"
+              className="inline-flex w-full items-center justify-center rounded-[1rem] border border-[var(--accent)]/20 bg-[var(--accent)]/10 px-4 py-3 text-sm font-black text-[var(--text-primary)] hover:bg-[var(--accent)]/20 transition text-center"
             >
-              إنشاء نسخة احتياطية
-            </button>
+              إدارة النسخ الاحتياطي والسجلات
+            </Link>
           </div>
         </section>
 

@@ -1,0 +1,55 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getAuthenticatedUser } from "@/lib/guards";
+import fs from "fs/promises";
+import path from "path";
+
+export const runtime = "nodejs";
+
+export async function GET(request: NextRequest) {
+  // 1. Authenticate user
+  const user = await getAuthenticatedUser(request);
+  if (user instanceof NextResponse) return user;
+
+  // 2. Strict admin/system manager check
+  const isAuthorized = user.role === "مدير النظام" || user.role === "مالك النظام";
+  if (!isAuthorized) {
+    return NextResponse.json(
+      { error: "ليست لديك صلاحية للوصول إلى هذه العملية." },
+      { status: 403 }
+    );
+  }
+
+  try {
+    const backupDir = path.join(process.cwd(), "backups");
+    
+    // Ensure the directory exists
+    await fs.mkdir(backupDir, { recursive: true });
+    
+    const files = await fs.readdir(backupDir);
+    const backups = [];
+
+    for (const file of files) {
+      if (file.startsWith("backup-") && file.endsWith(".json")) {
+        const filePath = path.join(backupDir, file);
+        const stats = await fs.stat(filePath);
+        
+        backups.push({
+          filename: file,
+          size: stats.size,
+          createdAt: stats.mtime.toISOString(),
+        });
+      }
+    }
+
+    // Sort backups: newest first
+    backups.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+    return NextResponse.json({ backups });
+  } catch (error: any) {
+    console.error("Listing backups error:", error);
+    return NextResponse.json(
+      { error: "تعذر تحميل قائمة النسخ الاحتياطية." },
+      { status: 500 }
+    );
+  }
+}
