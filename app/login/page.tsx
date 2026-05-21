@@ -100,6 +100,81 @@ export default function LoginPage() {
     }
   };
 
+  const handlePasskeyLogin = async () => {
+    if (isSubmitting) return;
+
+    const trimmedUsername = username.trim();
+    if (!trimmedUsername) {
+      const message = "يرجى إدخال اسم المستخدم أولاً.";
+      setErrorMessage(message);
+      toast.error(TEXT.loginFailed, message);
+      return;
+    }
+
+    setIsSubmitting(true);
+    setErrorMessage("");
+
+    try {
+      if (!window.PublicKeyCredential) {
+        throw new Error("المتصفح الحالي لا يدعم تسجيل الدخول بالبصمة / Passkeys.");
+      }
+
+      const beginResp = await fetch("/api/webauthn/login/begin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: trimmedUsername }),
+      });
+
+      if (!beginResp.ok) {
+        const payload = await beginResp.json().catch(() => ({}));
+        throw new Error(payload.error || "فشل بدء التحقق بالبصمة.");
+      }
+
+      const options = await beginResp.json();
+
+      const { startAuthentication } = await import("@simplewebauthn/browser");
+      const assertion = await startAuthentication(options);
+
+      const finishResp = await fetch("/api/webauthn/login/finish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: trimmedUsername, assertion }),
+      });
+
+      if (!finishResp.ok) {
+        const payload = await finishResp.json().catch(() => ({}));
+        throw new Error(payload.error || "فشل إكمال التحقق بالبصمة.");
+      }
+
+      const session = await finishResp.json();
+      setStoredUser(session);
+
+      addAuditEntry({
+        action: TEXT.loginAction,
+        module: TEXT.loginModule,
+        actor: session,
+        details: "تسجيل دخول ناجح بالبصمة / مفتاح المرور.",
+      });
+
+      const nextRoute = resolveNextRoute(session);
+      toast.success(TEXT.loginDone, `${TEXT.welcomeBack} ${session.name}، ${nextRoute === "/" ? TEXT.verifySession : TEXT.continueSetup}`);
+      router.push(nextRoute);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "فشل تسجيل الدخول بالبصمة.";
+      addAuditEntry({
+        action: TEXT.deniedAction,
+        module: TEXT.loginModule,
+        actor: null,
+        entityName: trimmedUsername,
+        details: `محاولة دخول فاشلة بالبصمة: ${message}`,
+      });
+      setErrorMessage(message);
+      toast.error(TEXT.loginFailed, message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <div className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden bg-[#06111F] px-4 py-8">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(79,216,255,0.18),transparent_22%),radial-gradient(circle_at_bottom_left,rgba(244,201,108,0.08),transparent_26%),linear-gradient(180deg,#06111F_0%,#081320_48%,#09192B_100%)]" />
@@ -162,8 +237,13 @@ export default function LoginPage() {
               {isSubmitting ? TEXT.checking : TEXT.directLogin}
             </button>
 
-            <button type="button" className="w-full rounded-[1rem] border border-white/10 bg-white/[0.03] px-4 py-3 text-sm font-bold text-[var(--text-soft)]">
-              {TEXT.biometric}
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={handlePasskeyLogin}
+              className="w-full rounded-[1rem] border border-white/10 bg-white/[0.03] px-4 py-3 text-sm font-bold text-[var(--text-soft)] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isSubmitting ? TEXT.checking : TEXT.biometric}
             </button>
           </form>
         </div>
