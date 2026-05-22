@@ -5,6 +5,7 @@ import { getAuthenticatedUser, requireApiAccess } from "@/lib/guards";
 import { canUserPerform } from "@/lib/permissions";
 import { hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
+import { MANAGER_ROLE, OWNER_ROLE } from "@/lib/permissions";
 import { getActiveInviteSummary } from "@/lib/user-invites";
 import {
   actorHasAnyPermissionKey,
@@ -287,6 +288,11 @@ export async function PUT(request: NextRequest, context: RouteContext) {
   }
 
   const payload = parsed.data;
+  const requestedUsername = payload.username?.trim().toLowerCase();
+  const usernameChanged =
+    typeof requestedUsername === "string" &&
+    requestedUsername.length > 0 &&
+    requestedUsername !== existingUser.username;
   const updateData: Record<string, unknown> = {
     name: payload.name?.trim() ?? existingUser.name,
     phone: payload.phone?.trim() ?? existingUser.phone,
@@ -297,6 +303,27 @@ export async function PUT(request: NextRequest, context: RouteContext) {
         : payload.profileImageUrl?.trim() || null,
     notes: payload.notes === undefined ? existingUser.notes : payload.notes?.trim() || null,
   };
+
+  if (usernameChanged) {
+    const canEditUsername = actor.role === OWNER_ROLE || actor.role === MANAGER_ROLE;
+    if (!canEditUsername) {
+      return jsonUtf8(
+        { message: "تعديل اسم المستخدم متاح لمالك النظام أو مدير النظام فقط." },
+        { status: 403 },
+      );
+    }
+
+    const duplicateUser = await prisma.user.findUnique({
+      where: { username: requestedUsername },
+      select: { id: true },
+    });
+
+    if (duplicateUser && duplicateUser.id !== numericId) {
+      return jsonUtf8({ message: "اسم المستخدم مستخدم بالفعل." }, { status: 409 });
+    }
+
+    updateData.username = requestedUsername;
+  }
 
   if (canManageUsers) {
     updateData.role = payload.role ?? existingUser.role;
@@ -401,11 +428,14 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       entityId: updatedUser.id,
       entityName: updatedUser.name,
       actor,
-      details: `تم تحديث بيانات المستخدم ${updatedUser.name}.`,
+      details: usernameChanged
+        ? `تم تحديث اسم المستخدم للحساب ${updatedUser.name}.`
+        : `تم تحديث بيانات المستخدم ${updatedUser.name}.`,
       oldValues: {
         name: existingUser.name,
         email: existingUser.email,
         phone: existingUser.phone,
+        username: existingUser.username,
         department: existingUser.department,
         jobTitle: existingUser.jobTitle,
         accountStatus: existingUser.accountStatus,
@@ -414,6 +444,7 @@ export async function PUT(request: NextRequest, context: RouteContext) {
         name: updatedUser.name,
         email: updatedUser.email,
         phone: updatedUser.phone,
+        username: updatedUser.username,
         department: updatedUser.department,
         jobTitle: updatedUser.jobTitle,
         accountStatus: updatedUser.accountStatus,

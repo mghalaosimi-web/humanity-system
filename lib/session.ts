@@ -133,7 +133,7 @@ export async function createDatabaseSession(
     data: {
       userId,
       token,
-      deviceId: options.deviceId ?? null,
+      ...(options.deviceId ? { deviceId: options.deviceId } : {}),
       expiresAt,
     },
   });

@@ -19,6 +19,7 @@
     "prisma:generate": "prisma generate",
     "postinstall:webauthn": "prisma generate",
     "db:migrate": "prisma migrate dev",
+    "db:init": "node scripts/init-db.js",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio"

@@ -6,7 +6,7 @@ import { buildPermissionOverrides } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { buildSessionForUser, applySessionCookie } from "@/lib/session";
 import { isEmergencyModeActiveForOwner } from "@/lib/system-settings-server";
-import { applyDeviceCookie, syncTrustedDevice } from "@/lib/trusted-devices";
+import { applyDeviceCookie, syncTrustedDeviceSafely } from "@/lib/trusted-devices";
 import { isLockedStatus, isPendingStatus, isSuspendedStatus } from "@/lib/user-status";
 import { getEffectivePermissionKeysForUser } from "@/lib/user-access";
 import { loginSchema } from "@/lib/validators/auth";
@@ -184,7 +184,7 @@ export async function POST(request: NextRequest) {
             updatedAt: permission.updatedAt.toISOString(),
           }));
 
-    const { trustedDevice } = await syncTrustedDevice({
+    const trustedDeviceResult = await syncTrustedDeviceSafely({
       userId: updatedUser.id,
       request,
     });
@@ -206,9 +206,11 @@ export async function POST(request: NextRequest) {
       lastLoginAt: updatedUser.lastLoginAt?.toISOString() ?? null,
       profileImageUrl: updatedUser.profileImageUrl ?? null,
       permissions: effectivePermissions,
-    }, {
-      deviceId: trustedDevice.deviceId,
-    });
+    }, trustedDeviceResult?.trustedDevice?.deviceId
+      ? {
+          deviceId: trustedDeviceResult.trustedDevice.deviceId,
+        }
+      : undefined);
 
     const permissionKeys = await getEffectivePermissionKeysForUser({
       id: updatedUser.id,
@@ -227,7 +229,9 @@ export async function POST(request: NextRequest) {
       ),
     });
     applySessionCookie(response, cookieValue, expiresAt);
-    applyDeviceCookie(response, trustedDevice.deviceId);
+    if (trustedDeviceResult?.trustedDevice?.deviceId) {
+      applyDeviceCookie(response, trustedDeviceResult.trustedDevice.deviceId);
+    }
     return response;
   } catch (error) {
     if (process.env.NODE_ENV !== "production") {

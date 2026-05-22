@@ -168,6 +168,7 @@ export default function UserDetailsPage({
 
   const [editForm, setEditForm] = useState({
     name: "",
+    username: "",
     email: "",
     phone: "",
     department: "",
@@ -226,6 +227,7 @@ export default function UserDetailsPage({
         setRecord(detail);
         setEditForm({
           name: detail.name || "",
+          username: detail.username || "",
           email: detail.email || "",
           phone: detail.phone || "",
           department: detail.department || "",
@@ -388,6 +390,7 @@ export default function UserDetailsPage({
     setRecord(detail);
     setEditForm({
       name: detail.name || "",
+      username: detail.username || "",
       email: detail.email || "",
       phone: detail.phone || "",
       department: detail.department || "",
@@ -919,6 +922,7 @@ function ActionModal({
   message: string;
   editForm: {
     name: string;
+    username: string;
     email: string;
     phone: string;
     department: string;
@@ -934,6 +938,7 @@ function ActionModal({
   onEditFormChange: React.Dispatch<
     React.SetStateAction<{
       name: string;
+      username: string;
       email: string;
       phone: string;
       department: string;
@@ -975,16 +980,19 @@ function ActionModal({
 
           {mode === "edit" ? (
             <div className="mt-6 grid gap-4 md:grid-cols-2">
-              <Field label="����� ������">
+              <Field label="الاسم الكامل">
                 <input value={editForm.name} onChange={(event) => onEditFormChange((current) => ({ ...current, name: event.target.value }))} className={fieldClassName} />
               </Field>
-              <Field label="������">
+              <Field label="اسم المستخدم">
+                <input value={editForm.username} onChange={(event) => onEditFormChange((current) => ({ ...current, username: event.target.value }))} className={fieldClassName} dir="ltr" />
+              </Field>
+              <Field label="البريد الإلكتروني">
                 <input value={editForm.email} onChange={(event) => onEditFormChange((current) => ({ ...current, email: event.target.value }))} className={fieldClassName} />
               </Field>
-              <Field label="������">
+              <Field label="رقم الهاتف">
                 <input value={editForm.phone} onChange={(event) => onEditFormChange((current) => ({ ...current, phone: event.target.value }))} className={fieldClassName} />
               </Field>
-              <Field label="�����">
+              <Field label="القسم">
                 <input value={editForm.department} onChange={(event) => onEditFormChange((current) => ({ ...current, department: event.target.value }))} className={fieldClassName} />
               </Field>
               <Field label="�������">

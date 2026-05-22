@@ -29,6 +29,10 @@ type SyncDeviceInput = {
   trusted?: boolean;
 };
 
+function isKnownPrismaError(error: unknown): error is { code?: string; message?: string } {
+  return typeof error === "object" && error !== null;
+}
+
 function extractIpAddress(request: NextRequest) {
   const forwardedFor = request.headers.get("x-forwarded-for");
   if (forwardedFor) {
@@ -140,4 +144,31 @@ export async function syncTrustedDevice(input: SyncDeviceInput) {
   });
 
   return { trustedDevice, snapshot };
+}
+
+export function isTrustedDeviceInfrastructureError(error: unknown) {
+  const message = error instanceof Error ? error.message : "";
+  const code = isKnownPrismaError(error) ? error.code : undefined;
+
+  return (
+    code === "P2021" ||
+    code === "P2022" ||
+    message.includes("TrustedDevice") ||
+    message.includes("deviceId") ||
+    message.includes("The table") ||
+    message.includes("does not exist")
+  );
+}
+
+export async function syncTrustedDeviceSafely(input: SyncDeviceInput) {
+  try {
+    return await syncTrustedDevice(input);
+  } catch (error) {
+    if (isTrustedDeviceInfrastructureError(error)) {
+      console.warn("[trusted-devices] skipped device sync because schema is not initialized yet.");
+      return null;
+    }
+
+    throw error;
+  }
 }

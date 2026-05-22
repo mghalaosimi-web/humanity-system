@@ -8,7 +8,7 @@ import { getAuthenticatedUser } from "@/lib/guards";
 import { verifyRegistrationResponse } from "@simplewebauthn/server";
 import { base64UrlEncode } from "@/lib/webauthn";
 import { createAuditLog } from "@/lib/audit-server";
-import { syncTrustedDevice } from "@/lib/trusted-devices";
+import { syncTrustedDeviceSafely } from "@/lib/trusted-devices";
 
 export const runtime = "nodejs";
 
@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
     },
   });
 
-  await syncTrustedDevice({
+  await syncTrustedDeviceSafely({
     userId: (user as { id: number }).id,
     request,
     passkeyBound: true,

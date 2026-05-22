@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import MgBrand from "@/components/branding/mg-brand";
 import { useToast } from "@/components/feedback/toast-provider";
@@ -32,6 +32,8 @@ const TEXT = {
   footer: "M.GH.AL ERP",
 } as const;
 
+const SAVED_USERNAME_KEY = "mghal_saved_username";
+
 function resolveNextRoute(session: {
   accountStatus: string;
   phoneVerified: boolean;
@@ -46,25 +48,48 @@ function resolveNextRoute(session: {
 export default function LoginPage() {
   const toast = useToast();
   const router = useRouter();
+  const usernameInputRef = useRef<HTMLInputElement>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [hasSavedUsername, setHasSavedUsername] = useState(false);
 
   useEffect(() => {
-    void (async () => {
-      const storedUser = getStoredUser();
-      if (!storedUser) return;
-
-      try {
-        const session = await fetchCurrentSession();
-        setStoredUser(session);
-        router.replace(resolveNextRoute(session));
-      } catch {
-        clearStoredUser();
+    const timer = window.setTimeout(() => {
+      const savedUsername = window.localStorage.getItem(SAVED_USERNAME_KEY)?.trim() || "";
+      if (savedUsername) {
+        setUsername(savedUsername);
+        setHasSavedUsername(true);
       }
-    })();
+
+      void (async () => {
+        const storedUser = getStoredUser();
+        if (!storedUser) return;
+
+        try {
+          const session = await fetchCurrentSession();
+          setStoredUser(session);
+          router.replace(resolveNextRoute(session));
+        } catch {
+          clearStoredUser();
+        }
+      })();
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, [router]);
+
+  const clearSavedIdentity = () => {
+    window.localStorage.removeItem(SAVED_USERNAME_KEY);
+    setHasSavedUsername(false);
+    setUsername("");
+    setPassword("");
+    setErrorMessage("");
+    usernameInputRef.current?.focus();
+  };
 
   const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -72,6 +97,8 @@ export default function LoginPage() {
 
     try {
       const session = await loginWithCredentials(username, password);
+      window.localStorage.setItem(SAVED_USERNAME_KEY, username.trim());
+      setHasSavedUsername(true);
       setStoredUser(session);
       addAuditEntry({
         action: TEXT.loginAction,
@@ -147,6 +174,8 @@ export default function LoginPage() {
       }
 
       const session = await finishResp.json();
+      window.localStorage.setItem(SAVED_USERNAME_KEY, trimmedUsername);
+      setHasSavedUsername(true);
       setStoredUser(session);
 
       addAuditEntry({
@@ -196,18 +225,36 @@ export default function LoginPage() {
           </div>
 
           <form className="space-y-3.5" onSubmit={handleLogin}>
-            <input
-              id="username"
-              value={username}
-              onChange={(event) => {
-                setUsername(event.target.value);
-                if (errorMessage) setErrorMessage("");
-              }}
-              placeholder={TEXT.usernamePlaceholder}
-              className="field-control h-12 rounded-[1rem] bg-white/[0.02] px-4 text-sm font-bold shadow-inner"
-              dir="rtl"
-              autoComplete="username"
-            />
+            <div className="space-y-2">
+              <input
+                id="username"
+                ref={usernameInputRef}
+                value={username}
+                onChange={(event) => {
+                  setUsername(event.target.value);
+                  if (errorMessage) setErrorMessage("");
+                }}
+                placeholder={TEXT.usernamePlaceholder}
+                className="field-control h-12 rounded-[1rem] bg-white/[0.02] px-4 text-sm font-bold shadow-inner"
+                dir="rtl"
+                autoComplete="username"
+              />
+
+              {hasSavedUsername ? (
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[11px] font-bold text-[var(--text-muted)]">
+                    سيتم استخدام الحساب المحفوظ لهذا الجهاز.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={clearSavedIdentity}
+                    className="text-[11px] font-black text-[#F6D58A] transition hover:text-white"
+                  >
+                    الدخول بحساب آخر
+                  </button>
+                </div>
+              ) : null}
+            </div>
 
             <input
               id="password"

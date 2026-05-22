@@ -27,6 +27,7 @@ import {
   fetchPermissionTemplates,
   fetchRoles,
   fetchUserDetails,
+  updateUser,
   updateRole,
 } from "@/lib/api-client";
 import { getEmployeeAllowanceSourceLabel } from "@/lib/employee-allowances";
@@ -200,6 +201,9 @@ export default function UsersManagementPage() {
     (permissionKeys.includes("employeeAllowances.createForEmployee") ||
       user.role === OWNER_ROLE ||
       user.role === MANAGER_ROLE);
+  const canEditUsernames =
+    !!user &&
+    (user.role === OWNER_ROLE || user.role === MANAGER_ROLE);
 
   const canAccessPage = canReadUsers || canViewAllAllowances;
 
@@ -241,6 +245,10 @@ export default function UsersManagementPage() {
   const [selectedUser, setSelectedUser] = useState<UserDetailPayload | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
+  const [isUsernameEditorOpen, setIsUsernameEditorOpen] = useState(false);
+  const [usernameDraft, setUsernameDraft] = useState("");
+  const [usernameEditorError, setUsernameEditorError] = useState("");
+  const [usernameSaving, setUsernameSaving] = useState(false);
 
   const [roles, setRoles] = useState<RoleRecord[]>([]);
   const [rolesLoading, setRolesLoading] = useState(false);
@@ -370,6 +378,7 @@ export default function UsersManagementPage() {
     if (!selectedUserId || !canReadUsers) {
       setSelectedUser(null);
       setDetailError("");
+      setIsUsernameEditorOpen(false);
       return;
     }
 
@@ -395,6 +404,11 @@ export default function UsersManagementPage() {
       active = false;
     };
   }, [canReadUsers, selectedUserId]);
+
+  const canEditSelectedUsername =
+    canEditUsernames &&
+    !!selectedUser &&
+    !(selectedUser.role === OWNER_ROLE && user?.role !== OWNER_ROLE);
 
   useEffect(() => {
     if (!canManageRoles || !["roles", "templates"].includes(activeView)) {
@@ -528,6 +542,52 @@ export default function UsersManagementPage() {
       selectedKeys: ["dashboard.view"],
       isActive: true,
     });
+
+  const openUsernameEditor = () => {
+    if (!selectedUser || !canEditSelectedUsername) return;
+    setUsernameDraft(selectedUser.username);
+    setUsernameEditorError("");
+    setIsUsernameEditorOpen(true);
+  };
+
+  const submitUsernameEditor = async () => {
+    if (!selectedUser) return;
+
+    const nextUsername = usernameDraft.trim().toLowerCase();
+    if (nextUsername.length < 3) {
+      setUsernameEditorError("اسم المستخدم يجب أن يكون 3 أحرف على الأقل.");
+      return;
+    }
+
+    setUsernameSaving(true);
+    setUsernameEditorError("");
+
+    try {
+      const updatedUser = await updateUser(selectedUser.id, {
+        username: nextUsername,
+      });
+
+      setSelectedUser((current) =>
+        current && current.id === updatedUser.id
+          ? { ...current, username: updatedUser.username }
+          : current,
+      );
+      setUsers((current) =>
+        current.map((item) =>
+          item.id === updatedUser.id ? { ...item, username: updatedUser.username } : item,
+        ),
+      );
+      setUsersReloadToken((current) => current + 1);
+      setIsUsernameEditorOpen(false);
+      toast.success("تم تحديث اسم المستخدم", "تم حفظ اسم المستخدم الجديد بنجاح.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "تعذر تحديث اسم المستخدم.";
+      setUsernameEditorError(message);
+      toast.error("فشل التحديث", message);
+    } finally {
+      setUsernameSaving(false);
+    }
+  };
 
   const openEditRole = (role: RoleRecord) =>
     setRoleEditor({
@@ -917,7 +977,12 @@ export default function UsersManagementPage() {
                   loading={detailLoading}
                   error={detailError}
                   userRecord={selectedUser}
-                  onClose={() => setSelectedUserId(null)}
+                  canEditUsername={canEditSelectedUsername}
+                  onEditUsername={openUsernameEditor}
+                  onClose={() => {
+                    setSelectedUserId(null);
+                    setIsUsernameEditorOpen(false);
+                  }}
                 />
               </section>
             ) : null}
@@ -1320,6 +1385,15 @@ export default function UsersManagementPage() {
           toast.success("تم تسجيل المبلغ", "أصبح السجل ظاهرًا داخل تبويب مبالغ الموظفين.");
         }}
       />
+      <UsernameEditorModal
+        open={isUsernameEditorOpen}
+        value={usernameDraft}
+        error={usernameEditorError}
+        saving={usernameSaving}
+        onChange={setUsernameDraft}
+        onClose={() => setIsUsernameEditorOpen(false)}
+        onSubmit={() => void submitUsernameEditor()}
+      />
     </ProtectedPage>
   );
 }
@@ -1330,12 +1404,16 @@ function UserDrawer({
   loading,
   error,
   userRecord,
+  canEditUsername,
+  onEditUsername,
 }: {
   open: boolean;
   onClose: () => void;
   loading: boolean;
   error: string;
   userRecord: UserDetailPayload | null;
+  canEditUsername: boolean;
+  onEditUsername: () => void;
 }) {
   if (!open) return null;
 
@@ -1400,6 +1478,11 @@ function UserDrawer({
               <Link href={`/users/${userRecord.id}`} className={primaryButtonClassName}>
                 فتح الملف الكامل
               </Link>
+              {canEditUsername ? (
+                <button type="button" onClick={onEditUsername} className={actionButtonClassName}>
+                  تعديل اسم المستخدم
+                </button>
+              ) : null}
               <Link href={`/users/${userRecord.id}?action=edit`} className={actionButtonClassName}>
                 تعديل البيانات
               </Link>
@@ -1415,6 +1498,72 @@ function UserDrawer({
             </div>
           </div>
         ) : null}
+      </div>
+    </div>
+  );
+}
+
+function UsernameEditorModal({
+  open,
+  value,
+  error,
+  saving,
+  onChange,
+  onClose,
+  onSubmit,
+}: {
+  open: boolean;
+  value: string;
+  error: string;
+  saving: boolean;
+  onChange: (value: string) => void;
+  onClose: () => void;
+  onSubmit: () => void;
+}) {
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm">
+      <div className="absolute inset-0 flex items-center justify-center p-4">
+        <div className="w-full max-w-lg rounded-[2rem] border border-[var(--border-color)] bg-[var(--surface)] p-6 shadow-2xl">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-xl font-black text-white">تعديل اسم المستخدم</h2>
+            <button type="button" onClick={onClose} className={secondaryButtonClassName}>
+              إغلاق
+            </button>
+          </div>
+
+          <p className="mt-3 text-sm leading-7 text-[var(--muted)]">
+            هذا الإجراء محمي ومتاح فقط لمالك النظام أو مدير النظام، وسيتم تسجيله في سجل العمليات.
+          </p>
+
+          <div className="mt-5">
+            <Field label="اسم المستخدم الجديد">
+              <input
+                value={value}
+                onChange={(event) => onChange(event.target.value)}
+                className={fieldClassName}
+                dir="ltr"
+                autoComplete="off"
+              />
+            </Field>
+          </div>
+
+          {error ? (
+            <div className="mt-4 rounded-[1.2rem] border border-rose-400/20 bg-rose-400/10 px-4 py-3 text-sm font-bold text-rose-100">
+              {error}
+            </div>
+          ) : null}
+
+          <div className="mt-6 flex flex-wrap justify-end gap-2">
+            <button type="button" onClick={onClose} className={secondaryButtonClassName}>
+              إلغاء
+            </button>
+            <button type="button" onClick={onSubmit} disabled={saving} className={primaryButtonClassName}>
+              {saving ? "جارٍ الحفظ..." : "حفظ اسم المستخدم"}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );
