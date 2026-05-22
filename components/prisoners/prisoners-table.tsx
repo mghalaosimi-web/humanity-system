@@ -8,6 +8,7 @@ import { PrisonerRecord } from "@/types/prisoner";
 import DataTable, { ColumnDef } from "@/components/shared/data-table";
 import MobileListCard from "@/components/shared/mobile-list-card";
 import EmptyState from "@/components/feedback/empty-state";
+import { normalizeArabicEncoding } from "@/lib/encoding";
 
 interface PrisonersTableProps {
   prisoners: PrisonerRecord[];
@@ -102,9 +103,9 @@ export default function PrisonersTable({
                   {item.profileImageUrl ? "" : "س"}
                 </div>
               }
-              title={item.name}
-              subtitle={`${item.prisonName} • ${item.hospital}`}
-              meta={`${item.prisonerNumber || `#${item.id}`} • ${item.prisonCity || "بدون مدينة"}`}
+              title={normalizeArabicEncoding(item.name)}
+              subtitle={`${normalizeArabicEncoding(item.prisonName)} • ${normalizeArabicEncoding(item.hospital)}`}
+              meta={`${normalizeArabicEncoding(item.prisonerNumber) || `#${item.id}`} • ${normalizeArabicEncoding(item.prisonCity) || "بدون مدينة"}`}
               statusBadge={
                 <span
                   className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-black ${getPrisonerStatusTone(
@@ -126,8 +127,8 @@ export default function PrisonersTable({
               details={
                 <>
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <InfoCard label="الجهة" value={item.authority} />
-                    <InfoCard label="التشخيص" value={item.diagnosis} />
+                    <InfoCard label="الجهة" value={normalizeArabicEncoding(item.authority)} />
+                    <InfoCard label="التشخيص" value={normalizeArabicEncoding(item.diagnosis)} />
                     <InfoCard
                       label="الاعتماد"
                       value={isOpenApproval ? "مفتوح" : formatCurrency(item.approvedAmount)}
@@ -139,7 +140,7 @@ export default function PrisonersTable({
 
                   {item.treatmentReason ? (
                     <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface)] px-3 py-3 text-xs text-[var(--text-muted)]">
-                      سبب الخروج: <span className="font-bold text-[var(--text-primary)]">{item.treatmentReason}</span>
+                      سبب الخروج: <span className="font-bold text-[var(--text-primary)]">{normalizeArabicEncoding(item.treatmentReason)}</span>
                     </div>
                   ) : null}
 
@@ -176,7 +177,7 @@ export default function PrisonersTable({
                     {item.profileImageUrl ? "" : "صورة"}
                   </div>
                   <div>
-                    <div className="font-black">{item.name}</div>
+                    <div className="font-black">{normalizeArabicEncoding(item.name)}</div>
                     <div className="mt-1 text-xs text-[var(--text-muted)]">
                       أضيف في {new Date(item.createdAt).toLocaleDateString("ar-YE")}
                     </div>
@@ -186,20 +187,20 @@ export default function PrisonersTable({
                   </div>
                 </div>
               </td>
-              <td className="px-4 py-4 text-[var(--text-muted)]">{item.prisonerNumber || `#${item.id}`}</td>
-              <td className="px-4 py-4 font-semibold">{item.prisonName}</td>
-              <td className="px-4 py-4 text-[var(--text-muted)]">{item.prisonCity}</td>
-              <td className="px-4 py-4 text-[var(--text-muted)]">{item.authority}</td>
+              <td className="px-4 py-4 text-[var(--text-muted)]">{normalizeArabicEncoding(item.prisonerNumber) || `#${item.id}`}</td>
+              <td className="px-4 py-4 font-semibold">{normalizeArabicEncoding(item.prisonName)}</td>
+              <td className="px-4 py-4 text-[var(--text-muted)]">{normalizeArabicEncoding(item.prisonCity)}</td>
+              <td className="px-4 py-4 text-[var(--text-muted)]">{normalizeArabicEncoding(item.authority)}</td>
               <td className="px-4 py-4">
-                {item.hospital}
+                {normalizeArabicEncoding(item.hospital)}
                 {item.referredToSanaa ? (
                   <div className="mt-1 text-xs font-bold text-amber-300">محول إلى صنعاء</div>
                 ) : null}
               </td>
               <td className="px-4 py-4 text-[var(--text-muted)]">
-                <div>{item.diagnosis}</div>
+                <div>{normalizeArabicEncoding(item.diagnosis)}</div>
                 {item.treatmentReason ? (
-                  <div className="mt-1 text-xs">سبب الخروج: {item.treatmentReason}</div>
+                  <div className="mt-1 text-xs">سبب الخروج: {normalizeArabicEncoding(item.treatmentReason)}</div>
                 ) : null}
               </td>
               <td className="px-4 py-4 font-semibold">

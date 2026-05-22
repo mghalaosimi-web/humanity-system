@@ -20,6 +20,7 @@ import { formatCurrency } from "@/lib/cases";
 import { downloadExcelWorkbook, openPdfReport } from "@/lib/export";
 import { getPrisonerFinancialStatus } from "@/lib/prisoners";
 import type { PrisonerFormValues, PrisonerRecord } from "@/types/prisoner";
+import { normalizeArabicEncoding } from "@/lib/encoding";
 
 type PrisonersListPayload =
   | PrisonerRecord[]
@@ -398,8 +399,8 @@ export default function PrisonersPage() {
                 {prisoners.map((item) => (
                   <MobileListCard
                     key={item.id}
-                    title={item.name}
-                    subtitle={[item.prisonName, item.hospital].filter(Boolean).join(" • ")}
+                    title={normalizeArabicEncoding(item.name)}
+                    subtitle={[normalizeArabicEncoding(item.prisonName), normalizeArabicEncoding(item.hospital)].filter(Boolean).join(" • ")}
                     meta={getPrisonerFinancialStatus(item)}
                     statusBadge={
                       <span className="rounded-md border border-[var(--border-color)] bg-[var(--surface-3)] px-1.5 py-0.5 text-[8px] font-black">
@@ -416,15 +417,16 @@ export default function PrisonersPage() {
                     }
                     details={
                       <div className="grid grid-cols-2 gap-2">
-                        <InfoBlock label="المستشفى" value={item.hospital || "-"} />
-                        <InfoBlock label="المدينة" value={item.prisonCity || "-"} />
-                        <InfoBlock label="الجهة" value={item.authority || "-"} />
+                        <InfoBlock label="المستشفى" value={normalizeArabicEncoding(item.hospital) || "-"} />
+                        <InfoBlock label="المدينة" value={normalizeArabicEncoding(item.prisonCity) || "-"} />
+                        <InfoBlock label="الجهة" value={normalizeArabicEncoding(item.authority) || "-"} />
                         <InfoBlock label="المصروف" value={formatCurrency(item.usedAmount)} />
                       </div>
                     }
                   />
                 ))}
               </div>
+
             </>
           )}
 

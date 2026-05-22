@@ -36,6 +36,7 @@ import { useCurrentUser } from "@/providers/current-user-provider";
 import type { AuditLogEntry } from "@/types/audit";
 import type { AppUser } from "@/types/auth";
 import type { EmployeeAllowanceRecord } from "@/types/employee-allowance";
+import { normalizeArabicEncoding } from "@/lib/encoding";
 
 type UsersView = "users" | "roles" | "templates" | "allowances" | "activity";
 
@@ -848,15 +849,15 @@ export default function UsersManagementPage() {
                           <MobileListCard key={item.id}>
                             <div className="flex items-start justify-between gap-3">
                               <div>
-                                <p className="text-lg font-black text-white">{item.name}</p>
-                                <p className="mt-1 text-sm text-[var(--muted)]">@{item.username}</p>
+                                <p className="text-lg font-black text-white">{normalizeArabicEncoding(item.name)}</p>
+                                <p className="mt-1 text-sm text-[var(--muted)]">@{normalizeArabicEncoding(item.username)}</p>
                               </div>
                               <StatusBadge status={item.accountStatus || "غير محدد"} />
                             </div>
                             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                              <MetricMini label="الدور" value={item.role} />
-                              <MetricMini label="القسم" value={item.department || "غير محدد"} />
-                              <MetricMini label="الوظيفة" value={item.jobTitle || "غير محدد"} />
+                              <MetricMini label="الدور" value={normalizeArabicEncoding(item.role)} />
+                              <MetricMini label="القسم" value={normalizeArabicEncoding(item.department) || "غير محدد"} />
+                              <MetricMini label="الوظيفة" value={normalizeArabicEncoding(item.jobTitle) || "غير محدد"} />
                               <MetricMini label="آخر دخول" value={formatDate(item.lastLoginAt)} />
                             </div>
                             <div className="mt-4 flex flex-wrap gap-2">
@@ -901,15 +902,15 @@ export default function UsersManagementPage() {
                           <tr key={item.id} className="border-b border-[var(--border-color)]/70 align-top last:border-b-0 hover:bg-white/5 transition-colors">
                             <td className="px-4 py-4">
                               <button type="button" onClick={() => setSelectedUserId(item.id)} className="text-right">
-                                <p className="font-black text-white">{item.name}</p>
-                                <p className="mt-1 text-sm text-[var(--muted)]">@{item.username}</p>
-                                <p className="mt-2 text-xs text-[var(--muted)]">{item.email || item.phone || "غير محدد"}</p>
+                                <p className="font-black text-white">{normalizeArabicEncoding(item.name)}</p>
+                                <p className="mt-1 text-sm text-[var(--muted)]">@{normalizeArabicEncoding(item.username)}</p>
+                                <p className="mt-2 text-xs text-[var(--muted)]">{normalizeArabicEncoding(item.email) || normalizeArabicEncoding(item.phone) || "غير محدد"}</p>
                               </button>
                             </td>
-                            <td className="px-4 py-4 text-sm font-bold text-[var(--text-primary)]">{item.role}</td>
+                            <td className="px-4 py-4 text-sm font-bold text-[var(--text-primary)]">{normalizeArabicEncoding(item.role)}</td>
                             <td className="px-4 py-4">
-                              <p className="text-sm font-bold text-[var(--text-primary)]">{item.department || "غير محدد"}</p>
-                              <p className="mt-1 text-xs text-[var(--muted)]">{item.jobTitle || "بدون وظيفة محددة"}</p>
+                              <p className="text-sm font-bold text-[var(--text-primary)]">{normalizeArabicEncoding(item.department) || "غير محدد"}</p>
+                              <p className="mt-1 text-xs text-[var(--muted)]">{normalizeArabicEncoding(item.jobTitle) || "بدون وظيفة محددة"}</p>
                             </td>
                             <td className="px-4 py-4">
                               <StatusBadge status={item.accountStatus || "غير محدد"} />
