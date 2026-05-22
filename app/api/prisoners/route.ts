@@ -4,6 +4,7 @@ import { jsonUtf8 } from "@/lib/api-response";
 import { mapDbPrisoner, mapPrisonerPayload } from "@/lib/db-mappers";
 import { requireApiAccess } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
+import { normalizeArabicEncoding } from "@/lib/encoding";
 
 export const runtime = "nodejs";
 
@@ -11,7 +12,9 @@ const DEFAULT_PRISONERS_LIMIT = 24;
 const MAX_PRISONERS_LIMIT = 100;
 
 function matchesEndingSoon(approvedAmount: number, usedAmount: number, approvedType: string) {
+  const normalized = normalizeArabicEncoding(approvedType);
   return (
+    !normalized.includes("مفتوح") &&
     !approvedType.includes("ظ…ظپطھظˆط­") &&
     approvedAmount > 0 &&
     usedAmount < approvedAmount &&
@@ -20,7 +23,13 @@ function matchesEndingSoon(approvedAmount: number, usedAmount: number, approvedT
 }
 
 function matchesEnded(approvedAmount: number, usedAmount: number, approvedType: string) {
-  return !approvedType.includes("ظ…ظپطھظˆط­") && approvedAmount > 0 && usedAmount >= approvedAmount;
+  const normalized = normalizeArabicEncoding(approvedType);
+  return (
+    !normalized.includes("مفتوح") &&
+    !approvedType.includes("ظ…ظپطھظˆط­") &&
+    approvedAmount > 0 &&
+    usedAmount >= approvedAmount
+  );
 }
 
 function containsInsensitive(value: string) {
@@ -287,7 +296,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error("Prisoners list error:", error);
     return jsonUtf8(
-      { error: "طھط¹ط°ط± طھط­ظ…ظٹظ„ ط§ظ„ط³ط¬ظ†ط§ط، ط­ط§ظ„ظٹظ‹ط§. ظٹط±ط¬ظ‰ ط§ظ„ظ…ط­ط§ظˆظ„ط© ط¨ط¹ط¯ ظ„ط­ط¸ط§طھ." },
+      { error: "تعذر تحميل السجناء حاليًا. يرجى المحاولة بعد لحظات." },
       { status: 500 },
     );
   }
@@ -309,7 +318,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("Database error during prisoner create:", error);
     return NextResponse.json(
-      { message: "ط­ط¯ط« ط®ط·ط£ ط£ط«ظ†ط§ط، ط¥ط¶ط§ظپط© ط§ظ„ط³ط¬ظٹظ† ط¥ظ„ظ‰ ظ‚ط§ط¹ط¯ط© ط§ظ„ط¨ظٹط§ظ†ط§طھ." },
+      { message: "حدث خطأ أثناء إضافة السجين إلى قاعدة البيانات." },
       { status: 500 },
     );
   }

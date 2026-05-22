@@ -43,6 +43,7 @@
 html {
   background: var(--app-bg);
   font-size: calc(16px * var(--font-scale));
+  overflow-x: hidden;
 }
 
 html[data-font-scale="sm"] {
