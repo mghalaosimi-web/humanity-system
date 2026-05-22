@@ -253,7 +253,7 @@ export default function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () =
   return (
     <>
       <header className="sticky top-0 z-50 px-2.5 pt-2 md:px-4 md:pt-3">
-        <div className="mx-auto flex h-[4.35rem] w-full max-w-[36rem] items-center justify-between rounded-[1.55rem] border border-white/10 bg-[linear-gradient(180deg,rgba(10,21,37,0.88),rgba(7,16,28,0.9))] px-2.5 shadow-[0_16px_42px_rgba(0,0,0,0.26)] backdrop-blur-2xl md:max-w-none md:rounded-[1.35rem]">
+        <div className="mx-auto flex h-[4.35rem] w-full max-w-[36rem] items-center justify-between rounded-[1.55rem] border border-cyan-400/10 bg-black/40 px-2.5 shadow-[0_16px_42px_rgba(0,0,0,0.5)] backdrop-blur-[16px] md:max-w-none md:rounded-[1.35rem]">
           <button
             type="button"
             onClick={() => {
@@ -262,13 +262,16 @@ export default function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () =
               setShowQuickSettings(false);
               setShowSearch(false);
             }}
-            className="flex min-w-0 items-center gap-2 rounded-full px-1"
+            className="flex min-w-0 items-center gap-3 rounded-full px-1"
             aria-label={TEXT.accountMenu}
           >
-            <UserAvatar name={user?.name ?? TEXT.guest} imageUrl={user?.profileImageUrl ?? null} size="sm" className="h-11 w-11 rounded-full ring-1 ring-white/10" />
-            <div className="min-w-0 text-right">
-              <p className="truncate text-[10px] font-black uppercase tracking-[0.22em] text-[#F6D58A]">M.GH.AL ERP</p>
-              <h1 className="truncate text-[1rem] font-black text-[var(--text-primary)]">{pageTitle}</h1>
+            <UserAvatar name={user?.name ?? TEXT.guest} imageUrl={user?.profileImageUrl ?? null} size="sm" className="h-11 w-11 rounded-full ring-1 ring-cyan-400/20" />
+            <div className="min-w-0 text-right flex flex-col justify-center">
+              <div className="flex items-baseline gap-1.5">
+                <p className="text-[14px] font-black tracking-[0.15em] text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400 drop-shadow-[0_0_8px_rgba(6,182,212,0.5)]">M.GH.AL</p>
+                <span className="text-[10px] font-bold text-slate-300 tracking-wider">ERP</span>
+              </div>
+              <h1 className="truncate text-[0.8rem] font-bold text-emerald-400/80">الإنسانية تجمعنا <span className="text-slate-500 font-normal mr-1">| {pageTitle}</span></h1>
             </div>
           </button>
 

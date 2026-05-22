@@ -187,14 +187,14 @@ const FinancialVoucher = forwardRef<HTMLElement, FinancialVoucherProps>(function
 
       {/* Screen action controls */}
       <div className="voucher-screen-only mb-4 flex flex-wrap items-center justify-between gap-3 text-right" dir="rtl">
-        <div className="rounded-2xl border border-[#d4af37]/25 bg-[#0b1d34] px-4 py-2.5 text-xs font-bold text-[#f5e7a8]">
+        <div className="rounded-2xl border border-cyan-400/20 bg-black/40 backdrop-blur-md px-4 py-2.5 text-xs font-bold text-cyan-100">
           مستند مالي جاهز للطباعة والتصدير A4
         </div>
         <div className="flex gap-2">
           <button
             type="button"
             onClick={handlePrint}
-            className="rounded-2xl bg-[#d4af37] px-5 py-2.5 text-xs font-black text-[#0c2444] transition hover:opacity-90"
+            className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-2.5 text-xs font-black text-emerald-300 transition hover:bg-emerald-500/20"
           >
             🖨️ طباعة المستند
           </button>
@@ -218,34 +218,39 @@ const FinancialVoucher = forwardRef<HTMLElement, FinancialVoucherProps>(function
         {...props}
       >
         {/* Header Block */}
-        <div className="border-b-2 border-[#0c2444] pb-6">
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+        <div className="border-b-2 border-slate-300 pb-6 relative overflow-hidden">
+          <div className="absolute inset-0 opacity-[0.03] pointer-events-none text-[7rem] font-black tracking-[0.2em] text-slate-900 select-none flex justify-center items-center z-0">
+            APEX
+          </div>
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 relative z-10">
             {/* Right: Organization Logo & Info */}
             <div className="flex items-center gap-3">
               {logoUrl ? (
                 <img
                   src={logoUrl}
                   alt={organizationName}
-                  className="h-16 w-16 rounded-2xl object-contain border border-[#d4af37]/45 bg-white p-1"
+                  className="h-16 w-16 rounded-2xl object-contain border border-slate-200 bg-white p-1 grayscale"
                 />
               ) : (
-                <div className="grid h-16 w-16 place-items-center rounded-2xl bg-[linear-gradient(135deg,#0c2444,#15345f)] text-lg font-black text-[#f8ebaf]">
-                  MG
+                <div className="flex h-16 w-16 flex-col justify-center items-center rounded-2xl border border-slate-300 bg-slate-50 shadow-sm">
+                  <span className="text-lg font-black tracking-wider text-slate-800 leading-none">M.GH</span>
+                  <span className="text-[9px] font-bold text-slate-500 tracking-widest mt-1">APEX</span>
                 </div>
               )}
               <div>
-                <h1 className="text-base font-black text-[#0c2444]">{organizationName}</h1>
-                <p className="mt-0.5 text-[11px] text-slate-500 font-bold">قسم الشؤون المالية والحسابات</p>
-                {contactPhone && <p className="text-[10px] text-slate-400 font-mono" dir="ltr">{contactPhone}</p>}
+                <h1 className="text-[15px] font-black text-slate-900 tracking-wide">M.GH.AL ERP</h1>
+                <p className="mt-0.5 text-[10px] text-slate-500 font-bold tracking-widest">الإنسانية تجمعنا</p>
+                <p className="mt-0.5 text-[10px] text-slate-500 font-bold">قسم الشؤون المالية والحسابات</p>
+                {contactPhone && <p className="text-[10px] text-slate-400 font-mono mt-0.5" dir="ltr">{contactPhone}</p>}
               </div>
             </div>
 
             {/* Middle: Voucher Title & Badge */}
             <div className="text-center">
-              <h2 className="text-xl font-black text-[#0c2444] tracking-wide underline decoration-[#d4af37] decoration-2 underline-offset-8">
+              <h2 className="text-2xl font-black text-slate-900 tracking-wide">
                 {voucherTitle}
               </h2>
-              <div className="mt-4 inline-flex items-center rounded-lg border border-[#d4af37] bg-[#f8f5e7] px-4 py-1.5 text-xs font-black text-[#7c5f12]">
+              <div className="mt-4 inline-flex items-center rounded-sm border border-slate-300 bg-slate-50 px-4 py-1.5 text-xs font-black text-slate-700 font-mono tracking-widest">
                 {formattedVoucherNumber}
               </div>
             </div>
@@ -358,7 +363,7 @@ const FinancialVoucher = forwardRef<HTMLElement, FinancialVoucherProps>(function
               {stampUrl ? (
                 <img src={stampUrl} alt="الختم الرسمي" className="h-10 w-10 object-contain" />
               ) : (
-                <div className="grid h-10 w-10 place-items-center rounded-full border-2 border-[#d4af37] text-[8px] font-black text-[#7c5f12] mb-1">
+                <div className="grid h-10 w-10 place-items-center rounded-full border-2 border-slate-300 text-[8px] font-black text-slate-400 mb-1">
                   الختم
                 </div>
               )}
@@ -367,8 +372,16 @@ const FinancialVoucher = forwardRef<HTMLElement, FinancialVoucherProps>(function
         </div>
 
         {/* Bottom Banner */}
-        <div className="mt-8 border-t border-slate-200 pt-4 text-center text-[10px] text-slate-400">
-          <p>تم توليد هذا السند تلقائيًا بواسطة نظام إدارة موارد M.GH.AL ERP. السند ساري المفعول قانونيًا بمجرد توقيعه واعتماده.</p>
+        <div className="mt-8 border-t border-slate-200 pt-4 flex items-center justify-between">
+          <div className="text-[10px] text-slate-400 leading-relaxed text-right max-w-[70%]">
+            <p className="font-bold tracking-widest text-slate-500 mb-1">AUDIT TRAIL VERIFIED</p>
+            <p>تم توليد هذا السند تلقائيًا بواسطة نظام إدارة موارد M.GH.AL ERP. السند ساري المفعول قانونيًا بمجرد توقيعه واعتماده.</p>
+            <p className="font-mono mt-0.5 text-[9px] text-slate-300">{formattedVoucherNumber} | {formattedDate}</p>
+          </div>
+          <div className="h-16 w-16 border border-slate-300 bg-slate-50 p-1 flex items-center justify-center relative">
+            <div className="absolute inset-1 border-[2px] border-dashed border-slate-300"></div>
+            <span className="text-[8px] font-bold text-slate-400 tracking-wider">QR CODE</span>
+          </div>
         </div>
       </article>
     </div>

@@ -10,6 +10,7 @@ import MobileListCard from "@/components/shared/mobile-list-card";
 import { canUserPerform } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
 import { usePrintSettings } from "@/hooks/use-print-settings";
+import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer, LineChart, Line, CartesianGrid, Legend } from "recharts";
 
 type ReportTab = "overview" | "patients" | "services" | "pharmacy" | "finance" | "search";
 type ReportPeriod = "today" | "week" | "month" | "year" | "custom";
@@ -556,22 +557,48 @@ function OverviewSection({ data }: { data: OverviewData }) {
         <MetricCard title="\u0635\u0631\u0641\u0020\u0645\u0628\u0627\u0634\u0631" value={data.overview.totalDirectDispense} />
       </section>
       <div className="grid gap-3 lg:grid-cols-3">
-        <PanelCard title="\u0627\u0644\u0645\u0631\u0636\u0649">
-          <SimpleList
-            rows={[
-              { label: "\u0627\u0644\u0627\u0639\u062a\u0645\u0627\u062f\u0627\u062a", value: formatCurrency(data.separation.patients.approvals) },
-              { label: "\u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062a", value: formatCurrency(data.separation.patients.expenses) },
-            ]}
-          />
+        <PanelCard title="\u0627\u0644\u0645\u0631\u0636\u0649 - \u0627\u0644\u062d\u0627\u0644\u0629 \u0627\u0644\u0645\u0627\u0644\u064a\u0629">
+          <div className="h-48 w-full" dir="ltr">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={[
+                    { name: '\u0627\u0644\u0627\u0639\u062a\u0645\u0627\u062f\u0627\u062a', value: data.separation.patients.approvals },
+                    { name: '\u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062a', value: data.separation.patients.expenses },
+                  ]}
+                  cx="50%" cy="50%" innerRadius={50} outerRadius={70} paddingAngle={5} dataKey="value"
+                >
+                  <Cell fill="#06b6d4" />
+                  <Cell fill="#10b981" />
+                </Pie>
+                <RechartsTooltip 
+                  formatter={(value: any) => formatCurrency(Number(value) || 0)}
+                  contentStyle={{ backgroundColor: 'rgba(10, 21, 37, 0.95)', borderColor: 'rgba(6, 182, 212, 0.2)', borderRadius: '0.8rem', color: '#e2e8f0', fontSize: '11px' }}
+                  itemStyle={{ color: '#e2e8f0' }}
+                />
+                <Legend wrapperStyle={{ color: '#8ea3bb', fontSize: '11px', fontFamily: 'var(--font-cairo)' }} />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
         </PanelCard>
         <PanelCard title={TEXT.pharmacy}>
-          <SimpleList
-            rows={[
-              { label: "\u0639\u0644\u0627\u062c\u0020\u0645\u0635\u0631\u0648\u0641", value: String(data.separation.pharmacy.dispensedTreatments) },
-              { label: "\u0635\u0631\u0641\u0020\u0645\u0628\u0627\u0634\u0631", value: formatCurrency(data.separation.pharmacy.directDispenseTotal) },
-              { label: "\u0639\u062f\u062f\u0020\u0627\u0644\u0635\u0631\u0641", value: String(data.separation.pharmacy.directDispenseCount) },
-            ]}
-          />
+          <div className="h-48 w-full" dir="ltr">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={[
+                { name: '\u0639\u0644\u0627\u062c \u0645\u0635\u0631\u0648\u0641', count: data.separation.pharmacy.dispensedTreatments },
+                { name: '\u0635\u0631\u0641 \u0645\u0628\u0627\u0634\u0631', count: data.separation.pharmacy.directDispenseCount }
+              ]}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(142, 163, 187, 0.1)" vertical={false} />
+                <XAxis dataKey="name" stroke="#8ea3bb" fontSize={11} tickLine={false} axisLine={false} fontFamily="var(--font-cairo)" />
+                <YAxis stroke="#8ea3bb" fontSize={11} tickLine={false} axisLine={false} />
+                <RechartsTooltip 
+                  cursor={{ fill: 'rgba(6, 182, 212, 0.05)' }}
+                  contentStyle={{ backgroundColor: 'rgba(10, 21, 37, 0.95)', borderColor: 'rgba(6, 182, 212, 0.2)', borderRadius: '0.8rem', color: '#e2e8f0', fontSize: '11px', fontFamily: 'var(--font-cairo)' }}
+                />
+                <Bar dataKey="count" fill="#10b981" radius={[4, 4, 0, 0]} barSize={40} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         </PanelCard>
         <PanelCard title="\u0627\u0644\u0633\u062c\u0646\u0627\u0621">
           <SimpleList
@@ -598,10 +625,37 @@ function PatientsSection({ data }: { data: PatientsData }) {
         <MetricCard title="\u0642\u0631\u064a\u0628\u0629\u0020\u0645\u0646\u0020\u0627\u0644\u062d\u062f" value={data.totals.nearLimit} />
         <MetricCard title="\u0645\u062a\u062c\u0627\u0648\u0632\u0629" value={data.totals.overLimit} />
       </section>
-      <div className="grid gap-3 lg:grid-cols-3">
-        <CaseListCard title="\u0623\u0639\u0644\u0649\u0020\u062d\u0627\u0644\u0627\u062a\u0020\u062a\u0643\u0644\u0641\u0629" rows={data.topCostCases} />
-        <CaseListCard title="\u062d\u0627\u0644\u0627\u062a\u0020\u0642\u0631\u064a\u0628\u0629\u0020\u0645\u0646\u0020\u0627\u0644\u062d\u062f" rows={data.nearLimitCases} />
-        <CaseListCard title="\u062d\u0627\u0644\u0627\u062a\u0020\u0645\u062a\u062c\u0627\u0648\u0632\u0629" rows={data.overLimitCases} />
+      <div className="grid gap-3 lg:grid-cols-4">
+        <PanelCard title="\u062a\u0648\u0632\u064a\u0639 \u0627\u0644\u062d\u0627\u0644\u0627\u062a">
+          <div className="h-48 w-full" dir="ltr">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={[
+                    { name: 'مفتوحة', value: data.totals.openCases },
+                    { name: 'تحت العلاج', value: data.totals.underTreatment },
+                    { name: 'مغلقة', value: data.totals.closedCases },
+                  ]}
+                  cx="50%" cy="50%" innerRadius={50} outerRadius={70} paddingAngle={5} dataKey="value"
+                >
+                  <Cell fill="#06b6d4" />
+                  <Cell fill="#10b981" />
+                  <Cell fill="#64748b" />
+                </Pie>
+                <RechartsTooltip 
+                  contentStyle={{ backgroundColor: 'rgba(10, 21, 37, 0.95)', borderColor: 'rgba(6, 182, 212, 0.2)', borderRadius: '0.8rem', color: '#e2e8f0', fontSize: '11px', fontFamily: 'var(--font-cairo)' }}
+                  itemStyle={{ color: '#e2e8f0' }}
+                />
+                <Legend wrapperStyle={{ color: '#8ea3bb', fontSize: '11px', fontFamily: 'var(--font-cairo)' }} />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+        </PanelCard>
+        <div className="lg:col-span-3 grid gap-3 lg:grid-cols-3">
+          <CaseListCard title="\u0623\u0639\u0644\u0649\u0020\u062d\u0627\u0644\u0627\u062a\u0020\u062a\u0643\u0644\u0641\u0629" rows={data.topCostCases} />
+          <CaseListCard title="\u062d\u0627\u0644\u0627\u062a\u0020\u0642\u0631\u064a\u0628\u0629\u0020\u0645\u0646\u0020\u0627\u0644\u062d\u062f" rows={data.nearLimitCases} />
+          <CaseListCard title="\u062d\u0627\u0644\u0627\u062a\u0020\u0645\u062a\u062c\u0627\u0648\u0632\u0629" rows={data.overLimitCases} />
+        </div>
       </div>
     </div>
   );
@@ -697,8 +751,23 @@ function FinanceSection({ data }: { data: FinanceData }) {
       </section>
       <div className="grid gap-3 lg:grid-cols-3">
         <PanelCard title="\u0627\u0644\u062d\u0633\u0627\u0628\u0627\u062a">
-          <div className="space-y-2">
-            {data.accountDistribution.map((row) => (
+          <div className="h-48 w-full" dir="ltr">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={data.accountDistribution.slice(0, 5).map(r => ({ name: r.name, value: r.total }))}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(142, 163, 187, 0.1)" vertical={false} />
+                <XAxis dataKey="name" stroke="#8ea3bb" fontSize={10} tickLine={false} axisLine={false} fontFamily="var(--font-cairo)" />
+                <YAxis stroke="#8ea3bb" fontSize={10} tickLine={false} axisLine={false} width={80} />
+                <RechartsTooltip 
+                  formatter={(value: any) => formatCurrency(Number(value) || 0)}
+                  cursor={{ fill: 'rgba(6, 182, 212, 0.05)' }}
+                  contentStyle={{ backgroundColor: 'rgba(10, 21, 37, 0.95)', borderColor: 'rgba(6, 182, 212, 0.2)', borderRadius: '0.8rem', color: '#e2e8f0', fontSize: '11px', fontFamily: 'var(--font-cairo)' }}
+                />
+                <Bar dataKey="value" fill="#06b6d4" radius={[4, 4, 0, 0]} barSize={24} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="space-y-2 mt-4">
+            {data.accountDistribution.slice(0, 3).map((row) => (
               <ProgressRow key={row.accountId} label={`${row.name} - ${row.code}`} value={row.total} secondary={formatCurrency(row.total)} max={Math.max(...data.accountDistribution.map((item) => item.total), 1)} currencyScale />
             ))}
           </div>
