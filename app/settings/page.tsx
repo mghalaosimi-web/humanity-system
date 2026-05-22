@@ -214,20 +214,38 @@ export default function SettingsPage() {
           </Link>
         </section>
 
-        <section className="glass-panel flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.24em] text-[#F6D58A]">System Protection</p>
-            <h2 className="mt-1 text-base font-black text-white">نظام النسخ الاحتياطي والسجلات</h2>
-            <p className="mt-2 text-xs leading-6 text-[var(--text-muted)]">
-              إنشاء نسخ احتياطية يدوية، تحميل ملفات البيانات بتنسيق JSON، ومراجعة سجلات النسخ السابقة لحماية النظام بأمان.
-            </p>
+        <section className="glass-panel relative overflow-hidden border border-cyan-500/20 bg-gradient-to-br from-[#020617] to-[#04101b] p-6">
+          <div className="absolute -right-20 -top-20 h-40 w-40 rounded-full bg-cyan-500/10 blur-[50px]"></div>
+          <div className="absolute -left-20 -bottom-20 h-40 w-40 rounded-full bg-emerald-500/10 blur-[50px]"></div>
+          <div className="relative flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+            <div className="space-y-3">
+              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.24em] text-emerald-400">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.8)]"></span>
+                Apex Cloud Sync
+              </div>
+              <h2 className="text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-emerald-400">النسخ الاحتياطي السحابي (Google Drive)</h2>
+              <p className="text-xs leading-6 text-slate-300 max-w-lg">
+                يتم تشفير قاعدة البيانات بالكامل ومزامنتها لحظياً مع خوادم Google Drive. يتم تسجيل هذه العملية حصرياً في سجلات التدقيق الصارمة ولا تتاح إلا لمالك النظام أو مديره.
+              </p>
+            </div>
+            <div className="flex flex-col items-center gap-4 md:items-end">
+              <button
+                type="button"
+                onClick={() => setConfirmBackup(true)}
+                disabled={backupRunning || !canCreateSettings}
+                className="group relative inline-flex items-center justify-center rounded-[1rem] bg-gradient-to-r from-cyan-600 to-emerald-600 px-8 py-4 text-sm font-black text-white shadow-[0_0_15px_rgba(6,182,212,0.3)] transition-all hover:scale-105 hover:shadow-[0_0_25px_rgba(16,185,129,0.5)] disabled:opacity-50 disabled:hover:scale-100"
+              >
+                <div className="absolute inset-0 -z-10 rounded-[1rem] bg-gradient-to-r from-cyan-400 to-emerald-400 opacity-0 blur-xl transition-opacity group-hover:opacity-40"></div>
+                {backupRunning ? "جاري المزامنة المشفرة..." : "النسخ الاحتياطي الآن"}
+              </button>
+              <Link
+                href="/settings/backup"
+                className="text-[11px] font-bold text-cyan-400 hover:text-cyan-300 transition-colors underline decoration-cyan-500/30 underline-offset-4"
+              >
+                إدارة النسخ الاحتياطية السابقة
+              </Link>
+            </div>
           </div>
-          <Link
-            href="/settings/backup"
-            className="inline-flex items-center justify-center rounded-[1rem] border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-4 py-3 text-sm font-black text-[var(--accent)] hover:bg-[var(--accent)]/20 transition"
-          >
-            إدارة النسخ الاحتياطي
-          </Link>
         </section>
 
         <section className="glass-panel flex flex-col gap-3 md:flex-row md:items-center md:justify-between">

@@ -23,12 +23,12 @@ export async function POST(request: NextRequest) {
     // 3. Run the Prisma JSON backup
     const result = await runPrismaBackup(user as any);
 
-    // 4. Create an audit log entry
+    const driveStatus = result.googleDriveUploaded ? "وتمت مزامنتها مع Google Drive بنجاح" : "ولم تتم المزامنة مع Google Drive";
     await createAuditLog({
       action: "BACKUP_CREATE",
       module: "system",
       actor: user as any,
-      details: `تم إنشاء نسخة احتياطية يدوية بنجاح من شاشة الإعدادات باسم ${result.fileName}.`,
+      details: `تم إنشاء نسخة احتياطية يدوية بنجاح باسم ${result.fileName} ${driveStatus}.`,
     });
 
     return NextResponse.json({
