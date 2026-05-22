@@ -19,15 +19,85 @@ export async function GET(request: NextRequest) {
   const actor = await requireApiAccess(request, "finance", "read");
   if (actor instanceof NextResponse) return actor;
 
+  const allowedRoles = ["محاسب", "مدير النظام", "مالك النظام"];
+  if (!allowedRoles.includes(actor.role)) {
+    return NextResponse.json({ message: "غير مصرح لك بالوصول المالي." }, { status: 403 });
+  }
+
   try {
     const accounts = await prisma.account.findMany({
       include: {
         parent: true,
         children: true,
+        transactions: {
+          select: {
+            transactionType: true,
+            amount: true,
+          }
+        }
       },
       orderBy: { code: "asc" },
     });
-    return NextResponse.json({ data: accounts });
+
+    // 1. Compute direct balances for each account
+    const directBalances: Record<number, number> = {};
+    for (const acc of accounts) {
+      let debitSum = 0;
+      let creditSum = 0;
+      for (const tx of acc.transactions) {
+        if (tx.transactionType === "expense" || tx.transactionType === "debit") {
+          debitSum += tx.amount;
+        } else if (tx.transactionType === "revenue" || tx.transactionType === "income" || tx.transactionType === "credit") {
+          creditSum += tx.amount;
+        }
+      }
+
+      if (acc.type === "asset" || acc.type === "expense") {
+        directBalances[acc.id] = debitSum - creditSum;
+      } else {
+        directBalances[acc.id] = creditSum - debitSum;
+      }
+    }
+
+    // 2. Build map for easy lookup
+    const accountsMap = new Map<number, any>();
+    for (const acc of accounts) {
+      accountsMap.set(acc.id, acc);
+    }
+
+    // 3. Roll up balances recursively
+    const cache: Record<number, number> = {};
+    function getRolledUpBalance(accountId: number): number {
+      if (cache[accountId] !== undefined) {
+        return cache[accountId];
+      }
+
+      const acc = accountsMap.get(accountId);
+      if (!acc) return 0;
+
+      let balance = directBalances[accountId] || 0;
+
+      if (acc.children && acc.children.length > 0) {
+        for (const child of acc.children) {
+          balance += getRolledUpBalance(child.id);
+        }
+      }
+
+      const rounded = Math.round((balance + Number.EPSILON) * 100) / 100;
+      cache[accountId] = rounded;
+      return rounded;
+    }
+
+    // 4. Map to output structure (excluding raw transactions from payload)
+    const data = accounts.map((acc) => {
+      const { transactions, ...rest } = acc;
+      return {
+        ...rest,
+        balance: getRolledUpBalance(acc.id),
+      };
+    });
+
+    return NextResponse.json({ data });
   } catch (error) {
     console.error("GET accounts error:", error);
     return NextResponse.json({ error: "Failed to fetch accounts" }, { status: 500 });
@@ -37,6 +107,11 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const actor = await requireApiAccess(request, "finance", "create");
   if (actor instanceof NextResponse) return actor;
+
+  const allowedRoles = ["محاسب", "مدير النظام", "مالك النظام"];
+  if (!allowedRoles.includes(actor.role)) {
+    return NextResponse.json({ message: "غير مصرح لك بالوصول المالي." }, { status: 403 });
+  }
 
   try {
     const body = await request.json();

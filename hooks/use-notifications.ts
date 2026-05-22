@@ -66,6 +66,11 @@ export function useNotifications() {
     await fetch(`/api/notifications/${id}`, { method: "PATCH" });
   };
 
+  const markAllAsRead = async () => {
+    setItems((current) => current.map((item) => ({ ...item, isRead: true })));
+    await fetch("/api/notifications/read-all", { method: "PATCH" });
+  };
+
   const removeNotification = async (id: number) => {
     setItems((current) => current.filter((item) => item.id !== id));
     await fetch(`/api/notifications/${id}`, { method: "DELETE" });
@@ -87,6 +92,7 @@ export function useNotifications() {
     unreadCount,
     markAsRead,
     removeNotification,
+    markAllAsRead,
     loading,
     refresh: fetchNotifications,
   };

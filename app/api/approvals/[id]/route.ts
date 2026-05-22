@@ -43,32 +43,46 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     if (status === "معتمد" && existing.payload) {
       try {
         const payloadData = JSON.parse(existing.payload);
+        let newSupply: any;
         
         // Example: if it's a PharmacyRecord (Treatment)
         if (existing.entityType === "PharmacyRecord") {
           await prisma.pharmacyRecord.create({ data: payloadData });
         } else if (existing.entityType === "Supply") {
-          await prisma.supply.create({ data: payloadData });
+          newSupply = await prisma.supply.create({ data: payloadData });
+          try {
+            const { createFinancialTransactionForSupply } = await import("@/lib/finance-accounting");
+            await createFinancialTransactionForSupply(prisma, {
+              supplyId: newSupply.id,
+              supplyType: newSupply.supplyType,
+              amount: newSupply.price,
+              patientName: newSupply.patientName,
+              actorId: actor.id,
+              notes: newSupply.notes || `معتمد: ${existing.actionType}`,
+            });
+          } catch (err) {
+            console.error("Error creating financial transaction for approved supply:", err);
+          }
         } else if (existing.entityType === "FoodBasket") {
           await prisma.foodBasket.create({ data: payloadData });
         }
         
-        // Create Financial Transaction for it
-        // We assume we have a generic account for "Approvals" or "Expenses" with id=1
-        // (In a real system, we'd map this, but for now we just try to create one if an account exists)
-        const account = await prisma.account.findFirst({ where: { type: "expense" } });
-        if (account) {
-          await prisma.financialTransaction.create({
-            data: {
-              transactionType: "expense",
-              amount: existing.amount,
-              date: new Date(),
-              notes: `معتمد: ${existing.actionType}`,
-              accountId: account.id,
-              entityType: existing.entityType,
-              createdById: actor.id,
-            }
-          });
+        // Create Financial Transaction for other types
+        if (existing.entityType !== "Supply") {
+          const account = await prisma.account.findFirst({ where: { type: "expense" } });
+          if (account) {
+            await prisma.financialTransaction.create({
+              data: {
+                transactionType: "expense",
+                amount: existing.amount,
+                date: new Date(),
+                notes: `معتمد: ${existing.actionType}`,
+                accountId: account.id,
+                entityType: existing.entityType,
+                createdById: actor.id,
+              }
+            });
+          }
         }
 
       } catch (err) {

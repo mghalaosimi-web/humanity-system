@@ -20,6 +20,11 @@ export async function GET(request: NextRequest) {
   const actor = await requireApiAccess(request, "finance", "read");
   if (actor instanceof NextResponse) return actor;
 
+  const allowedRoles = ["محاسب", "مدير النظام", "مالك النظام"];
+  if (!allowedRoles.includes(actor.role)) {
+    return NextResponse.json({ message: "غير مصرح لك بالوصول المالي." }, { status: 403 });
+  }
+
   const { searchParams } = new URL(request.url);
   const skip = parseInt(searchParams.get("skip") || "0");
   const take = parseInt(searchParams.get("take") || "20");
@@ -55,6 +60,11 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const actor = await requireApiAccess(request, "finance", "create");
   if (actor instanceof NextResponse) return actor;
+
+  const allowedRoles = ["محاسب", "مدير النظام", "مالك النظام"];
+  if (!allowedRoles.includes(actor.role)) {
+    return NextResponse.json({ message: "غير مصرح لك بالوصول المالي." }, { status: 403 });
+  }
 
   try {
     const body = await request.json();

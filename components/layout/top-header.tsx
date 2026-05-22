@@ -10,6 +10,7 @@ import { useNotifications } from "@/hooks/use-notifications";
 import { addAuditEntry } from "@/lib/audit";
 import { logoutSession } from "@/lib/api-client";
 import { useCurrentUser } from "@/providers/current-user-provider";
+import NotificationDrawer from "@/components/layout/notification-drawer";
 
 const TopNavQuickSettings = dynamic(() => import("@/components/layout/top-nav-quick-settings"), { ssr: false });
 
@@ -117,7 +118,7 @@ export default function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () =
   const pathname = usePathname();
   const router = useRouter();
   const { user, refresh } = useCurrentUser();
-  const { latestItems, unreadCount, markAsRead } = useNotifications();
+  const { items, unreadCount, markAsRead, markAllAsRead, removeNotification, loading } = useNotifications();
   const [showQuickSettings, setShowQuickSettings] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
@@ -395,39 +396,15 @@ export default function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () =
         </div>
       ) : null}
 
-      {showNotifications ? (
-        <div className="fixed inset-x-3 top-[5.4rem] z-[70] rounded-[1.5rem] border border-white/10 bg-[linear-gradient(180deg,rgba(10,21,37,0.96),rgba(7,16,28,0.98))] p-3 shadow-[0_18px_50px_rgba(0,0,0,0.45)] md:inset-x-auto md:left-4 md:w-[24rem]" onClick={(event) => event.stopPropagation()}>
-          <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-2">
-            <div className="text-right">
-              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[var(--accent)]">{TEXT.notifications}</p>
-              <h2 className="text-sm font-black">{TEXT.latestAlerts}</h2>
-            </div>
-            <button type="button" onClick={() => setShowNotifications(false)} className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs font-bold text-[var(--text-muted)]">
-              {TEXT.close}
-            </button>
-          </div>
-
-          <div className="max-h-[20rem] space-y-2 overflow-y-auto">
-            {latestItems.length ? (
-              latestItems.map((item) => (
-                <div key={item.id} className="rounded-[1rem] border border-white/10 bg-white/[0.03] p-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1 text-right">
-                      <p className="compact-clamp-1 text-sm font-black">{item.title}</p>
-                      <p className="compact-clamp-2 mt-1 text-[11px] leading-5 text-[var(--text-muted)]">{item.description}</p>
-                    </div>
-                    <button type="button" onClick={() => markAsRead(item.id)} className="rounded-lg border border-white/10 px-2 py-1 text-[10px] font-bold text-[var(--text-muted)]">
-                      {TEXT.done}
-                    </button>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="rounded-[1rem] border border-dashed border-white/10 p-4 text-center text-xs text-[var(--text-muted)]">{TEXT.noNotifications}</div>
-            )}
-          </div>
-        </div>
-      ) : null}
+      <NotificationDrawer 
+        isOpen={showNotifications} 
+        onClose={() => setShowNotifications(false)} 
+        notifications={items}
+        loading={loading}
+        onMarkAsRead={markAsRead}
+        onMarkAllAsRead={markAllAsRead}
+        onRemove={removeNotification}
+      />
 
       {showProfileMenu ? (
         <div className="fixed inset-x-3 top-[5.4rem] z-[70] rounded-[1.5rem] border border-white/10 bg-[linear-gradient(180deg,rgba(10,21,37,0.96),rgba(7,16,28,0.98))] p-3 shadow-[0_18px_50px_rgba(0,0,0,0.45)] md:inset-x-auto md:right-4 md:w-[18rem]" onClick={(event) => event.stopPropagation()}>

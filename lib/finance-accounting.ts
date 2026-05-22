@@ -164,11 +164,12 @@ export function mapServiceCategoryToCostCenter(category: string | null | undefin
 }
 
 async function ensureAccountTree(db: DbClient, config: AccountConfig) {
+  const type = config.root.code.startsWith("REV") ? "revenue" : "expense";
   const root = await db.account.upsert({
     where: { code: config.root.code },
     update: {
       name: config.root.name,
-      type: "expense",
+      type,
       isActive: true,
       isLeaf: false,
       level: 1,
@@ -176,7 +177,7 @@ async function ensureAccountTree(db: DbClient, config: AccountConfig) {
     create: {
       code: config.root.code,
       name: config.root.name,
-      type: "expense",
+      type,
       isActive: true,
       isLeaf: false,
       level: 1,
@@ -187,7 +188,7 @@ async function ensureAccountTree(db: DbClient, config: AccountConfig) {
     where: { code: config.leaf.code },
     update: {
       name: config.leaf.name,
-      type: "expense",
+      type,
       isActive: true,
       isLeaf: true,
       level: 2,
@@ -196,7 +197,7 @@ async function ensureAccountTree(db: DbClient, config: AccountConfig) {
     create: {
       code: config.leaf.code,
       name: config.leaf.name,
-      type: "expense",
+      type,
       isActive: true,
       isLeaf: true,
       level: 2,
@@ -409,4 +410,214 @@ export async function assertPatientCaseCanSpend(
     hasOpenApproval,
     blocked: false,
   };
+}
+
+function roundCurrency(val: number): number {
+  return Math.round((val + Number.EPSILON) * 100) / 100;
+}
+
+const SUPPLY_ACCOUNT_ROOT: AccountConfig["root"] = {
+  code: "EXP-SUPPLIES",
+  name: "مصروفات المستلزمات والتموين",
+};
+
+const SUPPLY_ACCOUNT_MAP: Record<"med" | "food" | "ops" | "other", AccountConfig> = {
+  med: {
+    root: SUPPLY_ACCOUNT_ROOT,
+    leaf: { code: "EXP-SUP-MED", name: "حساب مستلزمات طبية وأدوية" },
+  },
+  food: {
+    root: SUPPLY_ACCOUNT_ROOT,
+    leaf: { code: "EXP-SUP-FOOD", name: "حساب تغذية وإعاشة" },
+  },
+  ops: {
+    root: SUPPLY_ACCOUNT_ROOT,
+    leaf: { code: "EXP-SUP-OPS", name: "حساب مستلزمات عمليات" },
+  },
+  other: {
+    root: SUPPLY_ACCOUNT_ROOT,
+    leaf: { code: "EXP-SUP-OTH", name: "حساب مستلزمات أخرى" },
+  },
+};
+
+const REVENUE_ACCOUNT_ROOT: AccountConfig["root"] = {
+  code: "REV-DONATIONS",
+  name: "إيرادات المساهمات والتبرعات",
+};
+
+const REVENUE_ACCOUNT_MAP: Record<string, AccountConfig> = {
+  prisoner: {
+    root: REVENUE_ACCOUNT_ROOT,
+    leaf: { code: "REV-DON-PRIS", name: "حساب مساهمات النزلاء" },
+  },
+};
+
+export function normalizeSupplyType(type: string | null | undefined): "med" | "food" | "ops" | "other" {
+  const value = (type || "").trim().toLowerCase();
+  if (!value) return "other";
+  if (["أدوية", "طبية", "medical", "medicine", "medication", "مستلزمات طبية", "دواء", "med"].includes(value)) return "med";
+  if (["غذاء", "تغذية", "food", "إعاشة", "سلة غذائية", "سلة", "سلال", "تموين"].includes(value)) return "food";
+  if (["عمليات", "surgery", "ops", "عملية"].includes(value)) return "ops";
+  return "other";
+}
+
+export async function createFinancialTransactionForSupply(
+  db: DbClient,
+  input: {
+    supplyId: number;
+    supplyType: string;
+    amount: number;
+    patientName: string;
+    actorId?: number | null;
+    notes?: string | null;
+  },
+) {
+  const existing = await db.financialTransaction.findFirst({
+    where: {
+      entityType: "supply",
+      entityId: input.supplyId,
+    },
+    select: { id: true },
+  });
+
+  if (existing) {
+    return existing;
+  }
+
+  const normalized = normalizeSupplyType(input.supplyType);
+  const config = SUPPLY_ACCOUNT_MAP[normalized];
+  const { leaf } = await ensureAccountTree(db, config);
+
+  const costCenter = await db.costCenter.upsert({
+    where: { code: "CC-SUPPLIES" },
+    update: {
+      name: "مركز تكلفة التموين والمستلزمات",
+      description: "مركز تكلفة لعمليات التموين والمستلزمات الطبية والغذائية.",
+      isActive: true,
+    },
+    create: {
+      code: "CC-SUPPLIES",
+      name: "مركز تكلفة التموين والمستلزمات",
+      description: "مركز تكلفة لعمليات التموين والمستلزمات الطبية والغذائية.",
+      isActive: true,
+    },
+  });
+
+  return db.financialTransaction.create({
+    data: {
+      transactionType: "expense",
+      amount: roundCurrency(input.amount),
+      notes: input.notes || `مصروف مستلزمات (${input.supplyType}) للمريض ${input.patientName}`,
+      accountId: leaf.id,
+      costCenterId: costCenter.id,
+      entityType: "supply",
+      entityId: input.supplyId,
+      createdById: input.actorId ?? null,
+    },
+    include: {
+      account: true,
+      costCenter: true,
+    },
+  });
+}
+
+export async function createFinancialTransactionForSupporterContribution(
+  db: DbClient,
+  input: {
+    contributionId: number;
+    amount: number;
+    prisonerName?: string;
+    supporterName?: string;
+    actorId?: number | null;
+    notes?: string | null;
+  },
+) {
+  const existing = await db.financialTransaction.findFirst({
+    where: {
+      entityType: "supporter_contribution",
+      entityId: input.contributionId,
+    },
+    select: { id: true },
+  });
+
+  if (existing) {
+    return existing;
+  }
+
+  const config = REVENUE_ACCOUNT_MAP.prisoner;
+  const { leaf } = await ensureAccountTree(db, config);
+
+  const costCenter = await db.costCenter.upsert({
+    where: { code: "CC-PRISONERS" },
+    update: {
+      name: "مركز تكلفة النزلاء",
+      description: "مركز تكلفة شؤون ومساهمات النزلاء.",
+      isActive: true,
+    },
+    create: {
+      code: "CC-PRISONERS",
+      name: "مركز تكلفة النزلاء",
+      description: "مركز تكلفة شؤون ومساهمات النزلاء.",
+      isActive: true,
+    },
+  });
+
+  return db.financialTransaction.create({
+    data: {
+      transactionType: "revenue",
+      amount: roundCurrency(input.amount),
+      notes: input.notes || `مساهمة من الداعم (${input.supporterName || "فاعل خير"}) للنزيل ${input.prisonerName || "غير محدد"}`,
+      accountId: leaf.id,
+      costCenterId: costCenter.id,
+      entityType: "supporter_contribution",
+      entityId: input.contributionId,
+      createdById: input.actorId ?? null,
+    },
+    include: {
+      account: true,
+      costCenter: true,
+    },
+  });
+}
+
+export async function updateFinancialTransactionForEntity(
+  db: DbClient,
+  entityType: string,
+  entityId: number,
+  updates: {
+    amount?: number;
+    notes?: string;
+  },
+) {
+  const existing = await db.financialTransaction.findFirst({
+    where: { entityType, entityId },
+    select: { id: true },
+  });
+
+  if (existing) {
+    return db.financialTransaction.update({
+      where: { id: existing.id },
+      data: {
+        amount: updates.amount !== undefined ? roundCurrency(updates.amount) : undefined,
+        notes: updates.notes,
+      },
+    });
+  }
+}
+
+export async function deleteFinancialTransactionForEntity(
+  db: DbClient,
+  entityType: string,
+  entityId: number,
+) {
+  const existing = await db.financialTransaction.findFirst({
+    where: { entityType, entityId },
+    select: { id: true },
+  });
+
+  if (existing) {
+    return db.financialTransaction.delete({
+      where: { id: existing.id },
+    });
+  }
 }
