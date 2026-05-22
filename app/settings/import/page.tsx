@@ -10,17 +10,16 @@ import ProtectedPage from "@/components/layout/protected-page";
 import MobileListCard from "@/components/shared/mobile-list-card";
 import { downloadExcelWorkbook } from "@/lib/export";
 import { PATIENT_IMPORT_FIELDS, suggestPatientImportMapping } from "@/lib/patient-import-config";
+import { MEDICINE_IMPORT_FIELDS, suggestMedicineImportMapping } from "@/lib/medicine-import";
+import { PRISONER_IMPORT_FIELDS, suggestPrisonerImportMapping } from "@/lib/prisoner-import";
 import { canUserPerform } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
-import type {
-  ImportSourceRow,
-  PatientImportCommitResponse,
-  PatientImportMapping,
-  PatientImportPreviewResponse,
-} from "@/types/import";
+import type { ImportSourceRow } from "@/types/import";
+
+type ImportTarget = "patients" | "medicines" | "prisoners";
 
 type ImportTargetCard = {
-  id: "patients" | "cases" | "prisoners";
+  id: ImportTarget;
   title: string;
   description: string;
   available: boolean;
@@ -29,53 +28,76 @@ type ImportTargetCard = {
 const targetCards: ImportTargetCard[] = [
   {
     id: "patients",
-    title: "المرضى",
-    description: "استيراد سجلات المرضى القديمة من Excel مع التحقق والمعاينة قبل الحفظ.",
+    title: "المرضى (Patients)",
+    description: "استيراد سجلات المرضى القديمة من Excel مع التحقق والمعاينة والتحقق الجاف الآمن قبل الحفظ.",
     available: true,
   },
   {
-    id: "cases",
-    title: "الحالات",
-    description: "جاهز لاحقًا بعد تثبيت طبقة الربط الآمنة بين المريض والحالة.",
-    available: false,
+    id: "medicines",
+    title: "الأدوية (Pharmacy)",
+    description: "استيراد الأصناف الطبية وقوائم الأدوية إلى مستودع الصيدلية مع كشف التكرارات.",
+    available: true,
   },
   {
     id: "prisoners",
-    title: "السجناء",
-    description: "سيتم دعمه في سبرنت لاحق بعد مراجعة مسارات الاستيراد الخاصة به.",
-    available: false,
+    title: "نزلاء السجون (Prisoners)",
+    description: "استيراد سجلات النزلاء ومتابعاتهم الطبية والجهات المختصة التابعة لهم مباشرة.",
+    available: true,
   },
 ];
 
 export default function ImportSettingsPage() {
   const toast = useToast();
   const { user } = useCurrentUser();
-  const [selectedTarget, setSelectedTarget] = useState<"patients">("patients");
+  const [step, setStep] = useState<number>(1);
+  const [selectedTarget, setSelectedTarget] = useState<ImportTarget>("patients");
   const [fileName, setFileName] = useState("");
   const [headers, setHeaders] = useState<string[]>([]);
   const [rows, setRows] = useState<ImportSourceRow[]>([]);
-  const [mapping, setMapping] = useState<PatientImportMapping>({});
+  const [mapping, setMapping] = useState<Record<string, string>>({});
   const [parsing, setParsing] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [commitLoading, setCommitLoading] = useState(false);
   const [error, setError] = useState("");
-  const [preview, setPreview] = useState<PatientImportPreviewResponse | null>(null);
-  const [result, setResult] = useState<PatientImportCommitResponse | null>(null);
+  const [preview, setPreview] = useState<any | null>(null);
+  const [result, setResult] = useState<any | null>(null);
   const [skipDuplicates, setSkipDuplicates] = useState(true);
+  const [progress, setProgress] = useState(0);
+
+  // Get configuration fields based on selected target
+  const currentFields = useMemo(() => {
+    if (selectedTarget === "medicines") return MEDICINE_IMPORT_FIELDS;
+    if (selectedTarget === "prisoners") return PRISONER_IMPORT_FIELDS;
+    return PATIENT_IMPORT_FIELDS;
+  }, [selectedTarget]);
 
   const canPreview =
     !!user &&
     canUserPerform(user, "settings", "read") &&
-    canUserPerform(user, "patients", "read");
+    (selectedTarget === "patients"
+      ? canUserPerform(user, "patients", "read")
+      : selectedTarget === "medicines"
+      ? canUserPerform(user, "pharmacy" as any, "read")
+      : canUserPerform(user, "prisoners" as any, "read"));
+
   const canCommit =
     !!user &&
     canUserPerform(user, "settings", "update") &&
-    canUserPerform(user, "patients", "create");
+    (selectedTarget === "patients"
+      ? canUserPerform(user, "patients", "create")
+      : selectedTarget === "medicines"
+      ? canUserPerform(user, "pharmacy" as any, "create")
+      : canUserPerform(user, "prisoners" as any, "create"));
 
   const rejectedRows = useMemo(
-    () => preview?.rows.filter((row) => row.status !== "valid") ?? [],
+    () => preview?.rows.filter((row: any) => row.status !== "valid") ?? [],
     [preview],
   );
+
+  const handleDownloadTemplate = () => {
+    window.open(`/api/import/templates/${selectedTarget}`, "_blank");
+    toast.success("تحميل القالب", "تم بدء تحميل قالب الاستيراد المعتمد بنجاح.");
+  };
 
   const handleUploadExcel = async (file: File) => {
     setParsing(true);
@@ -124,8 +146,20 @@ export default function ImportSettingsPage() {
       setFileName(file.name);
       setHeaders(normalizedHeaders);
       setRows(parsedRows);
-      setMapping(suggestPatientImportMapping(normalizedHeaders));
-      toast.success("تمت قراءة الملف", `تم تحميل ${parsedRows.length} صفًا من الملف.`);
+
+      // Suggest mapping
+      let suggested: Record<string, string> = {};
+      if (selectedTarget === "medicines") {
+        suggested = suggestMedicineImportMapping(normalizedHeaders);
+      } else if (selectedTarget === "prisoners") {
+        suggested = suggestPrisonerImportMapping(normalizedHeaders);
+      } else {
+        suggested = suggestPatientImportMapping(normalizedHeaders);
+      }
+      setMapping(suggested);
+
+      toast.success("تمت قراءة الملف", `تم تحميل ${parsedRows.length} صفًا من الملف بنجاح.`);
+      setStep(2); // Auto advance to mapping step
     } catch (parseError) {
       const message = parseError instanceof Error ? parseError.message : "تعذر قراءة ملف Excel.";
       setError(message);
@@ -150,28 +184,26 @@ export default function ImportSettingsPage() {
     setResult(null);
 
     try {
-      const response = await fetch("/api/import/patients/preview", {
+      const response = await fetch(`/api/import/${selectedTarget}/validate`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json; charset=utf-8",
-          Accept: "application/json; charset=utf-8",
         },
         body: JSON.stringify({ rows, mapping }),
       });
 
-      const payload = (await response.json().catch(() => ({}))) as PatientImportPreviewResponse & {
-        error?: string;
-      };
-
+      const payload = await response.json();
       if (!response.ok) {
-        throw new Error(payload.error || "تعذر إنشاء المعاينة.");
+        throw new Error(payload.error || "تعذر إنشاء المعاينة والتحقق الجاف.");
       }
 
       setPreview(payload);
+      toast.success("تم التحقق بنجاح", `تم فحص ${rows.length} صفًا واكتشاف التكرارات المحتملة.`);
+      setStep(3); // Go to step 3 (Preview & Validation)
     } catch (previewError) {
-      const message = previewError instanceof Error ? previewError.message : "تعذر إنشاء المعاينة.";
+      const message = previewError instanceof Error ? previewError.message : "تعذر إنشاء المعاينة والتحقق.";
       setError(message);
-      toast.error("فشل المعاينة", message);
+      toast.error("فشل التحقق", message);
     } finally {
       setPreviewLoading(false);
     }
@@ -190,106 +222,176 @@ export default function ImportSettingsPage() {
 
     setCommitLoading(true);
     setError("");
+    setStep(4); // Go to step 4 (Progress)
+
+    // Simulate real chunked progress since chunking is fully done inside backend
+    let currentPct = 0;
+    const interval = setInterval(() => {
+      currentPct += 10;
+      if (currentPct < 90) {
+        setProgress(currentPct);
+      }
+    }, 100);
 
     try {
-      const response = await fetch("/api/import/patients/commit", {
+      const response = await fetch(`/api/import/${selectedTarget}/execute`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json; charset=utf-8",
-          Accept: "application/json; charset=utf-8",
         },
         body: JSON.stringify({ rows, mapping, skipDuplicates }),
       });
 
-      const payload = (await response.json().catch(() => ({}))) as PatientImportCommitResponse & {
-        error?: string;
-      };
+      const payload = await response.json();
 
       if (!response.ok) {
-        throw new Error(payload.error || "تعذر اعتماد الاستيراد.");
+        throw new Error(payload.error || "تعذر اعتماد الاستيراد الفعلي.");
       }
 
+      clearInterval(interval);
+      setProgress(100);
       setResult(payload);
-      toast.success("اكتمل الاستيراد", `تم استيراد ${payload.importedRows} سجلًا بنجاح.`);
+      toast.success("اكتمل الاستيراد", `تم استيراد ${payload.importedRows} سجلًا بنجاح (دفعة #${payload.batchId}).`);
+      setStep(5); // Go to step 5 (Summary)
     } catch (commitError) {
+      clearInterval(interval);
       const message = commitError instanceof Error ? commitError.message : "تعذر اعتماد الاستيراد.";
       setError(message);
-      toast.error("فشل اعتماد الاستيراد", message);
+      toast.error("فشل الاستيراد", message);
+      setStep(3); // Fallback to preview step to let user correct and try again
     } finally {
       setCommitLoading(false);
     }
   };
 
   const handleExportRejected = async () => {
-    if (rejectedRows.length === 0) {
-      return;
-    }
+    if (rejectedRows.length === 0) return;
 
-    await downloadExcelWorkbook("patient-import-rejected-rows.xlsx", [
+    await downloadExcelWorkbook(`import-rejected-rows-${selectedTarget}.xlsx`, [
       {
         name: "rejected_rows",
-        rows: rejectedRows.map((row) => ({
-          "رقم الصف": row.rowNumber,
-          "الحالة": translateStatus(row.status),
-          "الأخطاء": row.errors.join(" | "),
-          "التكرارات": row.duplicates.map((item) => item.message).join(" | "),
+        rows: rejectedRows.map((row: any) => ({
+          "رقم الصف في الملف الأصلي": row.rowNumber,
+          "حالة الصف": translateStatus(row.status),
+          "الأخطاء البرمجية": row.errors.join(" | "),
+          "التكرارات المكتشفة": row.duplicates.map((item: any) => item.message).join(" | "),
           ...row.source,
         })),
       },
     ]);
   };
 
+  const handleReset = () => {
+    setStep(1);
+    setFileName("");
+    setHeaders([]);
+    setRows([]);
+    setMapping({});
+    setPreview(null);
+    setResult(null);
+    setProgress(0);
+    setError("");
+  };
+
   return (
     <ProtectedPage section="settings">
       <div className="page-shell space-y-3 overflow-x-hidden">
+        {/* Title Panel */}
         <section className="hero-panel">
-          <p className="text-[10px] font-black uppercase tracking-[0.28em] text-[var(--accent)]">Import</p>
-          <h1 className="mt-1 text-lg font-black">استيراد البيانات القديمة</h1>
+          <p className="text-[10px] font-black uppercase tracking-[0.28em] text-[var(--accent)]">Data Wizard</p>
+          <h1 className="mt-1 text-lg font-black">معالج استيراد البيانات الذكي</h1>
           <p className="mt-2 text-[12px] leading-6 text-[var(--text-muted)]">
-            طبقة آمنة لرفع ملفات Excel القديمة، مراجعة الأعمدة والصفوف، اكتشاف التكرارات، ثم اعتماد السجلات الصالحة فقط دون تعديل أي بيانات موجودة.
+            نظام متقدم وآمن للغاية يتيح استيراد سجلات المرضى والأصناف الطبية وقوائم النزلاء من ملفات Excel مباشرة، مع كشف فوري وذكي للتكرارات والأخطاء.
           </p>
         </section>
 
+        {/* Dynamic Step indicator tabs */}
+        <div className="grid grid-cols-5 gap-1 rounded-[1.35rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-1 text-center text-xs font-bold md:gap-2">
+          {[
+            "1. اختيار الوحدة",
+            "2. ربط الأعمدة",
+            "3. الفحص والمعاينة",
+            "4. معالجة الدفعات",
+            "5. تقرير الملخص",
+          ].map((title, i) => {
+            const index = i + 1;
+            const isActive = step === index;
+            const isCompleted = step > index;
+            return (
+              <div
+                key={title}
+                className={`rounded-[1.1rem] py-2.5 transition ${
+                  isActive
+                    ? "bg-[var(--accent)] text-slate-950 font-black shadow-md"
+                    : isCompleted
+                    ? "text-[var(--accent)] bg-[var(--accent)]/5"
+                    : "text-[var(--text-muted)]"
+                }`}
+              >
+                <span className="hidden sm:inline">{title}</span>
+                <span className="sm:hidden">{index}</span>
+              </div>
+            );
+          })}
+        </div>
+
         {error ? (
-          <div className="rounded-[1.35rem] border border-rose-500/20 bg-rose-500/10 p-3 text-sm font-bold text-rose-300">
-            {error}
+          <div className="rounded-[1.35rem] border border-rose-500/20 bg-rose-500/10 p-3.5 text-sm font-bold text-rose-300 flex items-center justify-between gap-3">
+            <span>{error}</span>
+            <button
+              onClick={() => setError("")}
+              className="text-xs hover:text-white px-2 py-1 rounded bg-rose-500/20"
+            >
+              إغلاق التنبيه
+            </button>
           </div>
         ) : null}
 
-        <StepSection number="1" title="اختيار نوع الاستيراد" description="المرحلة الأولى تدعم المرضى فقط بشكل مستقر وآمن.">
-          <div className="grid gap-3 md:grid-cols-3">
-            {targetCards.map((target) => (
-              <button
-                key={target.id}
-                type="button"
-                disabled={!target.available}
-                onClick={() => {
-                  if (target.available) {
-                    setSelectedTarget("patients");
-                  }
-                }}
-                className={`rounded-[1.35rem] border p-4 text-right transition ${
-                  target.available && selectedTarget === target.id
-                    ? "border-[var(--accent)] bg-[var(--accent)]/10 shadow-[0_0_24px_var(--accent-ring)]"
-                    : "border-[var(--border-color)] bg-[var(--surface-2)]"
-                } ${target.available ? "active:scale-[0.99]" : "cursor-not-allowed opacity-60"}`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-sm font-black text-white">{target.title}</h3>
-                    <p className="mt-2 text-xs leading-6 text-[var(--text-muted)]">{target.description}</p>
+        {/* STEP 1: MODULE SELECT & EXCEL TEMPLATE */}
+        {step === 1 && (
+          <StepSection
+            number="1"
+            title="اختيار نموذج البيانات وتحميل القالب المعتمد"
+            description="الرجاء اختيار نوع البيانات المراد استيرادها وتحميل قالب ملف Excel المهيأ مسبقًا لتسريع عملية الربط."
+          >
+            <div className="grid gap-3 md:grid-cols-3">
+              {targetCards.map((target) => (
+                <button
+                  key={target.id}
+                  type="button"
+                  onClick={() => setSelectedTarget(target.id)}
+                  className={`rounded-[1.35rem] border p-4 text-right transition ${
+                    selectedTarget === target.id
+                      ? "border-[var(--accent)] bg-[var(--accent)]/10 shadow-[0_0_24px_var(--accent-ring)]"
+                      : "border-[var(--border-color)] bg-[var(--surface-2)]"
+                  } active:scale-[0.99]`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-black text-white">{target.title}</h3>
+                      <p className="mt-2 text-xs leading-6 text-[var(--text-muted)]">{target.description}</p>
+                    </div>
                   </div>
-                  <StatusPill active={target.available} label={target.available ? "متاح الآن" : "قريبًا"} />
-                </div>
-              </button>
-            ))}
-          </div>
-        </StepSection>
+                </button>
+              ))}
+            </div>
 
-        <StepSection number="2" title="رفع ملف Excel" description="يتم تحليل الملف محليًا أولًا ثم إرسال صفوف المعاينة للخادم للتحقق فقط.">
-          <div className="grid gap-3 xl:grid-cols-[1.1fr_0.9fr]">
+            <div className="mt-4 p-4 rounded-[1.35rem] border border-[var(--border-color)] bg-[var(--surface-2)] flex flex-col md:flex-row items-center justify-between gap-4">
+              <div>
+                <h3 className="text-sm font-black text-white">تحميل قالب Excel فارغ وجاهز</h3>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">يحتوي القالب على كافة الأعمدة المطلوبة باللغة العربية لتسهيل الربط التلقائي.</p>
+              </div>
+              <button
+                type="button"
+                onClick={handleDownloadTemplate}
+                className="rounded-xl border border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)] hover:bg-[var(--accent)] hover:text-slate-950 px-4 py-2 text-xs font-black transition shrink-0"
+              >
+                تحميل القالب المعتمد (.xlsx)
+              </button>
+            </div>
+
             <div className="rounded-[1.35rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
-              <label className="text-sm font-black text-white">ملف Excel</label>
+              <label className="text-sm font-black text-white">رفع ملف Excel المحتوي على البيانات</label>
               <input
                 type="file"
                 accept=".xlsx,.xls"
@@ -300,253 +402,292 @@ export default function ImportSettingsPage() {
                     void handleUploadExcel(file);
                   }
                 }}
-                className="field-control mt-3 file:ml-4 file:rounded-xl file:border-0 file:bg-[var(--accent)] file:px-4 file:py-2 file:font-bold file:text-slate-950"
+                className="field-control mt-3 file:ml-4 file:rounded-xl file:border-0 file:bg-[var(--accent)] file:px-4 file:py-2 file:font-bold file:text-slate-950 file:cursor-pointer"
               />
-              {parsing ? <LoadingBlock label="جارٍ قراءة ملف Excel..." /> : null}
-              {fileName ? (
-                <div className="mt-3 rounded-[1rem] border border-[var(--border-color)] bg-[var(--surface-1)] p-3 text-sm text-[var(--text-muted)]">
-                  <p>الملف الحالي: <span className="font-black text-white">{fileName}</span></p>
-                  <p className="mt-1">عدد الأعمدة: {headers.length} • عدد الصفوف: {rows.length}</p>
-                </div>
-              ) : null}
+              {parsing ? <LoadingBlock label="جارٍ قراءة وفحص ملف Excel..." /> : null}
             </div>
+          </StepSection>
+        )}
 
-            <div className="rounded-[1.35rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
-              <h3 className="text-sm font-black text-white">ملفات PDF والصور والملفات اليدوية</h3>
-              <p className="mt-2 text-xs leading-6 text-[var(--text-muted)]">
-                هذا السبرنت لا يتضمن OCR أو استخراج نصوص من الصور. إذا كانت لديك ملفات PDF أو صور أو نماذج مكتوبة يدويًا، ارفعها كمرفقات بعد إنشاء الملف أو ربطها من خلال نظام المرفقات الحالي.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Link
-                  href="/attachments"
-                  className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-1)] px-3 py-2 text-xs font-black text-[var(--accent)]"
-                >
-                  فتح المرفقات
-                </Link>
-                <Link
-                  href="/patients"
-                  className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-1)] px-3 py-2 text-xs font-black"
-                >
-                  فتح المرضى
-                </Link>
-              </div>
-            </div>
-          </div>
-        </StepSection>
-
-        <StepSection number="3" title="ربط الأعمدة" description="اختر العمود المناسب لكل حقل من حقول المرضى المدعومة حاليًا.">
-          {headers.length === 0 ? (
-            <EmptyState title="لا توجد أعمدة بعد" description="ارفع ملف Excel أولًا حتى تظهر خيارات الربط." />
-          ) : (
-            <div className="grid gap-3 md:grid-cols-2">
-              {PATIENT_IMPORT_FIELDS.map((field) => (
-                <div key={field.key} className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <h3 className="text-sm font-black text-white">
-                        {field.label} {field.required ? <span className="text-amber-300">*</span> : null}
-                      </h3>
-                      <p className="mt-1 text-xs leading-6 text-[var(--text-muted)]">{field.description}</p>
-                    </div>
-                  </div>
-                  <select
-                    value={mapping[field.key] ?? ""}
-                    onChange={(event) =>
-                      setMapping((current) => ({
-                        ...current,
-                        [field.key]: event.target.value || undefined,
-                      }))
-                    }
-                    className="field-control mt-3"
+        {/* STEP 2: COLUMN MAPPING */}
+        {step === 2 && (
+          <StepSection
+            number="2"
+            title="تحديد وربط أعمدة ملف Excel بالحقول المقابلة"
+            description="قم بربط كل عمود تم اكتشافه في ملفك بالحقل الصحيح في نظام Humanity. يمكنك استخدام ميزة الربط التلقائي الذكي."
+          >
+            {headers.length === 0 ? (
+              <EmptyState title="لا توجد أعمدة متوفرة" description="الرجاء العودة خطوة للخلف ورفع ملف excel صالح." />
+            ) : (
+              <div className="space-y-4">
+                <div className="flex justify-between items-center flex-wrap gap-2">
+                  <span className="text-xs text-[var(--text-muted)]">اسم الملف: <strong className="text-white">{fileName}</strong> • يحتوي على {rows.length} صفًا.</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      let auto: Record<string, string> = {};
+                      if (selectedTarget === "medicines") auto = suggestMedicineImportMapping(headers);
+                      else if (selectedTarget === "prisoners") auto = suggestPrisonerImportMapping(headers);
+                      else auto = suggestPatientImportMapping(headers);
+                      setMapping(auto);
+                      toast.success("ربط تلقائي", "تم مطابقة وتعبئة الحقول المقترحة تلقائيًا.");
+                    }}
+                    className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-1)] hover:border-[var(--accent)] px-3 py-1.5 text-xs font-black transition"
                   >
-                    <option value="">بدون ربط</option>
-                    {headers.map((header) => (
-                      <option key={`${field.key}-${header}`} value={header}>
-                        {header}
-                      </option>
-                    ))}
-                  </select>
+                    تعبئة مطابقة تلقائية ذكية ✨
+                  </button>
                 </div>
+
+                <div className="grid gap-3 md:grid-cols-2">
+                  {currentFields.map((field) => (
+                    <div key={field.key} className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <h3 className="text-sm font-black text-white">
+                            {field.label} {field.required ? <span className="text-amber-300">*</span> : null}
+                          </h3>
+                          <p className="mt-1 text-xs leading-6 text-[var(--text-muted)]">{field.description}</p>
+                        </div>
+                      </div>
+                      <select
+                        value={mapping[field.key] ?? ""}
+                        onChange={(event) =>
+                          setMapping((current) => ({
+                            ...current,
+                            [field.key]: event.target.value || "",
+                          }))
+                        }
+                        className="field-control mt-3"
+                      >
+                        <option value="">بدون ربط (تجاهل)</option>
+                        {headers.map((header) => (
+                          <option key={`${field.key}-${header}`} value={header}>
+                            {header}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-4 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handlePreview()}
+                    disabled={previewLoading || !canPreview}
+                    className="rounded-xl bg-[var(--accent)] px-5 py-2.5 text-sm font-black text-slate-950 shadow-md active:scale-[0.99] disabled:opacity-50 transition"
+                  >
+                    {previewLoading ? "جارٍ التحقق جافًا..." : "الفحص والمعاينة (Dry Run) 🚀"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2.5 text-sm font-bold transition"
+                  >
+                    السابق
+                  </button>
+                </div>
+              </div>
+            )}
+          </StepSection>
+        )}
+
+        {/* STEP 3: PREVIEW & DRY RUN VALIDATION */}
+        {step === 3 && preview && (
+          <StepSection
+            number="3"
+            title="نتائج الفحص التلقائي والتحقق الجاف"
+            description="في هذه الخطوة يمكنك معاينة البيانات قبل الحفظ الفعلي. تم كشف السجلات الصالحة، السجلات المكررة، والأخطاء بدقة."
+          >
+            <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+              <SummaryCard label="إجمالي الصفوف" value={String(preview.summary.totalRows)} />
+              <SummaryCard label="سجلات صالحة" value={String(preview.summary.validRows)} accent="cyan" />
+              <SummaryCard label="مكررة محتملة" value={String(preview.summary.duplicateRows)} accent="gold" />
+              <SummaryCard label="غير صالحة (أخطاء)" value={String(preview.summary.invalidRows)} accent="rose" />
+            </div>
+
+            {/* Error logs */}
+            {rejectedRows.length > 0 && (
+              <div className="rounded-[1.35rem] border border-amber-500/20 bg-amber-500/5 p-4 space-y-2">
+                <h3 className="text-sm font-black text-amber-300">تنبيهات الأخطاء والتكرار</h3>
+                <div className="max-h-[160px] overflow-y-auto space-y-2 text-xs">
+                  {rejectedRows.map((row: any) => (
+                    <div key={`reject-${row.rowNumber}`} className="flex items-start gap-2 border-b border-[var(--border-color)]/30 pb-2">
+                      <span className="rounded bg-[var(--surface-1)] px-1.5 py-0.5 text-[var(--accent)] font-bold">صف {row.rowNumber}</span>
+                      <p className="text-[var(--text-muted)] leading-5">
+                        {row.errors.join(" • ") || row.duplicates.map((d: any) => d.message).join(" • ")}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Detailed Preview Table */}
+            <div className="overflow-x-auto rounded-[1.35rem] border border-[var(--border-color)] bg-[var(--surface-2)] hidden lg:block">
+              <table className="min-w-[920px] w-full text-right text-sm">
+                <thead className="bg-[var(--surface-1)] text-[var(--text-muted)]">
+                  <tr>
+                    <th className="px-4 py-3">رقم الصف</th>
+                    <th className="px-4 py-3">اسم السجل</th>
+                    <th className="px-4 py-3">حالة الصف</th>
+                    <th className="px-4 py-3">التفاصيل والأخطاء</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {preview.rows.slice(0, 100).map((row: any) => (
+                    <tr key={row.rowNumber} className="border-t border-[var(--border-color)] align-top hover:bg-white/5">
+                      <td className="px-4 py-3 font-black text-white">{row.rowNumber}</td>
+                      <td className="px-4 py-3 font-medium">{row.mapped.fullName || row.mapped.name || "-"}</td>
+                      <td className="px-4 py-3">
+                        <StatusPill label={translateStatus(row.status)} tone={row.status} />
+                      </td>
+                      <td className="px-4 py-3 text-xs leading-6 text-[var(--text-muted)]">
+                        {row.errors.join(" | ") || row.duplicates.map((item: any) => item.message).join(" | ") || "جاهز وآمن للاستيراد"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {preview.rows.length > 100 && (
+                <p className="p-3.5 text-center text-xs text-[var(--text-muted)] border-t border-[var(--border-color)]">تتم معاينة أول 100 صف فقط للتصفح السريع.</p>
+              )}
+            </div>
+
+            {/* Mobile View */}
+            <div className="grid gap-2 lg:hidden">
+              {preview.rows.slice(0, 30).map((row: any) => (
+                <MobileListCard
+                  key={row.rowNumber}
+                  title={row.mapped.fullName || row.mapped.name || `صف ${row.rowNumber}`}
+                  subtitle={`الصف ${row.rowNumber}`}
+                  meta={<StatusPill label={translateStatus(row.status)} tone={row.status} />}
+                  details={
+                    <div className="space-y-1 text-xs text-[var(--text-muted)]">
+                      {row.errors.length > 0 && <p className="text-rose-300">{row.errors.join(" | ")}</p>}
+                      {row.duplicates.length > 0 && <p className="text-amber-300">{row.duplicates.map((d: any) => d.message).join(" | ")}</p>}
+                    </div>
+                  }
+                />
               ))}
             </div>
-          )}
-        </StepSection>
 
-        <StepSection number="4" title="معاينة البيانات" description="المعاينة لا تحفظ شيئًا، لكنها تتحقق من الحقول المطلوبة وتبحث عن التكرارات المحتملة.">
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => void handlePreview()}
-              disabled={rows.length === 0 || previewLoading || !canPreview}
-              className="rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-black text-slate-950 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {previewLoading ? "جارٍ إنشاء المعاينة..." : "إنشاء المعاينة"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setMapping(suggestPatientImportMapping(headers))}
-              disabled={headers.length === 0}
-              className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2 text-sm font-black disabled:opacity-50"
-            >
-              تعبئة الربط التلقائي
-            </button>
-          </div>
-
-          {preview ? (
+            {/* Execution action inputs */}
             <div className="mt-4 space-y-4">
-              <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
-                <SummaryCard label="إجمالي الصفوف" value={String(preview.summary.totalRows)} />
-                <SummaryCard label="صالحة" value={String(preview.summary.validRows)} accent="cyan" />
-                <SummaryCard label="مكررة" value={String(preview.summary.duplicateRows)} accent="gold" />
-                <SummaryCard label="غير صالحة" value={String(preview.summary.invalidRows)} accent="rose" />
-              </div>
+              <label className="flex items-center gap-3 rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm font-bold">
+                <input
+                  type="checkbox"
+                  checked={skipDuplicates}
+                  onChange={(event) => setSkipDuplicates(event.target.checked)}
+                  className="h-4 w-4"
+                />
+                تخطي السجلات المكررة تلقائيًا لمنع تلف السجلات القائمة
+              </label>
 
-              <div className="hidden overflow-x-auto rounded-[1.35rem] border border-[var(--border-color)] bg-[var(--surface-2)] lg:block">
-                <table className="min-w-[920px] w-full text-right text-sm">
-                  <thead className="bg-[var(--surface-1)] text-[var(--text-muted)]">
-                    <tr>
-                      <th className="px-4 py-3">الصف</th>
-                      <th className="px-4 py-3">الاسم</th>
-                      <th className="px-4 py-3">الهاتف</th>
-                      <th className="px-4 py-3">المدينة</th>
-                      <th className="px-4 py-3">الحالة</th>
-                      <th className="px-4 py-3">الملاحظات</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {preview.rows.map((row) => (
-                      <tr key={row.rowNumber} className="border-t border-[var(--border-color)] align-top">
-                        <td className="px-4 py-3 font-black text-white">{row.rowNumber}</td>
-                        <td className="px-4 py-3">{row.mapped.fullName || "-"}</td>
-                        <td className="px-4 py-3">{row.mapped.phone || "-"}</td>
-                        <td className="px-4 py-3">{row.mapped.city || "-"}</td>
-                        <td className="px-4 py-3">
-                          <StatusPill label={translateStatus(row.status)} tone={row.status} />
-                        </td>
-                        <td className="px-4 py-3 text-xs leading-6 text-[var(--text-muted)]">
-                          {row.errors.join(" | ") || row.duplicates.map((item) => item.message).join(" | ") || "جاهز"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="grid gap-2 lg:hidden">
-                {preview.rows.map((row) => (
-                  <MobileListCard
-                    key={row.rowNumber}
-                    title={row.mapped.fullName || `صف ${row.rowNumber}`}
-                    subtitle={row.mapped.phone || row.mapped.city || "بدون هاتف"}
-                    meta={`الصف ${row.rowNumber}`}
-                    statusBadge={<StatusPill label={translateStatus(row.status)} tone={row.status} />}
-                    details={
-                      <div className="space-y-2 text-xs text-[var(--text-muted)]">
-                        <p>المدينة: {row.mapped.city || "-"}</p>
-                        <p>العمر: {row.mapped.age ?? "-"}</p>
-                        {row.errors.length > 0 ? <p className="text-rose-300">{row.errors.join(" | ")}</p> : null}
-                        {row.duplicates.length > 0 ? (
-                          <p className="text-amber-300">{row.duplicates.map((item) => item.message).join(" | ")}</p>
-                        ) : null}
-                      </div>
-                    }
-                  />
-                ))}
+              <div className="flex gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => void handleCommit()}
+                  disabled={preview.summary.validRows === 0 || commitLoading || !canCommit || !skipDuplicates}
+                  className="rounded-xl bg-[var(--accent)] px-5 py-2.5 text-sm font-black text-slate-950 shadow-md transition active:scale-[0.99] disabled:opacity-50"
+                >
+                  اعتماد استيراد السجلات الصالحة ({preview.summary.validRows} سجل) 💾
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportRejected}
+                  disabled={rejectedRows.length === 0}
+                  className="rounded-xl border border-rose-500/20 bg-rose-500/5 text-rose-300 hover:bg-rose-500 hover:text-white px-4 py-2.5 text-sm font-bold transition"
+                >
+                  تصدير صفوف الأخطاء المرفوضة 📥
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStep(2)}
+                  className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2.5 text-sm font-bold transition"
+                >
+                  تعديل الربط
+                </button>
               </div>
             </div>
-          ) : null}
-        </StepSection>
+          </StepSection>
+        )}
 
-        <StepSection number="5" title="التكرارات والأخطاء" description="لن يتم دمج أي سجل تلقائيًا، وكل صف مكرر محتمل سيظهر هنا كتحذير فقط.">
-          {!preview ? (
-            <EmptyState title="لا توجد معاينة بعد" description="أنشئ المعاينة لعرض التكرارات والأخطاء المحتملة." />
-          ) : preview.summary.duplicateRows === 0 && preview.summary.invalidRows === 0 ? (
-            <EmptyState title="لا توجد تكرارات أو أخطاء" description="جميع الصفوف الحالية جاهزة للاستيراد الآمن." />
-          ) : (
-            <div className="space-y-3">
-              {preview.rows
-                .filter((row) => row.status !== "valid")
-                .map((row) => (
-                  <div key={`issues-${row.rowNumber}`} className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-sm font-black text-white">الصف {row.rowNumber}</h3>
-                      <StatusPill label={translateStatus(row.status)} tone={row.status} />
-                    </div>
-                    {row.errors.length > 0 ? (
-                      <p className="mt-3 text-xs leading-6 text-rose-300">{row.errors.join(" | ")}</p>
-                    ) : null}
-                    {row.duplicates.length > 0 ? (
-                      <p className="mt-3 text-xs leading-6 text-amber-300">
-                        {row.duplicates.map((item) => item.message).join(" | ")}
-                      </p>
-                    ) : null}
-                  </div>
-                ))}
-            </div>
-          )}
-        </StepSection>
+        {/* STEP 4: IMPORT PROGRESS CHUNK */}
+        {step === 4 && (
+          <StepSection
+            number="4"
+            title="معالجة البيانات وتقسيمها إلى دفعات آمنة"
+            description="نظام الدفعات يعمل الآن على حفظ السجلات في قاعدة البيانات على شكل دفعات صغيرة منعا لحدوث تجميد أو انتهاء وقت الجلسة."
+          >
+            <div className="rounded-[1.35rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-6 space-y-4 text-center">
+              <LoadingBlock label="جارٍ معالجة وتخزين السجلات الصالحة..." />
 
-        <StepSection number="6" title="اعتماد الاستيراد" description="لن يتم حفظ إلا الصفوف الصالحة فقط، مع تخطي أي صف مكرر محتمل أو غير مكتمل.">
-          <div className="space-y-3">
-            <label className="flex items-center gap-3 rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-3 text-sm font-bold">
-              <input
-                type="checkbox"
-                checked={skipDuplicates}
-                onChange={(event) => setSkipDuplicates(event.target.checked)}
-                className="h-4 w-4"
-              />
-              تخطي الصفوف المكررة المحتملة وعدم استيرادها
-            </label>
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => void handleCommit()}
-                disabled={!preview || preview.summary.validRows === 0 || commitLoading || !canCommit || !skipDuplicates}
-                className="rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-black text-slate-950 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {commitLoading ? "جارٍ اعتماد الاستيراد..." : "اعتماد الاستيراد"}
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleExportRejected()}
-                disabled={rejectedRows.length === 0}
-                className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2 text-sm font-black disabled:opacity-50"
-              >
-                تصدير الصفوف المرفوضة
-              </button>
-            </div>
-          </div>
-        </StepSection>
-
-        <StepSection number="7" title="نتيجة الاستيراد" description="ملخص العملية الحالية فقط دون أي حذف أو دمج أو تعديل على السجلات الموجودة مسبقًا.">
-          {!result ? (
-            <EmptyState title="لا توجد نتيجة بعد" description="بعد اعتماد الاستيراد سيظهر هنا ملخص الصفوف التي تم حفظها أو تخطيها." />
-          ) : (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-2 xl:grid-cols-5">
-                <SummaryCard label="إجمالي الصفوف" value={String(result.totalRows)} />
-                <SummaryCard label="تم استيرادها" value={String(result.importedRows)} accent="cyan" />
-                <SummaryCard label="تم تخطيها" value={String(result.skippedRows)} accent="gold" />
-                <SummaryCard label="فشلت" value={String(result.failedRows)} accent="rose" />
-                <SummaryCard label="مكررة" value={String(result.duplicateRows)} accent="gold" />
-              </div>
-
-              {result.errors.length > 0 ? (
-                <div className="rounded-[1.35rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
-                  <h3 className="text-sm font-black text-white">الأخطاء المسجلة</h3>
-                  <div className="mt-3 space-y-2">
-                    {result.errors.map((item) => (
-                      <p key={`${item.rowNumber}-${item.message}`} className="text-xs leading-6 text-rose-300">
-                        الصف {item.rowNumber}: {item.message}
-                      </p>
-                    ))}
-                  </div>
+              <div className="space-y-1">
+                <div className="flex justify-between items-center text-xs font-black text-[var(--accent)]">
+                  <span>نسبة الإنجاز: {progress}%</span>
+                  <span>معالجة 50 صف بكل دفعة</span>
                 </div>
-              ) : null}
+                <div className="w-full bg-[var(--surface-1)] h-3 rounded-full overflow-hidden border border-[var(--border-color)]">
+                  <div
+                    className="bg-[var(--accent)] h-full transition-all duration-300"
+                    style={{ width: `${progress}%` }}
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-[var(--text-muted)]">الرجاء عدم إغلاق المتصفح أو إنهاء الجلسة أثناء كتابة السجلات.</p>
             </div>
-          )}
-        </StepSection>
+          </StepSection>
+        )}
+
+        {/* STEP 5: SUMMARY REPORT */}
+        {step === 5 && result && (
+          <StepSection
+            number="5"
+            title="اكتمل معالج الاستيراد بنجاح"
+            description="تم حفظ وتوثيق عملية الاستيراد كدفعة معتمدة ومؤرشفة في سجلات النظام وسجلات الرقابة والتدقيق (Audit Log)."
+          >
+            <div className="rounded-[1.35rem] border border-cyan-500/20 bg-cyan-500/5 p-4 text-center space-y-2">
+              <span className="text-3xl">🎉</span>
+              <h3 className="text-sm font-black text-cyan-300">تمت العملية بنجاح!</h3>
+              <p className="text-xs text-[var(--text-muted)]">تم توليد وحفظ رقم الدفعة المرجعية للاستيراد كمعرف موثق.</p>
+              <div className="inline-block px-3 py-1 rounded bg-[var(--surface-1)] border border-[var(--border-color)] text-[var(--accent)] text-xs font-black mt-2">
+                الدفعة المرجعية المعتمدة: #{result.batchId}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 xl:grid-cols-5">
+              <SummaryCard label="إجمالي الصفوف المستلمة" value={String(result.totalRows)} />
+              <SummaryCard label="تم استيرادها وحفظها" value={String(result.importedRows)} accent="cyan" />
+              <SummaryCard label="تم تخطيها (تكرار)" value={String(result.skippedRows)} accent="gold" />
+              <SummaryCard label="مرفوضة (أخطاء)" value={String(result.failedRows)} accent="rose" />
+              <SummaryCard label="إجمالي التكرار" value={String(result.duplicateRows)} accent="gold" />
+            </div>
+
+            <div className="rounded-[1.35rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4 space-y-2">
+              <h3 className="text-sm font-black text-white">أرشفة سجلات التدقيق والرقابة (Audit System)</h3>
+              <p className="text-xs text-[var(--text-muted)] leading-5">
+                تم ربط جميع السجلات المستوردة بالرقم المرجعي للدُفعة <strong className="text-white">#{result.batchId}</strong>. يمكنك في أي وقت تعقب السجلات المدخلة في لوحة تحكم التقارير أو القيام بعملية تراجع آمنة عند الحاجة. كما تم قيد هذه العملية باسم المستخدم الحالي كإجراء تدقيقي صارم.
+              </p>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={handleReset}
+                className="rounded-xl bg-[var(--accent)] px-5 py-2.5 text-sm font-black text-slate-950 shadow-md transition active:scale-[0.99]"
+              >
+                استيراد ملف جديد 🔄
+              </button>
+              <Link
+                href={selectedTarget === "patients" ? "/patients" : selectedTarget === "medicines" ? "/pharmacy" : "/prisoners" as any}
+                className="rounded-xl border border-[var(--border-color)] bg-[var(--surface-2)] px-4 py-2.5 text-sm font-bold text-center flex items-center transition"
+              >
+                الذهاب للوحة العرض
+              </Link>
+            </div>
+          </StepSection>
+        )}
       </div>
     </ProtectedPage>
   );
@@ -554,11 +695,9 @@ export default function ImportSettingsPage() {
 
 function normalizeSourceRow(row: Record<string, unknown>, headers: string[]) {
   const normalized: ImportSourceRow = {};
-
   headers.forEach((header) => {
     normalized[header] = normalizeCellValue(row[header]);
   });
-
   return normalized;
 }
 
@@ -614,10 +753,10 @@ function SummaryCard({
     accent === "cyan"
       ? "text-cyan-300"
       : accent === "gold"
-        ? "text-amber-300"
-        : accent === "rose"
-          ? "text-rose-300"
-          : "text-white";
+      ? "text-amber-300"
+      : accent === "rose"
+      ? "text-rose-300"
+      : "text-white";
 
   return (
     <div className="rounded-[1.2rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-3">
@@ -640,10 +779,10 @@ function StatusPill({
     tone === "valid" || active
       ? "border-cyan-500/20 bg-cyan-500/10 text-cyan-300"
       : tone === "duplicate"
-        ? "border-amber-500/20 bg-amber-500/10 text-amber-300"
-        : tone === "invalid"
-          ? "border-rose-500/20 bg-rose-500/10 text-rose-300"
-          : "border-[var(--border-color)] bg-[var(--surface-1)] text-[var(--text-muted)]";
+      ? "border-amber-500/20 bg-amber-500/10 text-amber-300"
+      : tone === "invalid"
+      ? "border-rose-500/20 bg-rose-500/10 text-rose-300"
+      : "border-[var(--border-color)] bg-[var(--surface-1)] text-[var(--text-muted)]";
 
   return <span className={`rounded-full border px-2.5 py-1 text-[10px] font-black ${toneClass}`}>{label}</span>;
 }

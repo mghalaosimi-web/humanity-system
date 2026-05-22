@@ -75,6 +75,9 @@ model User {
   // WebAuthn relations
   webAuthnCredentials WebAuthnCredential[]
   webAuthnChallenges  WebAuthnChallenge[]
+
+  // Import batch relations
+  importBatches       ImportBatch[]           @relation("ImportBatchImportedBy")
 }
 
 model Session {
@@ -160,13 +163,17 @@ model Prisoner {
   approvedAmount  Float    @default(0)
   usedAmount      Float    @default(0)
   notes           String   @default("")
+  importBatchId   Int?
   createdAt       DateTime @default(now())
 
+  importBatch     ImportBatch? @relation("ImportBatchPrisoners", fields: [importBatchId], references: [id], onDelete: SetNull)
   cases           PrisonerCase[]
   transactions    PrisonerTransaction[]
   attachments     PrisonerAttachment[]
   logs            PrisonerLog[]
   contributions   SupporterContribution[]
+
+  @@index([importBatchId])
 }
 
 model PharmacyRecord {
@@ -480,12 +487,16 @@ model Patient {
   companionPhone  String?
   notes           String?
   createdById     Int?
+  importBatchId   Int?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  createdBy       User?    @relation("PatientCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy       User?        @relation("PatientCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  importBatch     ImportBatch? @relation("ImportBatchPatients", fields: [importBatchId], references: [id], onDelete: SetNull)
   cases           PatientCase[]
   prescriptions   Prescription[]
+
+  @@index([importBatchId])
 }
 
 model Disease {
@@ -651,13 +662,17 @@ model Medicine {
   supplier        String?
   notes           String?
   active          Boolean  @default(true)
+  importBatchId   Int?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
+  importBatch       ImportBatch? @relation("ImportBatchMedicines", fields: [importBatchId], references: [id], onDelete: SetNull)
   prescriptionItems PrescriptionItem[]
   stockMovements    PharmacyStockMovement[]
   externalDispenses ExternalTreatmentDispense[]
   directDispenses   DirectPharmacyDispense[]
+
+  @@index([importBatchId])
 }
 
 model Prescription {
@@ -1114,3 +1129,25 @@ model WebAuthnChallenge {
   @@index([userId])
 }
 
+// Import Batch Tracking
+model ImportBatch {
+  id             Int      @id @default(autoincrement())
+  moduleName     String
+  totalRecords   Int      @default(0)
+  successCount   Int      @default(0)
+  failedCount    Int      @default(0)
+  skippedCount   Int      @default(0)
+  importedById   Int?
+  status         String   @default("pending")
+  notes          String?
+  createdAt      DateTime @default(now())
+
+  importedBy     User?     @relation("ImportBatchImportedBy", fields: [importedById], references: [id], onDelete: SetNull)
+  patients       Patient[] @relation("ImportBatchPatients")
+  medicines      Medicine[] @relation("ImportBatchMedicines")
+  prisoners      Prisoner[] @relation("ImportBatchPrisoners")
+
+  @@index([importedById])
+  @@index([moduleName])
+  @@index([status])
+}

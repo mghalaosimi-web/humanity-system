@@ -1,0 +1,295 @@
+import { NextRequest, NextResponse } from "next/server";
+import { jsonUtf8 } from "@/lib/api-response";
+import { requireApiAccess } from "@/lib/guards";
+import { prisma } from "@/lib/prisma";
+import { createAuditLog } from "@/lib/audit-server";
+import * as XLSX from "xlsx";
+
+import { buildPatientImportPreview } from "@/lib/patient-import";
+import { buildMedicineImportPreview } from "@/lib/medicine-import";
+import { buildPrisonerImportPreview } from "@/lib/prisoner-import";
+
+export const runtime = "nodejs";
+
+const CHUNK_SIZE = 50;
+
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ module: string; action: string }> }
+) {
+  const { module, action } = await params;
+
+  // 1. Enforce RBAC security
+  const settingsAccess = await requireApiAccess(request, "settings", action === "execute" ? "update" : "read").catch(() => null);
+  if (settingsAccess instanceof NextResponse) {
+    return settingsAccess;
+  }
+
+  // Map module to required domain permission
+  const domainMap: Record<string, string> = {
+    patients: "patients",
+    medicines: "pharmacy",
+    prisoners: "prisoners"
+  };
+
+  const domain = domainMap[module];
+  if (!domain) {
+    return jsonUtf8({ error: "اسم الوحدة غير صالح." }, { status: 400 });
+  }
+
+  const domainAccess = await requireApiAccess(request, domain as any, action === "execute" ? "create" : "read").catch(() => null);
+  if (domainAccess instanceof NextResponse || !domainAccess) {
+    return domainAccess instanceof NextResponse ? domainAccess : jsonUtf8({ error: "غير مصرح." }, { status: 403 });
+  }
+
+  try {
+    // Action 1: Upload (Parse Excel/CSV file)
+    if (action === "upload") {
+      const formData = await request.formData();
+      const file = formData.get("file") as Blob | null;
+
+      if (!file) {
+        return jsonUtf8({ error: "لم يتم رفع أي ملف." }, { status: 400 });
+      }
+
+      const bytes = await file.arrayBuffer();
+      const wb = XLSX.read(bytes, { type: "array" });
+      const firstSheetName = wb.SheetNames[0];
+
+      if (!firstSheetName) {
+        return jsonUtf8({ error: "ملف Excel لا يحتوي على أي ورقة عمل." }, { status: 400 });
+      }
+
+      const ws = wb.Sheets[firstSheetName];
+      const headerMatrix = XLSX.utils.sheet_to_json<(string | number | null)[]>(ws, {
+        header: 1,
+        defval: "",
+        blankrows: false
+      });
+
+      const headers = (headerMatrix[0] ?? [])
+        .map((val) => String(val ?? "").trim())
+        .filter(Boolean);
+
+      if (headers.length === 0) {
+        return jsonUtf8({ error: "تعذر العثور على أعمدة واضحة في الصف الأول." }, { status: 400 });
+      }
+
+      const rows = XLSX.utils
+        .sheet_to_json<Record<string, any>>(ws, {
+          defval: "",
+          raw: false,
+          blankrows: false
+        })
+        .map((row) => {
+          const normalized: Record<string, string> = {};
+          headers.forEach((h) => {
+            const val = row[h];
+            normalized[h] = val === null || val === undefined ? "" : String(val).trim();
+          });
+          return normalized;
+        })
+        .filter((row) => Object.values(row).some((val) => val.trim().length > 0));
+
+      return jsonUtf8({ headers, rows });
+    }
+
+    // Action 2: Validate (Dry Run)
+    if (action === "validate") {
+      const body = await request.json();
+      const rows = Array.isArray(body.rows) ? body.rows : [];
+      const mapping = body.mapping ?? {};
+
+      if (rows.length === 0) {
+        return jsonUtf8({ error: "لا توجد صفوف صالحة للمعاينة." }, { status: 400 });
+      }
+
+      let preview;
+      if (module === "patients") {
+        preview = await buildPatientImportPreview({ rows, mapping });
+      } else if (module === "medicines") {
+        preview = await buildMedicineImportPreview({ rows, mapping });
+      } else if (module === "prisoners") {
+        preview = await buildPrisonerImportPreview({ rows, mapping });
+      }
+
+      return jsonUtf8(preview);
+    }
+
+    // Action 3: Execute (Chunked Commit to DB)
+    if (action === "execute") {
+      const body = await request.json();
+      const rows = Array.isArray(body.rows) ? body.rows : [];
+      const mapping = body.mapping ?? {};
+      const skipDuplicates = body.skipDuplicates !== false;
+
+      if (rows.length === 0) {
+        return jsonUtf8({ error: "لا توجد صفوف جاهزة للاعتماد." }, { status: 400 });
+      }
+
+      // Generate preview to do dry-run filtering and duplicate detection
+      let preview;
+      if (module === "patients") {
+        preview = await buildPatientImportPreview({ rows, mapping });
+      } else if (module === "medicines") {
+        preview = await buildMedicineImportPreview({ rows, mapping });
+      } else if (module === "prisoners") {
+        preview = await buildPrisonerImportPreview({ rows, mapping });
+      }
+
+      if (!preview) {
+        return jsonUtf8({ error: "تعذر توليد المعاينة للاستيراد." }, { status: 500 });
+      }
+
+      // Create tracking ImportBatch record
+      const batch = await prisma.importBatch.create({
+        data: {
+          moduleName: module,
+          totalRecords: preview.summary.totalRows,
+          status: "running",
+          importedById: domainAccess.id
+        }
+      });
+
+      const result = {
+        target: module,
+        batchId: batch.id,
+        totalRows: preview.summary.totalRows,
+        importedRows: 0,
+        skippedRows: 0,
+        failedRows: 0,
+        duplicateRows: preview.summary.duplicateRows,
+        errors: [] as { rowNumber: number; message: string }[]
+      };
+
+      const validRows = preview.rows.filter((row) => row.status === "valid");
+      const duplicateRows = preview.rows.filter((row) => row.status === "duplicate");
+      const invalidRows = preview.rows.filter((row) => row.status === "invalid");
+
+      // Handle invalid rows
+      for (const row of invalidRows) {
+        result.failedRows += 1;
+        result.errors.push({
+          rowNumber: row.rowNumber,
+          message: row.errors.join(" | ")
+        });
+      }
+
+      // Handle duplicate rows
+      for (const row of duplicateRows) {
+        result.skippedRows += 1;
+        if (!skipDuplicates) {
+          result.errors.push({
+            rowNumber: row.rowNumber,
+            message: "تم تخطي الصف لأنه يحتوي على تكرار محتمل."
+          });
+        }
+      }
+
+      // Process valid rows in chunks
+      for (let i = 0; i < validRows.length; i += CHUNK_SIZE) {
+        const chunk = validRows.slice(i, i + CHUNK_SIZE);
+
+        for (const row of chunk) {
+          try {
+            const mapped = row.mapped as any;
+            if (module === "patients") {
+              await prisma.patient.create({
+                data: {
+                  fullName: mapped.fullName,
+                  phone: mapped.phone,
+                  age: mapped.age,
+                  gender: mapped.gender,
+                  city: mapped.city,
+                  notes: mapped.notes,
+                  createdById: domainAccess.id,
+                  importBatchId: batch.id,
+                  ...(mapped.createdAt ? { createdAt: new Date(mapped.createdAt) } : {})
+                }
+              });
+            } else if (module === "medicines") {
+              await prisma.medicine.create({
+                data: {
+                  name: mapped.name,
+                  category: mapped.category,
+                  unit: mapped.unit,
+                  defaultPrice: mapped.defaultPrice,
+                  stockQuantity: mapped.stockQuantity,
+                  minStockAlert: mapped.minStockAlert,
+                  supplier: mapped.supplier,
+                  notes: mapped.notes,
+                  importBatchId: batch.id
+                }
+              });
+            } else if (module === "prisoners") {
+              await prisma.prisoner.create({
+                data: {
+                  name: mapped.name,
+                  prisonerNumber: mapped.prisonerNumber,
+                  prisonName: mapped.prisonName,
+                  prisonCity: mapped.prisonCity,
+                  authority: mapped.authority,
+                  treatmentReason: mapped.treatmentReason,
+                  hospital: mapped.hospital,
+                  diagnosis: mapped.diagnosis,
+                  approvedType: mapped.approvedType,
+                  approvedAmount: mapped.approvedAmount,
+                  usedAmount: mapped.usedAmount,
+                  notes: mapped.notes,
+                  importBatchId: batch.id
+                }
+              });
+            }
+            result.importedRows += 1;
+          } catch (rowError) {
+            result.failedRows += 1;
+            result.errors.push({
+              rowNumber: row.rowNumber,
+              message: rowError instanceof Error ? rowError.message : "خطأ أثناء الحفظ في قاعدة البيانات."
+            });
+          }
+        }
+      }
+
+      // Finalize batch tracking status
+      const batchStatus = result.failedRows === 0 ? "completed" : "completed_with_errors";
+      await prisma.importBatch.update({
+        where: { id: batch.id },
+        data: {
+          successCount: result.importedRows,
+          failedCount: result.failedRows,
+          skippedCount: result.skippedRows,
+          status: batchStatus
+        }
+      });
+
+      // Audit Log
+      try {
+        const arNames: Record<string, string> = {
+          patients: "المرضى",
+          medicines: "الأدوية",
+          prisoners: "النزلاء"
+        };
+        await createAuditLog({
+          actor: { id: domainAccess.id, name: domainAccess.name, role: domainAccess.role },
+          action: "IMPORT_EXECUTE",
+          module: module,
+          entityType: "ImportBatch",
+          entityId: batch.id,
+          details: `استيراد ملف ${arNames[module] || module} بنجاح: تم حفظ ${result.importedRows} من أصل ${result.totalRows} صفوف (رقم الدفعة #${batch.id})`
+        });
+      } catch (e) {
+        // Ignored non-fatal error
+      }
+
+      return jsonUtf8(result);
+    }
+
+    return jsonUtf8({ error: "الإجراء غير صالح." }, { status: 400 });
+  } catch (error) {
+    return jsonUtf8(
+      { error: error instanceof Error ? error.message : "حدث خطأ في الخادم." },
+      { status: 500 }
+    );
+  }
+}
