@@ -12,6 +12,9 @@ import { canUserPerform } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
 import FinancialVoucher from "@/components/invoices/financial-voucher";
 import { usePrintSettings } from "@/hooks/use-print-settings";
+import { downloadExcelWorkbook, formatExportDate } from "@/lib/export";
+import ExportActions from "@/components/shared/export-actions";
+import { useToast } from "@/components/feedback/toast-provider";
 
 type FinanceSummaryPayload = {
   patients: {
@@ -138,6 +141,7 @@ const sectionFilters = [
 
 export default function FinancePage() {
   const { user } = useCurrentUser();
+  const toast = useToast();
   
   // Print & Voucher state
   const [selectedVoucher, setSelectedVoucher] = useState<any | null>(null);
@@ -163,6 +167,31 @@ export default function FinancePage() {
   const [expandedAccounts, setExpandedAccounts] = useState<Record<number, boolean>>({});
 
   const canExport = !!user && canUserPerform(user, "finance", "export");
+
+  const handleExportExcel = async () => {
+    if (!summary || summary.recentTransactions.length === 0) {
+      toast.error("تصدير فارغ", "لا توجد حركات مالية للتصدير.");
+      return;
+    }
+
+    const rows = summary.recentTransactions.map((t: any) => ({
+      "رقم المرجع": t.id,
+      "تاريخ الحركة": t.date ? formatExportDate(t.date) : "",
+      "المبلغ": t.amount,
+      "نوع السند": t.transactionType === "debit" || t.transactionType === "revenue" ? "سند قبض" : "سند صرف",
+      "القسم المالي": t.section === "patients" ? "المرضى" : t.section === "pharmacy" ? "الصيدلية" : t.section === "services" ? "الخدمات الطبية" : "عام",
+      "اسم الحساب": t.account?.name || "",
+      "رمز الحساب": t.account?.code || "",
+      "مركز التكلفة": t.costCenter?.name || "المركز العام",
+      "البيان والتفاصيل": t.notes || t.label || "",
+      "اسم المريض/الكيان": t.patientName || "عام",
+    }));
+
+    await downloadExcelWorkbook(`financial-transactions-${transactionFilter}.xlsx`, [
+      { name: "Transactions", rows }
+    ]);
+    toast.success("تم التصدير", "تم تصدير سجلات الحركة المالية بنجاح.");
+  };
 
   const loadSummary = useCallback(
     async (section = transactionFilter, page = transactionPage, force = false) => {
@@ -446,23 +475,30 @@ export default function FinancePage() {
                 </section>
 
                 <PanelCard title={TEXT.transactions}>
-                  <div className="mb-3 flex gap-2 overflow-x-auto compact-chip-row pb-1">
-                    {sectionFilters.map((filter) => (
-                      <button
-                        key={filter.id}
-                        onClick={() => {
-                          setTransactionFilter(filter.id);
-                          setTransactionPage(1);
-                        }}
-                        className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-black transition ${
-                          transactionFilter === filter.id
-                            ? "bg-[var(--accent)] text-slate-950"
-                            : "border border-[var(--border-color)] bg-[var(--surface-2)] text-[var(--text-soft)]"
-                        }`}
-                      >
-                        {filter.label}
-                      </button>
-                    ))}
+                  <div className="mb-3 flex items-center justify-between gap-4">
+                    <div className="flex gap-2 overflow-x-auto compact-chip-row pb-1">
+                      {sectionFilters.map((filter) => (
+                        <button
+                          key={filter.id}
+                          onClick={() => {
+                            setTransactionFilter(filter.id);
+                            setTransactionPage(1);
+                          }}
+                          className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-black transition ${
+                            transactionFilter === filter.id
+                              ? "bg-[var(--accent)] text-slate-950"
+                              : "border border-[var(--border-color)] bg-[var(--surface-2)] text-[var(--text-soft)]"
+                          }`}
+                        >
+                          {filter.label}
+                        </button>
+                      ))}
+                    </div>
+                    {canExport && (
+                      <div className="shrink-0">
+                        <ExportActions onExportExcel={handleExportExcel} excelLabel="تصدير السجل" />
+                      </div>
+                    )}
                   </div>
 
                   {summary.recentTransactions.length === 0 ? (

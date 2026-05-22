@@ -541,6 +541,16 @@ const REVENUE_ACCOUNT_MAP: Record<string, AccountConfig> = {
   },
 };
 
+const EMPLOYEES_ACCOUNT_ROOT: AccountConfig["root"] = {
+  code: "EXP-EMPLOYEES",
+  name: "مصروفات الموظفين",
+};
+
+const EMPLOYEE_ALLOWANCE_ACCOUNT: AccountConfig = {
+  root: EMPLOYEES_ACCOUNT_ROOT,
+  leaf: { code: "EXP-EMP-ALLOWANCE", name: "حساب بدلات ومستحقات الموظفين" },
+};
+
 export function normalizeSupplyType(type: string | null | undefined): "med" | "food" | "ops" | "other" {
   const value = (type || "").trim().toLowerCase();
   if (!value) return "other";
@@ -723,6 +733,97 @@ export async function createFinancialTransactionForSupporterContribution(
       details: `تم تسجيل قيد مزدوج متوازن لمساهمة الداعم بمبلغ ${input.amount} (مدين: ${cashAccount.code}، دائن: ${leaf.code}) للنزيل ${input.prisonerName || "غير محدد"}`,
       actor: input.actorId ? { id: input.actorId } : null,
       newValues: { amount: input.amount, supporterName: input.supporterName, prisonerName: input.prisonerName },
+    });
+  } catch (auditErr) {
+    console.error("Failed to log finance audit:", auditErr);
+  }
+
+  return db.financialTransaction.findUniqueOrThrow({
+    where: { id: debitTx.id },
+    include: {
+      account: true,
+      costCenter: true,
+    },
+  });
+}
+
+export async function createFinancialTransactionForEmployeeAllowance(
+  db: DbClient,
+  input: {
+    allowanceId: number;
+    amount: number;
+    employeeName: string;
+    actorId?: number | null;
+    notes?: string | null;
+  },
+) {
+  const existing = await db.financialTransaction.findFirst({
+    where: {
+      entityType: "employee_allowance",
+      entityId: input.allowanceId,
+    },
+    select: { id: true },
+  });
+
+  if (existing) {
+    return existing;
+  }
+
+  const { leaf } = await ensureAccountTree(db, EMPLOYEE_ALLOWANCE_ACCOUNT);
+
+  const costCenter = await db.costCenter.upsert({
+    where: { code: "CC-EMPLOYEES" },
+    update: {
+      name: "مركز تكلفة الموظفين",
+      description: "مركز تكلفة لجميع بدلات ورواتب ومصروفات الموظفين.",
+      isActive: true,
+    },
+    create: {
+      code: "CC-EMPLOYEES",
+      name: "مركز تكلفة الموظفين",
+      description: "مركز تكلفة لجميع بدلات ورواتب ومصروفات الموظفين.",
+      isActive: true,
+    },
+  });
+
+  const cashAccount = await ensureCashAccount(db);
+
+  // Balanced double-entry posting inside single transaction execution context
+  const debitTx = await db.financialTransaction.create({
+    data: {
+      transactionType: "expense", // Left side: Expense increase
+      amount: roundCurrency(input.amount),
+      notes: input.notes || `مصروف بدلات/مستحقات للموظف ${input.employeeName}`,
+      accountId: leaf.id,
+      costCenterId: costCenter.id,
+      entityType: "employee_allowance",
+      entityId: input.allowanceId,
+      createdById: input.actorId ?? null,
+    },
+  });
+
+  await db.financialTransaction.create({
+    data: {
+      transactionType: "credit", // Right side: Cash (Asset) decrease
+      amount: roundCurrency(input.amount),
+      notes: `${input.notes || `مصروف بدلات/مستحقات للموظف ${input.employeeName}`} - مصدر النقدية`,
+      accountId: cashAccount.id,
+      costCenterId: costCenter.id,
+      entityType: "employee_allowance",
+      entityId: input.allowanceId,
+      createdById: input.actorId ?? null,
+    },
+  });
+
+  try {
+    await createAuditLog({
+      action: "CREATE",
+      module: "finance",
+      entityType: "employee_allowance",
+      entityId: input.allowanceId,
+      details: `تم تسجيل قيد مزدوج متوازن لمصروف بدلات ومستحقات موظف بمبلغ ${input.amount} (مدين: ${leaf.code}، دائن: ${cashAccount.code}) للموظف ${input.employeeName}`,
+      actor: input.actorId ? { id: input.actorId } : null,
+      newValues: { amount: input.amount, employeeName: input.employeeName },
     });
   } catch (auditErr) {
     console.error("Failed to log finance audit:", auditErr);

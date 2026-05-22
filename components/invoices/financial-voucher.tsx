@@ -111,7 +111,12 @@ const FinancialVoucher = forwardRef<HTMLElement, FinancialVoucherProps>(function
   className = "",
   ...props
 }, ref) {
-  const isReceipt = transaction.transactionType === "CREDIT"; // CREDIT -> Receipt (قبض), DEBIT -> Payment (صرف)
+  const typeLower = (transaction.transactionType || "").toLowerCase();
+  const isReceipt =
+    typeLower === "debit" ||
+    typeLower === "revenue" ||
+    typeLower === "income" ||
+    transaction.entityType === "supporter_contribution";
   const voucherTitle = isReceipt ? "سند قبض مالي" : "سند صرف مالي";
   const voucherPrefix = isReceipt ? "REC" : "PAY";
   const formattedVoucherNumber = invoiceNumber || `${voucherPrefix}-${String(transaction.id).padStart(6, "0")}`;

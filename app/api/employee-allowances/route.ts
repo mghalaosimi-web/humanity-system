@@ -4,6 +4,7 @@ import { jsonUtf8 } from "@/lib/api-response";
 import { createAuditLog } from "@/lib/audit-server";
 import { getAuthenticatedUser } from "@/lib/guards";
 import { normalizeEmployeeAllowanceRecord } from "@/lib/employee-allowances";
+import { createFinancialTransactionForEmployeeAllowance } from "@/lib/finance-accounting";
 import { prisma } from "@/lib/prisma";
 import { createNotification } from "@/lib/services/notifications";
 import { actorHasAnyPermissionKey } from "@/lib/user-access";
@@ -282,6 +283,18 @@ export async function POST(request: NextRequest) {
         approvedBy: { select: { name: true } },
       },
     });
+
+    try {
+      await createFinancialTransactionForEmployeeAllowance(prisma, {
+        allowanceId: created.id,
+        amount: created.amount,
+        employeeName: employee.name,
+        actorId: access.actor.id,
+        notes: created.notes,
+      });
+    } catch (financeErr) {
+      console.error("Failed to create finance transaction for employee allowance:", financeErr);
+    }
 
     const month = receivedAt.getMonth() + 1;
     const year = receivedAt.getFullYear();

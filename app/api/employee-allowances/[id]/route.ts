@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { jsonUtf8 } from "@/lib/api-response";
 import { createAuditLog } from "@/lib/audit-server";
 import { normalizeEmployeeAllowanceRecord } from "@/lib/employee-allowances";
+import { updateFinancialTransactionForEntity, deleteFinancialTransactionForEntity } from "@/lib/finance-accounting";
 import { getAuthenticatedUser } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 import { actorHasAnyPermissionKey } from "@/lib/user-access";
@@ -83,6 +84,15 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       },
     });
 
+    try {
+      await updateFinancialTransactionForEntity(prisma, "employee_allowance", numericId, {
+        amount: updated.amount,
+        notes: updated.notes,
+      });
+    } catch (financeErr) {
+      console.error("Failed to update finance transaction for employee allowance:", financeErr);
+    }
+
     await createAuditLog({
       action: "EMPLOYEE_ALLOWANCE_UPDATED",
       module: "employeeAllowances",
@@ -114,6 +124,13 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
 
   try {
     await prisma.employeeAllowance.delete({ where: { id: numericId } });
+    
+    try {
+      await deleteFinancialTransactionForEntity(prisma, "employee_allowance", numericId);
+    } catch (financeErr) {
+      console.error("Failed to delete finance transaction for employee allowance:", financeErr);
+    }
+
     await createAuditLog({
       action: "EMPLOYEE_ALLOWANCE_DELETED",
       module: "employeeAllowances",
