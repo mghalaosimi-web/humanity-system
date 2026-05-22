@@ -7,6 +7,7 @@ import TopHeader from "@/components/layout/top-header";
 import { MobileBottomNav, MobileMenuSheet } from "@/components/layout/mobile-navigation";
 import { useCurrentUser } from "@/providers/current-user-provider";
 import { useToast } from "@/components/feedback/toast-provider";
+import CommandPalette from "@/components/search/command-palette";
 
 const SIDEBAR_STORAGE_KEY = "sidebarCollapsed";
 const LEGACY_SIDEBAR_STORAGE_KEY = "humanity-system.sidebar-collapsed";
@@ -80,6 +81,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           />
         </MobileMenuSheet>
       </div>
+
+      <CommandPalette />
     </div>
   );
 }
+

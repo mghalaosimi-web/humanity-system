@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { createAuditLog } from "@/lib/audit-server";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
@@ -164,7 +165,17 @@ export function mapServiceCategoryToCostCenter(category: string | null | undefin
 }
 
 async function ensureAccountTree(db: DbClient, config: AccountConfig) {
-  const type = config.root.code.startsWith("REV") ? "revenue" : "expense";
+  let type = "expense";
+  if (config.root.code.startsWith("REV")) {
+    type = "revenue";
+  } else if (config.root.code.startsWith("AST")) {
+    type = "asset";
+  } else if (config.root.code.startsWith("LIA")) {
+    type = "liability";
+  } else if (config.root.code.startsWith("EQT")) {
+    type = "equity";
+  }
+
   const root = await db.account.upsert({
     where: { code: config.root.code },
     update: {
@@ -206,6 +217,16 @@ async function ensureAccountTree(db: DbClient, config: AccountConfig) {
   });
 
   return { root, leaf };
+}
+
+const CASH_ACCOUNT_GEN: AccountConfig = {
+  root: { code: "AST-ASSETS", name: "الأصول" },
+  leaf: { code: "AST-CASH-GEN", name: "حساب الصندوق العام (النقدية)" },
+};
+
+async function ensureCashAccount(db: DbClient) {
+  const { leaf } = await ensureAccountTree(db, CASH_ACCOUNT_GEN);
+  return leaf;
 }
 
 export async function ensurePatientExpenseAccount(db: DbClient, category: string | null | undefined) {
@@ -270,10 +291,13 @@ export async function createFinancialTransactionForCaseExpense(
     ensurePatientCostCenter(db, input.category),
   ]);
 
-  return db.financialTransaction.create({
+  const cashAccount = await ensureCashAccount(db);
+
+  // Balanced double-entry posting inside single transaction execution context
+  const debitTx = await db.financialTransaction.create({
     data: {
-      transactionType: "expense",
-      amount: input.amount,
+      transactionType: "expense", // Left side: Expense increase
+      amount: roundCurrency(input.amount),
       notes: input.notes || `مصروف حالة علاجية #${input.caseId}`,
       accountId: account.id,
       costCenterId: costCenter.id,
@@ -281,6 +305,37 @@ export async function createFinancialTransactionForCaseExpense(
       entityId: input.expenseId,
       createdById: input.actorId ?? null,
     },
+  });
+
+  await db.financialTransaction.create({
+    data: {
+      transactionType: "credit", // Right side: Cash (Asset) decrease
+      amount: roundCurrency(input.amount),
+      notes: `${input.notes || `مصروف حالة علاجية #${input.caseId}`} - مصدر النقدية`,
+      accountId: cashAccount.id,
+      costCenterId: costCenter.id,
+      entityType: "patient_case_expense",
+      entityId: input.expenseId,
+      createdById: input.actorId ?? null,
+    },
+  });
+
+  try {
+    await createAuditLog({
+      action: "CREATE",
+      module: "finance",
+      entityType: "patient_case_expense",
+      entityId: input.expenseId,
+      details: `تم تسجيل قيد مزدوج متوازن لمصروف الحالة العلاجية #${input.caseId} بمبلغ ${input.amount} (مدين: ${account.code}، دائن: ${cashAccount.code})`,
+      actor: input.actorId ? { id: input.actorId } : null,
+      newValues: { amount: input.amount, category: input.category },
+    });
+  } catch (auditErr) {
+    console.error("Failed to log finance audit:", auditErr);
+  }
+
+  return db.financialTransaction.findUniqueOrThrow({
+    where: { id: debitTx.id },
     include: {
       account: true,
       costCenter: true,
@@ -327,10 +382,13 @@ export async function createFinancialTransactionForDirectPharmacyDispense(
     }),
   ]);
 
-  return db.financialTransaction.create({
+  const cashAccount = await ensureCashAccount(db);
+
+  // Balanced double-entry posting inside single transaction execution context
+  const debitTx = await db.financialTransaction.create({
     data: {
-      transactionType: "expense",
-      amount: input.amount,
+      transactionType: "expense", // Left side: Expense increase
+      amount: roundCurrency(input.amount),
       notes: input.notes || "صرف مباشر من الصيدلية",
       accountId: account.id,
       costCenterId: costCenter.id,
@@ -338,6 +396,37 @@ export async function createFinancialTransactionForDirectPharmacyDispense(
       entityId: input.dispenseId,
       createdById: input.actorId ?? null,
     },
+  });
+
+  await db.financialTransaction.create({
+    data: {
+      transactionType: "credit", // Right side: Cash (Asset) decrease
+      amount: roundCurrency(input.amount),
+      notes: `${input.notes || "صرف مباشر من الصيدلية"} - مصدر النقدية`,
+      accountId: cashAccount.id,
+      costCenterId: costCenter.id,
+      entityType: "direct_pharmacy_dispense",
+      entityId: input.dispenseId,
+      createdById: input.actorId ?? null,
+    },
+  });
+
+  try {
+    await createAuditLog({
+      action: "CREATE",
+      module: "finance",
+      entityType: "direct_pharmacy_dispense",
+      entityId: input.dispenseId,
+      details: `تم تسجيل قيد مزدوج متوازن لصرف الصيدلية المباشر بمبلغ ${input.amount} (مدين: ${account.code}، دائن: ${cashAccount.code})`,
+      actor: input.actorId ? { id: input.actorId } : null,
+      newValues: { amount: input.amount },
+    });
+  } catch (auditErr) {
+    console.error("Failed to log finance audit:", auditErr);
+  }
+
+  return db.financialTransaction.findUniqueOrThrow({
+    where: { id: debitTx.id },
     include: {
       account: true,
       costCenter: true,
@@ -503,9 +592,12 @@ export async function createFinancialTransactionForSupply(
     },
   });
 
-  return db.financialTransaction.create({
+  const cashAccount = await ensureCashAccount(db);
+
+  // Balanced double-entry posting inside single transaction execution context
+  const debitTx = await db.financialTransaction.create({
     data: {
-      transactionType: "expense",
+      transactionType: "expense", // Left side: Expense increase
       amount: roundCurrency(input.amount),
       notes: input.notes || `مصروف مستلزمات (${input.supplyType}) للمريض ${input.patientName}`,
       accountId: leaf.id,
@@ -514,6 +606,37 @@ export async function createFinancialTransactionForSupply(
       entityId: input.supplyId,
       createdById: input.actorId ?? null,
     },
+  });
+
+  await db.financialTransaction.create({
+    data: {
+      transactionType: "credit", // Right side: Cash (Asset) decrease
+      amount: roundCurrency(input.amount),
+      notes: `${input.notes || `مصروف مستلزمات (${input.supplyType}) للمريض ${input.patientName}`} - مصدر النقدية`,
+      accountId: cashAccount.id,
+      costCenterId: costCenter.id,
+      entityType: "supply",
+      entityId: input.supplyId,
+      createdById: input.actorId ?? null,
+    },
+  });
+
+  try {
+    await createAuditLog({
+      action: "CREATE",
+      module: "finance",
+      entityType: "supply",
+      entityId: input.supplyId,
+      details: `تم تسجيل قيد مزدوج متوازن لمصروف تموين/مستلزمات بمبلغ ${input.amount} (مدين: ${leaf.code}، دائن: ${cashAccount.code}) للمريض ${input.patientName}`,
+      actor: input.actorId ? { id: input.actorId } : null,
+      newValues: { amount: input.amount, supplyType: input.supplyType, patientName: input.patientName },
+    });
+  } catch (auditErr) {
+    console.error("Failed to log finance audit:", auditErr);
+  }
+
+  return db.financialTransaction.findUniqueOrThrow({
+    where: { id: debitTx.id },
     include: {
       account: true,
       costCenter: true,
@@ -562,17 +685,51 @@ export async function createFinancialTransactionForSupporterContribution(
     },
   });
 
-  return db.financialTransaction.create({
+  const cashAccount = await ensureCashAccount(db);
+
+  // Balanced double-entry posting inside single transaction execution context
+  const debitTx = await db.financialTransaction.create({
     data: {
-      transactionType: "revenue",
+      transactionType: "debit", // Left side: Cash (Asset) increase
       amount: roundCurrency(input.amount),
       notes: input.notes || `مساهمة من الداعم (${input.supporterName || "فاعل خير"}) للنزيل ${input.prisonerName || "غير محدد"}`,
+      accountId: cashAccount.id,
+      costCenterId: costCenter.id,
+      entityType: "supporter_contribution",
+      entityId: input.contributionId,
+      createdById: input.actorId ?? null,
+    },
+  });
+
+  await db.financialTransaction.create({
+    data: {
+      transactionType: "revenue", // Right side: Revenue increase
+      amount: roundCurrency(input.amount),
+      notes: `${input.notes || `مساهمة من الداعم (${input.supporterName || "فاعل خير"}) للنزيل ${input.prisonerName || "غير محدد"}`} - قيد الإيراد`,
       accountId: leaf.id,
       costCenterId: costCenter.id,
       entityType: "supporter_contribution",
       entityId: input.contributionId,
       createdById: input.actorId ?? null,
     },
+  });
+
+  try {
+    await createAuditLog({
+      action: "CREATE",
+      module: "finance",
+      entityType: "supporter_contribution",
+      entityId: input.contributionId,
+      details: `تم تسجيل قيد مزدوج متوازن لمساهمة الداعم بمبلغ ${input.amount} (مدين: ${cashAccount.code}، دائن: ${leaf.code}) للنزيل ${input.prisonerName || "غير محدد"}`,
+      actor: input.actorId ? { id: input.actorId } : null,
+      newValues: { amount: input.amount, supporterName: input.supporterName, prisonerName: input.prisonerName },
+    });
+  } catch (auditErr) {
+    console.error("Failed to log finance audit:", auditErr);
+  }
+
+  return db.financialTransaction.findUniqueOrThrow({
+    where: { id: debitTx.id },
     include: {
       account: true,
       costCenter: true,
@@ -589,19 +746,44 @@ export async function updateFinancialTransactionForEntity(
     notes?: string;
   },
 ) {
-  const existing = await db.financialTransaction.findFirst({
+  const txs = await db.financialTransaction.findMany({
     where: { entityType, entityId },
-    select: { id: true },
+    select: { id: true, transactionType: true },
   });
 
-  if (existing) {
-    return db.financialTransaction.update({
-      where: { id: existing.id },
-      data: {
-        amount: updates.amount !== undefined ? roundCurrency(updates.amount) : undefined,
-        notes: updates.notes,
-      },
+  if (txs.length > 0) {
+    const promises = txs.map((tx) => {
+      let suffix = "";
+      if (tx.transactionType === "credit" && updates.notes) {
+        suffix = " - مصدر النقدية";
+      } else if (tx.transactionType === "revenue" && updates.notes) {
+        suffix = " - قيد الإيراد";
+      }
+      return db.financialTransaction.update({
+        where: { id: tx.id },
+        data: {
+          amount: updates.amount !== undefined ? roundCurrency(updates.amount) : undefined,
+          notes: updates.notes ? updates.notes + suffix : undefined,
+        },
+      });
     });
+
+    const results = await Promise.all(promises);
+
+    try {
+      await createAuditLog({
+        action: "UPDATE",
+        module: "finance",
+        entityType,
+        entityId,
+        details: `تم تحديث القيد المزدوج للكيان ${entityType} #${entityId} بمبلغ جديد ${updates.amount ?? "غير محدد"}`,
+        newValues: updates,
+      });
+    } catch (auditErr) {
+      console.error("Failed to log update finance audit:", auditErr);
+    }
+
+    return results[0];
   }
 }
 
@@ -610,14 +792,28 @@ export async function deleteFinancialTransactionForEntity(
   entityType: string,
   entityId: number,
 ) {
-  const existing = await db.financialTransaction.findFirst({
+  const txs = await db.financialTransaction.findMany({
     where: { entityType, entityId },
     select: { id: true },
   });
 
-  if (existing) {
-    return db.financialTransaction.delete({
-      where: { id: existing.id },
+  if (txs.length > 0) {
+    await db.financialTransaction.deleteMany({
+      where: {
+        id: { in: txs.map((tx) => tx.id) },
+      },
     });
+
+    try {
+      await createAuditLog({
+        action: "DELETE",
+        module: "finance",
+        entityType,
+        entityId,
+        details: `تم حذف القيد المزدوج للكيان ${entityType} #${entityId}`,
+      });
+    } catch (auditErr) {
+      console.error("Failed to log delete finance audit:", auditErr);
+    }
   }
 }

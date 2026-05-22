@@ -83,6 +83,10 @@ export async function GET(request: NextRequest) {
       externalDispenseAggregate,
       suppliesAggregate,
       allRecentTransactions,
+      patientSpentFT,
+      suppliesSpentFT,
+      pharmacyDirectSpentFT,
+      prisonerSpentFT,
     ] = await Promise.all([
       prisma.patientCase.aggregate({
         _sum: {
@@ -206,6 +210,34 @@ export async function GET(request: NextRequest) {
           },
         },
       }),
+      prisma.financialTransaction.aggregate({
+        where: {
+          entityType: "patient_case_expense",
+          transactionType: { in: ["expense", "debit"] },
+        },
+        _sum: { amount: true },
+      }),
+      prisma.financialTransaction.aggregate({
+        where: {
+          entityType: "supply",
+          transactionType: { in: ["expense", "debit"] },
+        },
+        _sum: { amount: true },
+      }),
+      prisma.financialTransaction.aggregate({
+        where: {
+          entityType: "direct_pharmacy_dispense",
+          transactionType: { in: ["expense", "debit"] },
+        },
+        _sum: { amount: true },
+      }),
+      prisma.financialTransaction.aggregate({
+        where: {
+          entityType: { in: ["Prisoner", "prisoner"] },
+          transactionType: { in: ["expense", "debit"] },
+        },
+        _sum: { amount: true },
+      }),
     ]);
 
     const expenseEntityIds = allRecentTransactions
@@ -253,12 +285,51 @@ export async function GET(request: NextRequest) {
     const transactionExpenseMap = new Map(transactionExpenses.map((item) => [item.id, item]));
     const directDispenseMap = new Map(transactionDirectDispenses.map((item) => [item.id, item]));
 
+    // Calculate real-time aggregates
+    const patientSpent = Number(patientSpentFT._sum.amount || patientAggregate._sum.spentAmount || 0);
+    const patientApproved = Number(patientApprovalsAggregate._sum.amount || patientAggregate._sum.approvedAmount || 0);
+    const patientRemaining = Math.max(patientApproved - patientSpent, 0);
+
+    const suppliesSpent = Number(suppliesSpentFT._sum.amount || suppliesAggregate._sum.price || 0);
+    const pharmacyDirectSpent = Number(pharmacyDirectSpentFT._sum.amount || directDispenseAggregate._sum.total || 0);
+
+    let prisonerSpent = Number(prisonerSpentFT._sum.amount || 0);
+    if (prisonerSpent === 0) {
+      const prisonerTxAggregate = await prisma.prisonerTransaction.aggregate({
+        where: { type: { in: ["EXPENSE", "expense"] } },
+        _sum: { amount: true },
+      });
+      prisonerSpent = Number(prisonerTxAggregate._sum.amount || prisonerAggregate._sum.usedAmount || 0);
+    }
+    const prisonerApproved = Number(prisonerAggregate._sum.approvedAmount || 0);
+    const prisonerRemaining = Math.max(prisonerApproved - prisonerSpent, 0);
+
+    // Compute dynamic values for recent cases to ensure UI is synchronized
+    const recentCaseIds = patientCases.map((c) => c.id);
+    const [spentByCase, approvalsByCase] = await Promise.all([
+      prisma.patientCaseExpense.groupBy({
+        by: ["caseId"],
+        where: { caseId: { in: recentCaseIds } },
+        _sum: { total: true },
+      }),
+      prisma.patientCaseApproval.groupBy({
+        by: ["caseId"],
+        where: { caseId: { in: recentCaseIds }, status: { not: "ملغي" } },
+        _sum: { amount: true },
+      }),
+    ]);
+
+    const spentMap = new Map(spentByCase.map((s) => [s.caseId, Number(s._sum.total || 0)]));
+    const approvedMap = new Map(approvalsByCase.map((a) => [a.caseId, Number(a._sum.amount || 0)]));
+
     const patientAlerts = patientCases
       .map((item) => {
         const hasOpenApproval = item.approvals.some(
           (approval) => !approval.hasLimit || approval.type.includes("مفتوح"),
         );
-        const alert = getPatientAlertStatus(item.approvedAmount, item.spentAmount, hasOpenApproval);
+        const caseApproved = approvedMap.get(item.id) ?? item.approvedAmount;
+        const caseSpent = spentMap.get(item.id) ?? item.spentAmount;
+        const alert = getPatientAlertStatus(caseApproved, caseSpent, hasOpenApproval);
         if (!alert) return null;
 
         return {
@@ -270,7 +341,7 @@ export async function GET(request: NextRequest) {
           message: alert.message,
         };
       })
-      .filter(Boolean)
+      .filter((item): item is NonNullable<typeof item> => item !== null)
       .slice(0, 8);
 
     const mappedTransactions = allRecentTransactions.map((transaction) => {
@@ -313,21 +384,26 @@ export async function GET(request: NextRequest) {
     return jsonUtf8({
       data: {
         patients: {
-          approved: Number(patientAggregate._sum.approvedAmount || 0),
-          spent: Number(patientAggregate._sum.spentAmount || 0),
-          remaining: Number(patientAggregate._sum.remainingAmount || 0),
+          approved: patientApproved,
+          spent: patientSpent,
+          remaining: patientRemaining,
           casesOverLimit: patientAlerts.filter((item) => item?.type === "danger").length,
           casesNearLimit: patientAlerts.filter((item) => item?.type === "warning").length,
           approvalCount: patientApprovalsAggregate._count.id,
-          recentCases: patientCases.slice(0, 8).map((item) => ({
-            id: item.id,
-            patientId: item.patientId,
-            patientName: item.patient.fullName,
-            caseType: item.caseType,
-            approved: item.approvedAmount,
-            spent: item.spentAmount,
-            remaining: item.remainingAmount,
-          })),
+          recentCases: patientCases.slice(0, 8).map((item) => {
+            const approved = approvedMap.get(item.id) ?? item.approvedAmount;
+            const spent = spentMap.get(item.id) ?? item.spentAmount;
+            const remaining = Math.max(approved - spent, 0);
+            return {
+              id: item.id,
+              patientId: item.patientId,
+              patientName: item.patient.fullName,
+              caseType: item.caseType,
+              approved,
+              spent,
+              remaining,
+            };
+          }),
           recentExpenses: recentPatientExpenses.map((expense) => ({
             id: expense.id,
             caseId: expense.caseId,
@@ -348,13 +424,9 @@ export async function GET(request: NextRequest) {
         },
         prisoners: prisonerAggregate._count.id
           ? {
-              approved: Number(prisonerAggregate._sum.approvedAmount || 0),
-              spent: Number(prisonerAggregate._sum.usedAmount || 0),
-              remaining: Math.max(
-                Number(prisonerAggregate._sum.approvedAmount || 0) -
-                  Number(prisonerAggregate._sum.usedAmount || 0),
-                0,
-              ),
+              approved: prisonerApproved,
+              spent: prisonerSpent,
+              remaining: prisonerRemaining,
               count: prisonerAggregate._count.id,
               recent: recentPrisoners.map((item) => ({
                 id: item.id,
@@ -366,15 +438,15 @@ export async function GET(request: NextRequest) {
             }
           : null,
         general: {
-          pharmacyDirectSpent: Number(directDispenseAggregate._sum.total || 0),
+          pharmacyDirectSpent: pharmacyDirectSpent,
           pharmacyDirectCount: directDispenseAggregate._count.id,
           externalTreatmentSpent: Number(externalDispenseAggregate._sum.total || 0),
           externalTreatmentCount: externalDispenseAggregate._count.id,
-          suppliesSpent: Number(suppliesAggregate._sum.price || 0),
+          suppliesSpent: suppliesSpent,
           hasData:
-            Number(directDispenseAggregate._sum.total || 0) > 0 ||
+            pharmacyDirectSpent > 0 ||
             Number(externalDispenseAggregate._sum.total || 0) > 0 ||
-            Number(suppliesAggregate._sum.price || 0) > 0,
+            suppliesSpent > 0,
         },
         recentTransactions: pagedTransactions,
       },

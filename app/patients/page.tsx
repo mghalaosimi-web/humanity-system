@@ -11,6 +11,7 @@ import SmartFilterBar from "@/components/shared/smart-filter-bar";
 import DataTable from "@/components/shared/data-table";
 import MobileListCard from "@/components/shared/mobile-list-card";
 import { fetchPatientsList } from "@/lib/api-client";
+import { normalizeArabicEncoding } from "@/lib/encoding";
 import { canUserPerform } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
 import type {
@@ -289,11 +290,12 @@ export default function PatientsPage() {
                     {patients.map((patient) => {
                       const currentCase = getCurrentCase(patient);
                       const financial = getFinancialSummary(currentCase);
-                      const currentDiagnosis =
+                      const currentDiagnosis = normalizeArabicEncoding(
                         currentCase?.disease?.name ||
                         currentCase?.diagnosis ||
                         currentCase?.caseType ||
-                        "بدون ملف";
+                        "بدون ملف"
+                      );
                       const latestService = currentCase?.services?.[0];
 
                       return (
@@ -305,7 +307,7 @@ export default function PatientsPage() {
                             <div className="flex items-center gap-3">
                               <PatientAvatar name={patient.fullName} photoUrl={patient.photoUrl || null} size="sm" />
                               <div>
-                                <h3 className="text-sm font-black text-white">{patient.fullName}</h3>
+                                <h3 className="text-sm font-black text-white">{normalizeArabicEncoding(patient.fullName)}</h3>
                                 <p className="mt-0.5 text-xs text-[var(--text-muted)]">{patient.phone || "بدون هاتف"}</p>
                               </div>
                             </div>
@@ -313,7 +315,7 @@ export default function PatientsPage() {
                           <td className="px-4 py-3">
                             <p className="text-sm font-bold">{currentDiagnosis}</p>
                             {currentCase?.hospital ? (
-                              <p className="mt-0.5 text-xs text-[var(--text-muted)]">{currentCase.hospital}</p>
+                              <p className="mt-0.5 text-xs text-[var(--text-muted)]">{normalizeArabicEncoding(currentCase.hospital)}</p>
                             ) : null}
                           </td>
                           <td className="px-4 py-3">
@@ -321,9 +323,9 @@ export default function PatientsPage() {
                             <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">مصروف: {formatCurrency(financial.spent)}</p>
                           </td>
                           <td className="px-4 py-3">
-                            <p className="text-sm font-bold">{latestService?.service?.name || "-"}</p>
+                            <p className="text-sm font-bold">{normalizeArabicEncoding(latestService?.service?.name || "-")}</p>
                             <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">
-                              {latestService?.service?.category || currentCase?.caseType || "-"}
+                              {normalizeArabicEncoding(latestService?.service?.category || currentCase?.caseType || "-")}
                             </p>
                           </td>
                           <td className="px-4 py-3">
@@ -385,18 +387,19 @@ function PatientCard({
 }) {
   const currentCase = getCurrentCase(patient);
   const financial = getFinancialSummary(currentCase);
-  const currentDiagnosis =
-    currentCase?.disease?.name || currentCase?.diagnosis || currentCase?.caseType || "بدون ملف علاجي";
+  const currentDiagnosis = normalizeArabicEncoding(
+    currentCase?.disease?.name || currentCase?.diagnosis || currentCase?.caseType || "بدون ملف علاجي"
+  );
 
   return (
     <MobileListCard
-      leading={<PatientAvatar name={patient.fullName} photoUrl={patient.photoUrl || null} size="sm" />}
-      title={patient.fullName}
+      leading={<PatientAvatar name={normalizeArabicEncoding(patient.fullName)} photoUrl={patient.photoUrl || null} size="sm" />}
+      title={normalizeArabicEncoding(patient.fullName)}
       subtitle={currentDiagnosis}
       meta={patient.phone || "لا يوجد هاتف"}
       statusBadge={
         <span className="rounded-md border border-[var(--border-color)] bg-[var(--surface-3)] px-1.5 py-0.5 text-[8px] font-black uppercase text-[var(--text-muted)]">
-          {currentCase?.status || "جديد"}
+          {normalizeArabicEncoding(currentCase?.status || "جديد")}
         </span>
       }
       primaryAction={
@@ -422,7 +425,7 @@ function PatientCard({
           {currentCase?.hospital ? (
             <div className="rounded-xl bg-[var(--surface-2)] p-2">
               <p className="text-[8px] text-[var(--text-muted)]">المستشفى</p>
-              <p className="text-[10px] font-black">{currentCase.hospital}</p>
+              <p className="text-[10px] font-black">{normalizeArabicEncoding(currentCase.hospital)}</p>
             </div>
           ) : null}
           <div className="flex flex-wrap gap-2">
