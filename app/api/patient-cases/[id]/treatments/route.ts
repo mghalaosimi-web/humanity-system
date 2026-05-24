@@ -14,8 +14,8 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  try {
   const { id } = await params;
-
   let actor = await requireApiAccess(request, "cases", "read").catch(() => null);
   if (actor instanceof NextResponse) {
     actor = await requireApiAccess(request, "pharmacy", "read").catch(() => null);
@@ -23,7 +23,6 @@ export async function GET(
       return actor;
     }
   }
-
   try {
     const caseId = Number(id);
     if (!caseId) {
@@ -81,5 +80,13 @@ export async function GET(
   } catch (error) {
     console.error("Failed to fetch treatments:", error);
     return jsonUtf8({ error: "تعذر جلب علاجات الحالة." }, { status: 500 });
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in GET:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

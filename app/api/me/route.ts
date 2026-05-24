@@ -6,12 +6,11 @@ import { getEffectivePermissionKeysForUser } from "@/lib/user-access";
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
+  try {
   const user = await getAuthenticatedUser(request, { allowPending: true });
   if (user instanceof NextResponse) {
     return user;
   }
-
-  // Dynamically calculate allowedModules and flat permissions for external clients (like Flutter app)
   const effectivePermissionKeys = await getEffectivePermissionKeysForUser({
     id: user.id,
     role: user.role,
@@ -23,14 +22,19 @@ export async function GET(request: NextRequest) {
         .map((key) => key.split(".")[0]),
     ),
   );
-
-  // Attach them directly to the response object for Mobile App compatibility
   const responseData = {
     ...user,
     allowedModules,
     mobilePermissions: effectivePermissionKeys,
     permissionKeys: effectivePermissionKeys,
   };
-
   return jsonUtf8(responseData);
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in GET:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }

@@ -5,8 +5,8 @@ import { prisma } from "@/lib/prisma";
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
+  try {
   let actor = await requireApiAccess(request, "hospitalServices", "read");
-
   if (actor instanceof NextResponse) {
     const pharmacyActor = await requireApiAccess(request, "pharmacy", "read").catch(() => null);
     if (!(pharmacyActor instanceof NextResponse) && pharmacyActor) {
@@ -19,11 +19,9 @@ export async function GET(request: NextRequest) {
       actor = casesActor;
     }
   }
-
   const { searchParams } = new URL(request.url);
   const category = searchParams.get("category");
   const providerType = searchParams.get("providerType");
-
   try {
     const where: { active: true; category?: string; providerType?: string } = { active: true };
     if (category) where.category = category;
@@ -42,12 +40,20 @@ export async function GET(request: NextRequest) {
       { status: 500 },
     );
   }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in GET:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }
 
 export async function POST(request: NextRequest) {
+  try {
   const actor = await requireApiAccess(request, "hospitalServices", "create");
   if (actor instanceof NextResponse) return actor;
-
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const name = String(body.name ?? "").trim();
@@ -83,5 +89,13 @@ export async function POST(request: NextRequest) {
       { error: error.message || "Failed to create service" },
       { status: 500 },
     );
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in POST:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

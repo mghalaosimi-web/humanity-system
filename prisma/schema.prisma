@@ -554,6 +554,7 @@ model PatientCase {
   spentAmount     Float    @default(0)
   remainingAmount Float    @default(0)
   sponsor         String?
+  notes           String?  @default("")
   createdById     Int?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt

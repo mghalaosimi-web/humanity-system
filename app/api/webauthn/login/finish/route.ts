@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { jsonUtf8 } from "@/lib/api-response";
 import { prisma } from "@/lib/prisma";
 import { verifyAuthenticationResponse } from "@simplewebauthn/server";
@@ -14,7 +14,20 @@ import type { AppSection } from "@/types/auth";
 
 export const runtime = "nodejs";
 
+const ALLOWED_ORIGINS = [
+  "https://humanity-system.vercel.app",
+];
+
+function isOriginAllowed(origin: string | null): boolean {
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.includes(origin)) return true;
+  if (origin.startsWith("http://localhost:")) return true;
+  if (origin === "http://localhost") return true;
+  return false;
+}
+
 export async function POST(request: NextRequest) {
+  try {
   try {
     const rawBody = await request.text();
     if (!rawBody.trim()) {
@@ -94,7 +107,11 @@ export async function POST(request: NextRequest) {
     }
 
     const expectedChallenge = challengeRow.challenge;
-    const expectedOrigin = process.env.WEBAUTHN_ORIGIN || request.headers.get("origin") || "http://localhost:3000";
+    const originHeader = request.headers.get("origin");
+    if (!originHeader || !isOriginAllowed(originHeader)) {
+      return jsonUtf8({ error: "أصل الطلب غير مصرح به." }, { status: 400 });
+    }
+    const expectedOrigin = process.env.WEBAUTHN_ORIGIN || originHeader;
     const expectedRPID = process.env.WEBAUTHN_RPID || (request.headers.get("host") || "localhost").split(":")[0];
 
     const verification = await verifyAuthenticationResponse({
@@ -239,6 +256,14 @@ export async function POST(request: NextRequest) {
       console.error("[webauthn/login/finish] error:", error);
     }
     return jsonUtf8({ error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in POST:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }
 

@@ -13,20 +13,18 @@ interface RouteContext {
 }
 
 export async function POST(request: NextRequest, context: RouteContext) {
+  try {
   const actor = await getAuthenticatedUser(request, { allowPending: true });
   if (actor instanceof NextResponse) return actor;
-
   const permissionKeys = actor.permissionKeys ?? actor.mobilePermissions ?? [];
   if (!permissionKeys.includes("users.resetPassword") && actor.role !== "مالك النظام" && actor.role !== "مدير النظام") {
     return jsonUtf8({ error: "ليس لديك صلاحية لإعادة تعيين كلمة المرور." }, { status: 403 });
   }
-
   const { id } = await context.params;
   const numericId = Number(id);
   if (!Number.isFinite(numericId)) {
     return jsonUtf8({ error: "معرف المستخدم غير صالح." }, { status: 400 });
   }
-
   const body = (await request.json()) as { mode?: "temporary" | "invite"; temporaryPassword?: string };
   const target = await prisma.user.findUnique({
     where: { id: numericId },
@@ -35,11 +33,9 @@ export async function POST(request: NextRequest, context: RouteContext) {
   if (!target) {
     return jsonUtf8({ error: "المستخدم غير موجود." }, { status: 404 });
   }
-
   if (target.role === "مالك النظام" && actor.role !== "مالك النظام") {
     return jsonUtf8({ error: "لا يمكن تعديل كلمة مرور مالك النظام." }, { status: 403 });
   }
-
   if (body.mode === "invite") {
     const invitation = await createUserInvite({
       userId: target.id,
@@ -73,12 +69,10 @@ export async function POST(request: NextRequest, context: RouteContext) {
       },
     });
   }
-
   const temporaryPassword = String(body.temporaryPassword || "").trim();
   if (temporaryPassword.length < 8) {
     return jsonUtf8({ error: "كلمة المرور المؤقتة يجب ألا تقل عن 8 أحرف." }, { status: 400 });
   }
-
   await prisma.user.update({
     where: { id: target.id },
     data: {
@@ -89,7 +83,6 @@ export async function POST(request: NextRequest, context: RouteContext) {
       accountStatus: "نشط",
     },
   });
-
   await createAuditLog({
     action: "USER_PASSWORD_RESET",
     module: "users",
@@ -99,6 +92,13 @@ export async function POST(request: NextRequest, context: RouteContext) {
     actor,
     details: `تمت إعادة تعيين كلمة مرور المستخدم ${target.name}.`,
   });
-
   return jsonUtf8({ data: { mode: "temporary", ok: true } });
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in POST:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }

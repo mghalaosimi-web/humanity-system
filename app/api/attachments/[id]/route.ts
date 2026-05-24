@@ -6,10 +6,10 @@ import { createAuditLog } from "@/lib/audit-server";
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
   const resolvedParams = await params;
   const user = await requireAuth(request).catch(() => null);
   if (user instanceof NextResponse || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
   try {
     const id = parseInt(resolvedParams.id);
     const attachment = await prisma.attachment.findUnique({
@@ -25,16 +25,22 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   } catch (error) {
     return NextResponse.json({ error: "فشل جلب المرفق" }, { status: 500 });
   }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in GET:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
   const resolvedParams = await params;
   const user = await requireAuth(request).catch(() => null);
   if (user instanceof NextResponse || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  // Only manager or uploader can delete
   const isManager = user.role === "مدير النظام";
-
   try {
     const id = parseInt(resolvedParams.id);
     const attachment = await prisma.attachment.findUnique({ where: { id } });
@@ -76,13 +82,21 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   } catch (error) {
     return NextResponse.json({ error: "فشل حذف المرفق" }, { status: 500 });
   }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in DELETE:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
   const resolvedParams = await params;
   const user = await requireAuth(request).catch(() => null);
   if (user instanceof NextResponse || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
   try {
     const id = parseInt(resolvedParams.id);
     const body = await request.json();
@@ -120,5 +134,13 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     return NextResponse.json({ error: "إجراء غير معروف" }, { status: 400 });
   } catch (error) {
     return NextResponse.json({ error: "فشل تحديث المرفق" }, { status: 500 });
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in PATCH:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

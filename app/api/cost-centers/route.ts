@@ -12,9 +12,9 @@ const costCenterSchema = z.object({
 });
 
 export async function GET(request: NextRequest) {
+  try {
   const actor = await requireApiAccess(request, "finance", "read");
   if (actor instanceof NextResponse) return actor;
-
   try {
     const costCenters = await prisma.costCenter.findMany({
       orderBy: { name: "asc" },
@@ -24,12 +24,20 @@ export async function GET(request: NextRequest) {
     console.error("GET costCenters error:", error);
     return NextResponse.json({ error: "Failed to fetch cost centers" }, { status: 500 });
   }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in GET:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }
 
 export async function POST(request: NextRequest) {
+  try {
   const actor = await requireApiAccess(request, "finance", "create");
   if (actor instanceof NextResponse) return actor;
-
   try {
     const body = await request.json();
     const data = costCenterSchema.parse(body);
@@ -57,5 +65,13 @@ export async function POST(request: NextRequest) {
     }
     console.error("POST costCenter error:", error);
     return NextResponse.json({ error: "Failed to create cost center" }, { status: 500 });
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in POST:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

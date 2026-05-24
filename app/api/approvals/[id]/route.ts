@@ -9,21 +9,18 @@ interface RouteContext {
 }
 
 export async function PUT(request: NextRequest, context: RouteContext) {
+  try {
   const actor = await getAuthenticatedUser(request);
   if (actor instanceof NextResponse) {
     return actor;
   }
-
-  // Only manager or owner can approve
   if (actor.role !== "مدير النظام" && actor.role !== "مالك النظام") {
     return NextResponse.json({ message: "غير مصرح لك بالاعتماد" }, { status: 403 });
   }
-
   const { id } = await context.params;
   const numericId = Number(id);
   const body = await request.json();
-  const { status, notes } = body; // status can be "معتمد" or "مرفوض"
-
+  const { status, notes } = body;
   try {
     const existing = await prisma.approvalRequest.findUnique({ where: { id: numericId } });
     if (!existing) {
@@ -118,5 +115,13 @@ export async function PUT(request: NextRequest, context: RouteContext) {
   } catch (error) {
     console.error("Error updating approval:", error);
     return NextResponse.json({ message: "حدث خطأ أثناء تحديث الطلب" }, { status: 500 });
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in PUT:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

@@ -9,21 +9,19 @@ import { actorHasAnyPermissionKey } from "@/lib/user-access";
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
+  try {
   const actor = await getAuthenticatedUser(request, { allowPending: true });
   if (actor instanceof NextResponse) {
     return actor;
   }
-
   const canViewAll =
     (await actorHasAnyPermissionKey(actor, ["employeeAllowances.viewAll"])) ||
     actor.role === "مالك النظام" ||
     actor.role === "مدير النظام";
   const canViewOwn = await actorHasAnyPermissionKey(actor, ["employeeAllowances.viewOwn"]);
-
   if (!canViewAll && !canViewOwn) {
     return jsonUtf8({ error: "ليس لديك صلاحية لعرض ملخص مبالغ الموظفين." }, { status: 403 });
   }
-
   try {
     const { searchParams } = new URL(request.url);
     const now = new Date();
@@ -131,5 +129,13 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error("Employee allowances summary error:", error);
     return jsonUtf8({ error: "تعذر تحميل ملخص مبالغ الموظفين حاليًا." }, { status: 500 });
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in GET:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

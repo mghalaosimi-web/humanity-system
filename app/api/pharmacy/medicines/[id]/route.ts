@@ -20,12 +20,12 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  try {
   const { id } = await params;
   const actor = await requireApiAccess(request, "pharmacy", "update");
   if (actor instanceof NextResponse) {
     return actor;
   }
-
   try {
     const medicineId = Number(id);
     if (!medicineId) {
@@ -85,5 +85,13 @@ export async function PUT(
       { error: error instanceof Error ? error.message : "تعذر تحديث بيانات الدواء." },
       { status: 400 },
     );
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in PUT:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

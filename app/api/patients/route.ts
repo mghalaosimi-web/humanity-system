@@ -29,12 +29,12 @@ function normalizePrismaPatientError(error: unknown) {
 }
 
 export async function GET(request: NextRequest) {
+  try {
   const actor = await requireApiAccess(request, "patients", "read").catch(() => null);
   if (actor instanceof NextResponse) {
     const fallback = await requireApiAccess(request, "cases", "read");
     if (fallback instanceof NextResponse) return fallback;
   }
-
   const { searchParams } = new URL(request.url);
   const q = searchParams.get("q")?.trim() || "";
   const phone = searchParams.get("phone")?.trim() || "";
@@ -51,9 +51,7 @@ export async function GET(request: NextRequest) {
       : DEFAULT_PATIENTS_LIMIT;
   const skip = (page - 1) * take;
   const numericSearch = Number(q);
-
   const filters: Array<Record<string, unknown>> = [];
-
   if (q) {
     filters.push({
       OR: [
@@ -78,7 +76,6 @@ export async function GET(request: NextRequest) {
       ],
     });
   }
-
   if (phone) {
     filters.push({
       OR: [
@@ -87,11 +84,9 @@ export async function GET(request: NextRequest) {
       ],
     });
   }
-
   if (city) {
     filters.push({ city: containsInsensitive(city) });
   }
-
   if (withoutCaseOnly) {
     filters.push({ cases: { none: {} } });
   } else if (status || hospital) {
@@ -104,9 +99,7 @@ export async function GET(request: NextRequest) {
       },
     });
   }
-
   const where = filters.length > 0 ? { AND: filters } : {};
-
   try {
     const [patients, total] = await Promise.all([
       prisma.patient.findMany({
@@ -215,19 +208,26 @@ export async function GET(request: NextRequest) {
     console.error("Error fetching patients:", error);
     return jsonUtf8({ error: normalizePrismaPatientError(error) }, { status: 500 });
   }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in GET:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }
 
 export async function POST(request: NextRequest) {
+  try {
   let actor = await requireApiAccess(request, "patients", "create").catch(() => null);
   if (actor instanceof NextResponse) {
     actor = await requireApiAccess(request, "cases", "create");
     if (actor instanceof NextResponse) return actor;
   }
-
   if (!actor || actor instanceof NextResponse) {
     return jsonUtf8({ error: "Unauthorized" }, { status: 401 });
   }
-
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const fullName = String(body.fullName ?? "").trim();
@@ -269,5 +269,13 @@ export async function POST(request: NextRequest) {
       { error: error instanceof Error ? error.message : "Failed to create patient" },
       { status: 500 },
     );
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in POST:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

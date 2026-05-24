@@ -178,20 +178,18 @@ function normalizeUsersError(error: unknown) {
 }
 
 export async function GET(request: NextRequest) {
+  try {
   const actor = await getAuthenticatedUser(request, { allowPending: true });
   if (actor instanceof NextResponse) {
     return actor;
   }
-
   const canViewUsers =
     actor.role === OWNER_ROLE ||
     actor.role === MANAGER_ROLE ||
     (await actorHasAnyPermissionKey(actor, ["users.view", "users.managePermissions"]));
-
   if (!canViewUsers) {
     return jsonUtf8({ error: "ليس لديك صلاحية لعرض المستخدمين." }, { status: 403 });
   }
-
   const { searchParams } = new URL(request.url);
   const q = searchParams.get("q")?.trim() || "";
   const role = searchParams.get("role")?.trim() || "";
@@ -205,7 +203,6 @@ export async function GET(request: NextRequest) {
       ? Math.min(takeParam, MAX_USERS_LIMIT)
       : DEFAULT_USERS_LIMIT;
   const skip = (page - 1) * take;
-
   const where = {
     ...(role ? { role: containsInsensitive(role) } : {}),
     ...(status ? { accountStatus: containsInsensitive(status) } : {}),
@@ -226,7 +223,6 @@ export async function GET(request: NextRequest) {
         }
       : {}),
   };
-
   try {
     const [
       users,
@@ -274,14 +270,14 @@ export async function GET(request: NextRequest) {
       prisma.user.count({
         where: {
           accountStatus: {
-            in: ["ظ†ط´ط·", "active", "Active"],
+            in: ["نشط", "active", "Active"],
           },
         },
       }),
       prisma.user.count({
         where: {
           accountStatus: {
-            in: ["ظ…ظˆظ‚ظˆظپ", "suspended", "Suspended"],
+            in: ["موقوف", "suspended", "Suspended"],
           },
         },
       }),
@@ -289,9 +285,9 @@ export async function GET(request: NextRequest) {
         where: {
           accountStatus: {
             in: [
-              "ط¬ط¯ظٹط¯",
-              "ط¨ط§ظ†طھط¸ط§ط± ط§ظ„طھط­ظ‚ظ‚",
-              "ط¨ط§ظ†طھط¸ط§ط± ظ…ظˆط§ظپظ‚ط© ظ…ط¯ظٹط± ط§ظ„ظ†ط¸ط§ظ…",
+              "جديد",
+              "بانتظار التحقق",
+              "بانتظار موافقة مدير النظام",
               "pending",
             ],
           },
@@ -300,9 +296,9 @@ export async function GET(request: NextRequest) {
       prisma.user.count({
         where: {
           OR: [
-            { accountStatus: { contains: "ظ…ظ‚ظپظ„" } },
+            { accountStatus: { contains: "مقفل" } },
             { accountStatus: { contains: "locked" } },
-            { employmentStatus: { contains: "ظ…ط¤ظ‚طھ" } },
+            { employmentStatus: { contains: "مؤقت" } },
           ],
         },
       }),
@@ -361,14 +357,22 @@ export async function GET(request: NextRequest) {
     console.error("Error fetching users:", error);
     return jsonUtf8({ error: normalizeUsersError(error) }, { status: 500 });
   }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in GET:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }
 
 export async function POST(request: NextRequest) {
+  try {
   const actor = await requireApiAccess(request, "users", "create");
   if (actor instanceof NextResponse) {
     return actor;
   }
-
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const parsed = userCreateSchema.safeParse(body);
@@ -591,5 +595,13 @@ export async function POST(request: NextRequest) {
     }
     console.error("Error creating user:", error);
     return jsonUtf8({ error: "تعذر إنشاء المستخدم حاليًا." }, { status: 500 });
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in POST:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

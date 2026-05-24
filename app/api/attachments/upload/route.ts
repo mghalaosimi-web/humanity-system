@@ -19,11 +19,11 @@ const ALLOWED_MIME_TYPES = [
 ];
 
 export async function POST(request: NextRequest) {
+  try {
   const user = await requireAuth(request).catch(() => null);
   if (user instanceof NextResponse || !user) {
     return jsonUtf8({ error: "Unauthorized" }, { status: 401 });
   }
-
   try {
     const formData = await request.formData().catch((error) => {
       console.error("Upload formData parse error:", error);
@@ -155,5 +155,13 @@ export async function POST(request: NextRequest) {
     }
 
     return jsonUtf8({ error: "فشل رفع الملف." }, { status: 500 });
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in POST:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

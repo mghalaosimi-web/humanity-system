@@ -7,25 +7,20 @@ import { escalateToManager } from "@/lib/workflow-server";
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
+  try {
   const user = await requireAuth(request).catch(() => null);
   if (user instanceof NextResponse || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
   const { searchParams } = new URL(request.url);
-  const status = searchParams.get("status"); // pending, approved, rejected
+  const status = searchParams.get("status");
   const page = parseInt(searchParams.get("page") || "1");
   const limit = parseInt(searchParams.get("limit") || "50");
   const skip = (page - 1) * limit;
-
-  // Only managers or owners can see all workflows, others only see theirs
   const isManager = user.role === "مدير النظام" || user.role === "نائب المدير" || user.role === "مالك النظام";
-
   const where: any = {};
   if (status) where.status = status;
-  
   if (!isManager) {
     where.triggeredById = user.id;
   }
-
   try {
     const [total, events] = await Promise.all([
       prisma.workflowEvent.count({ where }),
@@ -48,12 +43,20 @@ export async function GET(request: NextRequest) {
   } catch (err) {
     return NextResponse.json({ error: "فشل جلب الطلبات" }, { status: 500 });
   }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in GET:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }
 
 export async function POST(request: NextRequest) {
+  try {
   const user = await requireAuth(request).catch(() => null);
   if (user instanceof NextResponse || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
   try {
     const body = await request.json();
     const { type, action, entityId, entityType, reason, payload } = body;
@@ -76,5 +79,13 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     console.error(err);
     return NextResponse.json({ error: "فشل تصعيد الطلب" }, { status: 500 });
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in POST:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

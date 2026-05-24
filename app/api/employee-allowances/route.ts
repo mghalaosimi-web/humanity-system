@@ -113,15 +113,14 @@ async function notifyAllowanceCreation(input: {
 }
 
 export async function GET(request: NextRequest) {
+  try {
   const access = await resolveAllowanceAccess(await getAuthenticatedUser(request, { allowPending: true }));
   if (access instanceof NextResponse) {
     return access;
   }
-
   if (!access.canViewAll && !access.canViewOwn) {
     return jsonUtf8({ error: "ليس لديك صلاحية لعرض مبالغ الموظفين." }, { status: 403 });
   }
-
   try {
     const { searchParams } = new URL(request.url);
     const employeeIdParam = Number(searchParams.get("employeeId") || "");
@@ -206,18 +205,25 @@ export async function GET(request: NextRequest) {
     console.error("Employee allowances GET error:", error);
     return jsonUtf8({ error: "تعذر تحميل مبالغ الموظفين حاليًا." }, { status: 500 });
   }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in GET:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }
 
 export async function POST(request: NextRequest) {
+  try {
   const access = await resolveAllowanceAccess(await getAuthenticatedUser(request, { allowPending: true }));
   if (access instanceof NextResponse) {
     return access;
   }
-
   if (!access.canCreateForEmployee && !access.canCreateOwn) {
     return jsonUtf8({ error: "ليس لديك صلاحية لتسجيل مبلغ." }, { status: 403 });
   }
-
   try {
     const body = (await request.json()) as {
       employeeId?: number;
@@ -334,5 +340,13 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("Employee allowances POST error:", error);
     return jsonUtf8({ error: "تعذر تسجيل مبلغ الموظف حاليًا." }, { status: 500 });
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in POST:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

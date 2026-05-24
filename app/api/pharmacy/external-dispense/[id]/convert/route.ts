@@ -5,10 +5,10 @@ import { prisma } from "@/lib/prisma";
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
   const resolvedParams = await params;
   const manager = await requireManagerAccess(request);
   if (manager instanceof NextResponse) return manager;
-
   try {
     const id = parseInt(resolvedParams.id);
     const body = await request.json();
@@ -111,5 +111,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ message: "تم ربط العلاج الخارجي بالحالة بنجاح" });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || "فشل التحويل" }, { status: 500 });
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in POST:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

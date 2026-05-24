@@ -57,14 +57,13 @@ function getTransactionSection(
 }
 
 export async function GET(request: NextRequest) {
+  try {
   const actor = await requireApiAccess(request, "finance", "read");
   if (actor instanceof NextResponse) return actor;
-
   const allowedRoles = ["محاسب", "مدير النظام", "مالك النظام"];
   if (!allowedRoles.includes(actor.role)) {
     return NextResponse.json({ message: "غير مصرح لك بالوصول المالي." }, { status: 403 });
   }
-
   try {
     const { searchParams } = new URL(request.url);
     const transactionPage = toPositiveInt(searchParams.get("transactionPage"), 1);
@@ -466,5 +465,13 @@ export async function GET(request: NextRequest) {
       { error: "تعذر تحميل لوحة المالية حاليًا. يرجى المحاولة بعد لحظات." },
       { status: 500 },
     );
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in GET:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

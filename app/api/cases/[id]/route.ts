@@ -49,44 +49,46 @@ const caseInclude = {
 } as const;
 
 export async function GET(request: NextRequest, context: RouteContext) {
+  try {
   const actor = await requireApiAccess(request, "cases", "read");
   if (actor instanceof NextResponse) {
     return actor;
   }
-
   const { id } = await context.params;
   const numericId = Number(id);
-
   if (!Number.isFinite(numericId)) {
     return NextResponse.json({ message: "معرف غير صحيح." }, { status: 400 });
   }
-
   const caseItem = await prisma.case.findUnique({
     where: { id: numericId },
     include: caseInclude,
   });
-
   if (!caseItem) {
     return NextResponse.json({ message: "الحالة غير موجودة." }, { status: 404 });
   }
-
   return NextResponse.json(mapDbCase(caseItem));
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in GET:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }
 
 export async function PUT(request: NextRequest, context: RouteContext) {
+  try {
   const actor = await requireApiAccess(request, "cases", "update");
   if (actor instanceof NextResponse) {
     return actor;
   }
-
   const { id } = await context.params;
   const body = await request.json();
   const numericId = Number(id);
-
   if (!Number.isFinite(numericId)) {
     return NextResponse.json({ message: "معرف غير صحيح." }, { status: 400 });
   }
-
   try {
     const updatedCase = await prisma.case.update({
       where: { id: numericId },
@@ -102,21 +104,27 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       { status: 500 }
     );
   }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in PUT:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }
 
 export async function DELETE(request: NextRequest, context: RouteContext) {
+  try {
   const actor = await requireApiAccess(request, "cases", "delete");
   if (actor instanceof NextResponse) {
     return actor;
   }
-
   const { id } = await context.params;
   const numericId = Number(id);
-
   if (!Number.isFinite(numericId)) {
     return NextResponse.json({ message: "معرف غير صحيح." }, { status: 400 });
   }
-
   try {
     await prisma.case.delete({
       where: { id: numericId },
@@ -129,5 +137,13 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
       { message: "حدث خطأ أثناء حذف الحالة." },
       { status: 500 }
     );
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in DELETE:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

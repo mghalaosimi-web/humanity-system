@@ -45,26 +45,33 @@ const caseInclude = {
 } as const;
 
 export async function GET(request: NextRequest) {
+  try {
   const actor = await requireApiAccess(request, "cases", "read");
   if (actor instanceof NextResponse) {
     return actor;
   }
-
   const cases = await prisma.case.findMany({
     where: { isPrisoner: false },
     include: caseInclude,
     orderBy: { createdAt: "desc" },
   });
-
   return NextResponse.json(cases.map(mapDbCase));
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in GET:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }
 
 export async function POST(request: NextRequest) {
+  try {
   const actor = await requireApiAccess(request, "cases", "create");
   if (actor instanceof NextResponse) {
     return actor;
   }
-
   const body = await request.json();
   try {
     const createdCase = await prisma.case.create({
@@ -79,5 +86,13 @@ export async function POST(request: NextRequest) {
       { message: "حدث خطأ أثناء إضافة الحالة إلى قاعدة البيانات." },
       { status: 500 }
     );
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in POST:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

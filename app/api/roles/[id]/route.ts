@@ -21,6 +21,7 @@ function normalizeError(error: unknown) {
 }
 
 export async function GET(request: NextRequest, context: RouteContext) {
+  try {
   const actor = await getAuthenticatedUser(request, { allowPending: true });
   if (actor instanceof NextResponse) {
     return actor;
@@ -28,7 +29,6 @@ export async function GET(request: NextRequest, context: RouteContext) {
   if (!(await actorHasPermissionKey(actor, "roles.view"))) {
     return jsonUtf8({ error: "ليس لديك صلاحية لعرض الدور." }, { status: 403 });
   }
-
   const { id } = await context.params;
   const roles = await listRolesWithCounts();
   const role = roles.find((item) => item.id === id) ?? null;
@@ -36,9 +36,18 @@ export async function GET(request: NextRequest, context: RouteContext) {
     return jsonUtf8({ error: "الدور غير موجود." }, { status: 404 });
   }
   return jsonUtf8({ data: role });
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in GET:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }
 
 export async function PUT(request: NextRequest, context: RouteContext) {
+  try {
   const actor = await getAuthenticatedUser(request, { allowPending: true });
   if (actor instanceof NextResponse) {
     return actor;
@@ -46,7 +55,6 @@ export async function PUT(request: NextRequest, context: RouteContext) {
   if (!(await actorHasPermissionKey(actor, "roles.edit"))) {
     return jsonUtf8({ error: "ليس لديك صلاحية لتعديل الدور." }, { status: 403 });
   }
-
   try {
     const { id } = await context.params;
     const role = await findRoleDefinitionById(id);
@@ -75,9 +83,18 @@ export async function PUT(request: NextRequest, context: RouteContext) {
   } catch (error) {
     return jsonUtf8({ error: normalizeError(error) }, { status: 400 });
   }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in PUT:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }
 
 export async function DELETE(request: NextRequest, context: RouteContext) {
+  try {
   const actor = await getAuthenticatedUser(request, { allowPending: true });
   if (actor instanceof NextResponse) {
     return actor;
@@ -85,12 +102,19 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
   if (!(await actorHasPermissionKey(actor, "roles.delete"))) {
     return jsonUtf8({ error: "ليس لديك صلاحية لتعطيل الدور." }, { status: 403 });
   }
-
   try {
     const { id } = await context.params;
     const role = await setRoleActiveState(id, false, actor);
     return jsonUtf8({ data: role });
   } catch (error) {
     return jsonUtf8({ error: normalizeError(error) }, { status: 400 });
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in DELETE:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

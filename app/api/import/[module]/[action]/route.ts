@@ -17,31 +17,25 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ module: string; action: string }> }
 ) {
+  try {
   const { module, action } = await params;
-
-  // 1. Enforce RBAC security
   const settingsAccess = await requireApiAccess(request, "settings", action === "execute" ? "update" : "read").catch(() => null);
   if (settingsAccess instanceof NextResponse) {
     return settingsAccess;
   }
-
-  // Map module to required domain permission
   const domainMap: Record<string, string> = {
     patients: "patients",
     medicines: "pharmacy",
     prisoners: "prisoners"
   };
-
   const domain = domainMap[module];
   if (!domain) {
     return jsonUtf8({ error: "اسم الوحدة غير صالح." }, { status: 400 });
   }
-
   const domainAccess = await requireApiAccess(request, domain as any, action === "execute" ? "create" : "read").catch(() => null);
   if (domainAccess instanceof NextResponse || !domainAccess) {
     return domainAccess instanceof NextResponse ? domainAccess : jsonUtf8({ error: "غير مصرح." }, { status: 403 });
   }
-
   try {
     // Action 1: Upload (Parse Excel/CSV file)
     if (action === "upload") {
@@ -291,5 +285,13 @@ export async function POST(
       { error: error instanceof Error ? error.message : "حدث خطأ في الخادم." },
       { status: 500 }
     );
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in POST:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

@@ -50,9 +50,9 @@ function normalizeCategory(category: string) {
 }
 
 export async function POST(request: NextRequest) {
+  try {
   const actor = await requireCaseServiceCreate(request);
   if (actor instanceof NextResponse) return actor;
-
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const caseId = Number(body.caseId ?? 0);
@@ -188,5 +188,13 @@ export async function POST(request: NextRequest) {
       { error: error.message || "Failed to add case services" },
       { status: 500 },
     );
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in POST:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

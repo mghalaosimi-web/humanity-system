@@ -8,11 +8,9 @@ import path from "path";
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
-  // 1. Authenticate user
+  try {
   const user = await getAuthenticatedUser(request);
   if (user instanceof NextResponse) return user;
-
-  // 2. Strict admin/system manager check
   const isAuthorized = user.role === "مدير النظام" || user.role === "مالك النظام";
   if (!isAuthorized) {
     return NextResponse.json(
@@ -20,30 +18,22 @@ export async function GET(request: NextRequest) {
       { status: 403 },
     );
   }
-
-  // 3. Extract and validate filename
   const { searchParams } = new URL(request.url);
   const file = searchParams.get("file");
-
   if (!file) {
     return NextResponse.json({ error: "اسم الملف مطلوب." }, { status: 400 });
   }
-
-  // Prevent directory traversal attacks
   if (file.includes("/") || file.includes("\\") || file.includes("..")) {
     return NextResponse.json({ error: "اسم ملف غير صالح." }, { status: 400 });
   }
-
   const isJson = file.startsWith("backup-") && file.endsWith(".json");
   const isEnc = file.startsWith("backup-") && file.endsWith(".enc");
-
   if (!isJson && !isEnc) {
     return NextResponse.json(
       { error: "تنسيق ملف النسخة الاحتياطية غير مدعوم." },
       { status: 400 },
     );
   }
-
   try {
     const filePath = path.join(process.cwd(), "backups", file);
 
@@ -103,5 +93,13 @@ export async function GET(request: NextRequest) {
       { error: "فشل تحميل ملف النسخة الاحتياطية." },
       { status: 500 },
     );
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in GET:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

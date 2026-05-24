@@ -32,17 +32,16 @@ async function resolveManagerAccess(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest, context: RouteContext) {
+  try {
   const actor = await resolveManagerAccess(request);
   if (actor instanceof NextResponse) {
     return actor;
   }
-
   const { id } = await context.params;
   const numericId = Number(id);
   if (!Number.isFinite(numericId)) {
     return jsonUtf8({ error: "معرف السجل غير صالح." }, { status: 400 });
   }
-
   try {
     const body = (await request.json()) as {
       employeeId?: number;
@@ -108,20 +107,27 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     console.error("Employee allowance PUT error:", error);
     return jsonUtf8({ error: "تعذر تحديث سجل مبلغ الموظف." }, { status: 500 });
   }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in PUT:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }
 
 export async function DELETE(request: NextRequest, context: RouteContext) {
+  try {
   const actor = await resolveManagerAccess(request);
   if (actor instanceof NextResponse) {
     return actor;
   }
-
   const { id } = await context.params;
   const numericId = Number(id);
   if (!Number.isFinite(numericId)) {
     return jsonUtf8({ error: "معرف السجل غير صالح." }, { status: 400 });
   }
-
   try {
     await prisma.employeeAllowance.delete({ where: { id: numericId } });
     
@@ -143,5 +149,13 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
   } catch (error) {
     console.error("Employee allowance DELETE error:", error);
     return jsonUtf8({ error: "تعذر حذف سجل مبلغ الموظف." }, { status: 500 });
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in DELETE:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

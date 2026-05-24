@@ -87,17 +87,15 @@ function getErrorMessage(error: unknown, fallback: string) {
 }
 
 export async function GET(request: NextRequest) {
+  try {
   const { searchParams } = new URL(request.url);
   const type = parseType(searchParams.get("type"));
   const category = searchParams.get("category");
-
   if (!type) {
     return NextResponse.json({ error: "Type is required" }, { status: 400 });
   }
-
   const actor = await requireReferenceRead(request, type);
   if (actor instanceof NextResponse) return actor;
-
   try {
     if (type === "hospital" || type === "doctor" || type === "caseType") {
       const records = await prisma.referenceOption.findMany({
@@ -195,24 +193,29 @@ export async function GET(request: NextRequest) {
       { status: 500 },
     );
   }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in GET:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }
 
 export async function POST(request: NextRequest) {
+  try {
   const body = (await request.json()) as Record<string, unknown>;
   const type = parseType(String(body.type ?? ""));
-
   if (!type) {
     return NextResponse.json({ error: "Type is required" }, { status: 400 });
   }
-
   const actor = await requireReferenceCreate(request, type);
   if (actor instanceof NextResponse) return actor;
-
   const name = String(body.name ?? "").trim();
   if (!name) {
     return NextResponse.json({ error: "Name is required" }, { status: 400 });
   }
-
   try {
     if (type === "hospital" || type === "doctor" || type === "caseType") {
       const existing = await prisma.referenceOption.findFirst({
@@ -379,5 +382,13 @@ export async function POST(request: NextRequest) {
       { error: getErrorMessage(error, "Failed to create reference option") },
       { status: 500 },
     );
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in POST:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

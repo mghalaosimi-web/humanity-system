@@ -7,11 +7,9 @@ import path from "path";
 export const runtime = "nodejs";
 
 export async function DELETE(request: NextRequest) {
-  // 1. Authenticate user
+  try {
   const user = await getAuthenticatedUser(request);
   if (user instanceof NextResponse) return user;
-
-  // 2. Strict admin/system manager check (Owner or Manager only)
   const isAuthorized = user.role === "مدير النظام" || user.role === "مالك النظام";
   if (!isAuthorized) {
     return NextResponse.json(
@@ -22,11 +20,8 @@ export async function DELETE(request: NextRequest) {
       { status: 403 },
     );
   }
-
-  // 3. Extract and validate filename from query or JSON body
   const { searchParams } = new URL(request.url);
   let file = searchParams.get("file");
-
   if (!file) {
     try {
       const body = await request.json();
@@ -35,29 +30,21 @@ export async function DELETE(request: NextRequest) {
       // ignore parse errors — file remains null
     }
   }
-
   if (!file || typeof file !== "string" || file.trim().length === 0) {
     return NextResponse.json({ error: "اسم الملف مطلوب." }, { status: 400 });
   }
-
   file = file.trim();
-
-  // Prevent directory traversal attacks
   if (file.includes("/") || file.includes("\\") || file.includes("..")) {
     return NextResponse.json({ error: "اسم ملف غير صالح." }, { status: 400 });
   }
-
-  // Restrict to backup files only (json or enc)
   const isJson = file.startsWith("backup-") && file.endsWith(".json");
   const isEnc = file.startsWith("backup-") && file.endsWith(".enc");
-
   if (!isJson && !isEnc) {
     return NextResponse.json(
       { error: "تنسيق ملف النسخة الاحتياطية غير مدعوم." },
       { status: 400 },
     );
   }
-
   try {
     const filePath = path.join(process.cwd(), "backups", file);
 
@@ -93,5 +80,13 @@ export async function DELETE(request: NextRequest) {
       { error: "فشل حذف ملف النسخة الاحتياطية." },
       { status: 500 },
     );
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in DELETE:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

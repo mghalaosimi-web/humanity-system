@@ -15,7 +15,7 @@ function matchesEndingSoon(approvedAmount: number, usedAmount: number, approvedT
   const normalized = normalizeArabicEncoding(approvedType);
   return (
     !normalized.includes("مفتوح") &&
-    !approvedType.includes("ظ…ظپطھظˆط­") &&
+    !approvedType.includes("مفتوح") &&
     approvedAmount > 0 &&
     usedAmount < approvedAmount &&
     usedAmount >= approvedAmount * 0.8
@@ -26,7 +26,7 @@ function matchesEnded(approvedAmount: number, usedAmount: number, approvedType: 
   const normalized = normalizeArabicEncoding(approvedType);
   return (
     !normalized.includes("مفتوح") &&
-    !approvedType.includes("ظ…ظپطھظˆط­") &&
+    !approvedType.includes("مفتوح") &&
     approvedAmount > 0 &&
     usedAmount >= approvedAmount
   );
@@ -208,11 +208,11 @@ async function fetchFilteredPrisonersWithDerivedStatus({
 }
 
 export async function GET(request: NextRequest) {
+  try {
   const actor = await requireApiAccess(request, "prisoners", "read");
   if (actor instanceof NextResponse) {
     return actor;
   }
-
   const { searchParams } = new URL(request.url);
   const q = searchParams.get("q")?.trim() || "";
   const status = searchParams.get("status")?.trim() || "";
@@ -224,7 +224,6 @@ export async function GET(request: NextRequest) {
       ? Math.min(takeParam, MAX_PRISONERS_LIMIT)
       : DEFAULT_PRISONERS_LIMIT;
   const skip = (page - 1) * take;
-
   try {
     const [listResult, statsRecords] = await Promise.all([
       status === "soon" || status === "ended"
@@ -300,14 +299,22 @@ export async function GET(request: NextRequest) {
       { status: 500 },
     );
   }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in GET:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }
 
 export async function POST(request: NextRequest) {
+  try {
   const actor = await requireApiAccess(request, "prisoners", "create");
   if (actor instanceof NextResponse) {
     return actor;
   }
-
   const body = await request.json();
   try {
     const createdPrisoner = await prisma.prisoner.create({
@@ -321,5 +328,13 @@ export async function POST(request: NextRequest) {
       { message: "حدث خطأ أثناء إضافة السجين إلى قاعدة البيانات." },
       { status: 500 },
     );
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in POST:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

@@ -11,20 +11,18 @@ import type { AppSection } from "@/types/auth";
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
+  try {
   const actor = await getAuthenticatedUser(request, { allowPending: true });
   if (actor instanceof NextResponse) return actor;
-
   const body = (await request.json()) as { password?: string; confirmPassword?: string };
   const password = String(body.password || "");
   const confirmPassword = String(body.confirmPassword || "");
-
   if (password.length < 8) {
     return jsonUtf8({ error: "كلمة المرور يجب ألا تقل عن 8 أحرف." }, { status: 400 });
   }
   if (password !== confirmPassword) {
     return jsonUtf8({ error: "كلمتا المرور غير متطابقتين." }, { status: 400 });
   }
-
   const updatedUser = await prisma.user.update({
     where: { id: actor.id },
     data: {
@@ -36,7 +34,6 @@ export async function POST(request: NextRequest) {
     },
     include: { permissions: true },
   });
-
   await createAuditLog({
     action: "USER_PASSWORD_RESET",
     module: "users",
@@ -46,7 +43,6 @@ export async function POST(request: NextRequest) {
     actor,
     details: `تم تحديث كلمة المرور للمستخدم ${updatedUser.name}.`,
   });
-
   const { cookieValue, expiresAt, session } = await buildSessionForUser({
     id: updatedUser.id,
     employeeNumber: updatedUser.employeeNumber,
@@ -77,12 +73,10 @@ export async function POST(request: NextRequest) {
       updatedAt: permission.updatedAt.toISOString(),
     })),
   });
-
   const permissionKeys = await getEffectivePermissionKeysForUser({
     id: updatedUser.id,
     role: updatedUser.role,
   });
-
   const response = jsonUtf8({
     ...session,
     permissionKeys,
@@ -91,4 +85,12 @@ export async function POST(request: NextRequest) {
   });
   applySessionCookie(response, cookieValue, expiresAt);
   return response;
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in POST:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }

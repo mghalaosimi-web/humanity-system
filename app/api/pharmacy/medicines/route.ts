@@ -22,6 +22,7 @@ function toPositiveInt(value: string | null, fallback: number) {
 }
 
 export async function GET(request: NextRequest) {
+  try {
   let actor = await requireApiAccess(request, "pharmacy", "read").catch(() => null);
   if (actor instanceof NextResponse) {
     actor = await requireApiAccess(request, "cases", "read").catch(() => null);
@@ -32,7 +33,6 @@ export async function GET(request: NextRequest) {
       }
     }
   }
-
   try {
     const { searchParams } = new URL(request.url);
     const page = toPositiveInt(searchParams.get("page"), 1);
@@ -148,14 +148,22 @@ export async function GET(request: NextRequest) {
     console.error("Failed to fetch medicines:", error);
     return jsonUtf8({ error: "تعذر جلب قائمة الأدوية." }, { status: 500 });
   }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in GET:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }
 
 export async function POST(request: NextRequest) {
+  try {
   const actor = await requireApiAccess(request, "pharmacy", "create");
   if (actor instanceof NextResponse) {
     return actor;
   }
-
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const name = String(body.name ?? "").trim();
@@ -214,5 +222,13 @@ export async function POST(request: NextRequest) {
       { error: error instanceof Error ? error.message : "تعذر إضافة الدواء." },
       { status: 400 },
     );
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in POST:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

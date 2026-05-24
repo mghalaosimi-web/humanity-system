@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { jsonUtf8 } from "@/lib/api-response";
 import { createAuditLog } from "@/lib/audit-server";
 import { hashPassword, verifyPasswordWithFallback } from "@/lib/password";
@@ -15,20 +15,17 @@ import type { AppSection } from "@/types/auth";
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
+  try {
   const rawBody = await request.text();
-
   if (!rawBody.trim()) {
     return jsonUtf8({ error: "empty request body" }, { status: 400 });
   }
-
   let body: unknown;
-
   try {
     body = JSON.parse(rawBody);
   } catch {
     return jsonUtf8({ error: "invalid json body" }, { status: 400 });
   }
-
   try {
     const parsed = loginSchema.safeParse(body);
 
@@ -258,6 +255,14 @@ export async function POST(request: NextRequest) {
 
     // Generic server error – do NOT expose raw message to the client
     return jsonUtf8({ error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in POST:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }
 

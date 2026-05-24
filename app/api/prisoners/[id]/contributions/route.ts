@@ -12,29 +12,34 @@ interface RouteContext {
 }
 
 export async function GET(request: NextRequest, context: RouteContext) {
+  try {
   const actor = await requireApiAccess(request, "prisoners", "read");
   if (actor instanceof NextResponse) return actor;
-
   const { id } = await context.params;
   const prisonerId = Number(id);
-
   const contributions = await prisma.supporterContribution.findMany({
     where: { prisonerId },
     orderBy: { createdAt: "desc" },
     include: { supporter: true },
   });
-
   return NextResponse.json(contributions.map(mapDbSupporterContribution));
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in GET:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }
 
 export async function POST(request: NextRequest, context: RouteContext) {
+  try {
   const actor = await requireApiAccess(request, "prisoners", "create");
   if (actor instanceof NextResponse) return actor;
-
   const { id } = await context.params;
   const prisonerId = Number(id);
   const body = await request.json();
-
   try {
     const created = await prisma.supporterContribution.create({
       data: mapSupporterContributionPayload(body, prisonerId),
@@ -81,6 +86,14 @@ export async function POST(request: NextRequest, context: RouteContext) {
   } catch (error) {
     console.error("Error creating supporter contribution:", error);
     return NextResponse.json({ message: "حدث خطأ أثناء إضافة مساهمة الداعم." }, { status: 500 });
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in POST:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }
 

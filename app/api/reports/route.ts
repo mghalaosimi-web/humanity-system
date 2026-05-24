@@ -6,11 +6,11 @@ import { prisma } from "@/lib/prisma";
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
+  try {
   const actor = await requireApiAccess(request, "reports", "read");
   if (actor instanceof NextResponse) {
     return actor;
   }
-
   try {
     const [
       totalCases,
@@ -40,11 +40,11 @@ export async function GET(request: NextRequest) {
       prisma.foodBasketDistribution.count(),
       prisma.hospitalService.count({ where: { isActive: true } }),
       prisma.user.count(),
-      prisma.user.count({ where: { accountStatus: { in: ["ظ†ط´ط·", "active", "Active"] } } }),
+      prisma.user.count({ where: { accountStatus: { in: ["نشط", "active", "Active"] } } }),
       prisma.user.count({
         where: {
           accountStatus: {
-            in: ["ط¨ط§ظ†طھط¸ط§ط± ظ…ظˆط§ظپظ‚ط© ظ…ط¯ظٹط± ط§ظ„ظ†ط¸ط§ظ…", "pending"],
+            in: ["بانتظار موافقة مدير النظام", "pending"],
           },
         },
       }),
@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
       prisma.supply.aggregate({ _sum: { price: true } }),
       prisma.foodBasketDistribution.aggregate({ _sum: { totalCost: true } }),
       prisma.dailyCaseReport.count(),
-      prisma.case.count({ where: { beneficiaryStatus: "ظ…طھظˆظپظ‰" } }),
+      prisma.case.count({ where: { beneficiaryStatus: "متوفى" } }),
     ]);
 
     return jsonUtf8({
@@ -94,5 +94,13 @@ export async function GET(request: NextRequest) {
       { error: "تعذر تحميل ملخص التقارير حاليًا." },
       { status: 500 },
     );
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in GET:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }

@@ -159,28 +159,25 @@ function findUserById(numericId: number) {
 }
 
 export async function GET(request: NextRequest, context: RouteContext) {
+  try {
   const { id } = await context.params;
   const numericId = Number(id);
   if (!Number.isFinite(numericId)) {
     return jsonUtf8({ error: "معرف المستخدم غير صالح." }, { status: 400 });
   }
-
   const actor = await getAuthenticatedUser(request, { allowPending: true });
   if (actor instanceof NextResponse) {
     return actor;
   }
-
   const canViewUsers = canUserPerform(
     actor as unknown as Parameters<typeof canUserPerform>[0],
     "employees",
     "read",
   );
   const canViewOwnAllowances = await actorHasAnyPermissionKey(actor, ["employeeAllowances.viewOwn"]);
-
   if (!canViewUsers && !(actor.id === numericId && canViewOwnAllowances)) {
     return jsonUtf8({ error: "ليس لديك صلاحية لعرض هذا المستخدم." }, { status: 403 });
   }
-
   try {
     const [user, recentActivity] = await prisma.$transaction([
       findUserById(numericId),
@@ -224,17 +221,24 @@ export async function GET(request: NextRequest, context: RouteContext) {
     console.error("Error fetching user details:", error);
     return jsonUtf8({ error: normalizeUserError() }, { status: 500 });
   }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in GET:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }
 
 export async function PUT(request: NextRequest, context: RouteContext) {
+  try {
   const { id } = await context.params;
   const numericId = Number(id);
   const body = await request.json();
-
   if (!Number.isFinite(numericId)) {
     return jsonUtf8({ message: "معرف غير صحيح." }, { status: 400 });
   }
-
   const parsed = userUpdateSchema.safeParse(body);
   if (!parsed.success) {
     return jsonUtf8(
@@ -242,21 +246,17 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       { status: 400 },
     );
   }
-
   const existingUser = await prisma.user.findUnique({
     where: { id: numericId },
     include: { permissions: true },
   });
-
   if (!existingUser) {
     return jsonUtf8({ message: "المستخدم غير موجود." }, { status: 404 });
   }
-
   const actor = await getAuthenticatedUser(request, { allowPending: true });
   if (actor instanceof NextResponse) {
     return actor;
   }
-
   const canManageUsers = canUserPerform(
     actor as unknown as Parameters<typeof canUserPerform>[0],
     "employees",
@@ -268,14 +268,12 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     (actor.accountStatus === "جديد" ||
       actor.accountStatus === "بانتظار التحقق" ||
       actor.accountStatus === "بانتظار موافقة مدير النظام");
-
   if (!canManageUsers && !isOnboardingSafeUpdate) {
     return jsonUtf8(
       { message: "ليس لديك صلاحية لتعديل هذا الحساب." },
       { status: 403 },
     );
   }
-
   if (existingUser.role === "مالك النظام" && actor.role !== "مالك النظام") {
     return jsonUtf8({ message: "لا يمكن تعديل بيانات مالك النظام من هذا الحساب." }, { status: 403 });
   }
@@ -286,7 +284,6 @@ export async function PUT(request: NextRequest, context: RouteContext) {
   ) {
     return jsonUtf8({ message: "لا يمكن تعديل بيانات مدير النظام من هذا الحساب." }, { status: 403 });
   }
-
   const payload = parsed.data;
   const requestedUsername = payload.username?.trim().toLowerCase();
   const usernameChanged =
@@ -303,7 +300,6 @@ export async function PUT(request: NextRequest, context: RouteContext) {
         : payload.profileImageUrl?.trim() || null,
     notes: payload.notes === undefined ? existingUser.notes : payload.notes?.trim() || null,
   };
-
   if (usernameChanged) {
     const canEditUsername = actor.role === OWNER_ROLE || actor.role === MANAGER_ROLE;
     if (!canEditUsername) {
@@ -324,7 +320,6 @@ export async function PUT(request: NextRequest, context: RouteContext) {
 
     updateData.username = requestedUsername;
   }
-
   if (canManageUsers) {
     updateData.role = payload.role ?? existingUser.role;
     updateData.jobTitle = payload.jobTitle?.trim() ?? existingUser.jobTitle;
@@ -354,13 +349,10 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       ? "بانتظار موافقة مدير النظام"
       : "بانتظار التحقق";
   }
-
   if (payload.password?.trim()) {
     updateData.password = await hashPassword(payload.password.trim());
   }
-
   const permissionsPayload = Array.isArray(payload.permissions) ? payload.permissions : null;
-
   try {
     const updatedUser = await prisma.user.update({
       where: { id: numericId },
@@ -459,21 +451,27 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       { status: 500 },
     );
   }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in PUT:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }
 
 export async function DELETE(request: NextRequest, context: RouteContext) {
+  try {
   const actor = await requireApiAccess(request, "users", "delete");
   if (actor instanceof NextResponse) {
     return actor;
   }
-
   const { id } = await context.params;
   const numericId = Number(id);
-
   if (!Number.isFinite(numericId)) {
     return jsonUtf8({ message: "معرف غير صحيح." }, { status: 400 });
   }
-
   try {
     await prisma.user.delete({
       where: { id: numericId },
@@ -487,14 +485,22 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
       { status: 500 },
     );
   }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in DELETE:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+  }
 }
 
 export async function PATCH(request: NextRequest, context: RouteContext) {
+  try {
   const actor = await getAuthenticatedUser(request, { allowPending: true });
   if (actor instanceof NextResponse) {
     return actor;
   }
-
   const canManage = await actorHasAnyPermissionKey(actor, [
     "users.managePermissions",
     "roles.edit",
@@ -502,13 +508,11 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   if (!canManage) {
     return jsonUtf8({ error: "ليس لديك صلاحية لتعديل صلاحيات المستخدم." }, { status: 403 });
   }
-
   const { id } = await context.params;
   const numericId = Number(id);
   if (!Number.isFinite(numericId)) {
     return jsonUtf8({ error: "معرف المستخدم غير صالح." }, { status: 400 });
   }
-
   try {
     const body = (await request.json()) as {
       grants?: PermissionKey[];
@@ -536,5 +540,13 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       { error: error instanceof Error ? error.message : "تعذر حفظ صلاحيات المستخدم." },
       { status: 400 },
     );
+  }
+  } catch (error) {
+    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
+    if (isPrismaError) {
+      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
+    }
+    console.error("API Error in PATCH:", error);
+    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
 }
