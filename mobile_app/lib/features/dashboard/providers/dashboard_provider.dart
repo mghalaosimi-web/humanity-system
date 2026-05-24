@@ -1,5 +1,6 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../services/dashboard_api_service.dart';
+import 'package:mobile_app/features/dashboard/services/dashboard_api_service.dart';
 
 final dashboardProvider = AsyncNotifierProvider<DashboardNotifier, FinanceSummary>(() {
   return DashboardNotifier();

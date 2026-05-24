@@ -1,6 +1,7 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/network/api_client.dart';
-import '../services/auth_api_service.dart';
+import 'package:mobile_app/core/network/api_client.dart';
+import 'package:mobile_app/features/auth/services/auth_api_service.dart';
 
 // State representing the login status
 final authProvider = AsyncNotifierProvider<AuthNotifier, void>(() {
