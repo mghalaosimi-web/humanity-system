@@ -64,6 +64,12 @@ export default function ImportSettingsPage() {
   const [skipDuplicates, setSkipDuplicates] = useState(true);
   const [progress, setProgress] = useState(0);
 
+  // Dynamic sorting and filtering states
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "valid" | "duplicate" | "invalid">("all");
+  const [sortField, setSortField] = useState<string>("rowNumber");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
+
   // Get configuration fields based on selected target
   const currentFields = useMemo(() => {
     if (selectedTarget === "medicines") return MEDICINE_IMPORT_FIELDS;
@@ -93,6 +99,75 @@ export default function ImportSettingsPage() {
     () => preview?.rows.filter((row: any) => row.status !== "valid") ?? [],
     [preview],
   );
+
+  const filteredAndSortedRows = useMemo(() => {
+    if (!preview?.rows) return [];
+
+    let items = [...preview.rows];
+
+    // 1. Filter by Status
+    if (statusFilter !== "all") {
+      items = items.filter((row) => row.status === statusFilter);
+    }
+
+    // 2. Filter by Search Term (dynamic search across mapped fields: Name, Phone, City, etc.)
+    if (searchTerm.trim()) {
+      const term = searchTerm.toLowerCase();
+      items = items.filter((row) => {
+        const name = String(row.mapped.fullName || row.mapped.name || "").toLowerCase();
+        const phone = String(row.mapped.phone || "").toLowerCase();
+        const city = String(row.mapped.city || row.mapped.prisonCity || "").toLowerCase();
+        const number = String(row.rowNumber);
+        return name.includes(term) || phone.includes(term) || city.includes(term) || number.includes(term);
+      });
+    }
+
+    // 3. Sort dynamically
+    items.sort((a, b) => {
+      let valA: any = "";
+      let valB: any = "";
+
+      if (sortField === "rowNumber") {
+        valA = a.rowNumber;
+        valB = b.rowNumber;
+      } else if (sortField === "status") {
+        valA = a.status;
+        valB = b.status;
+      } else {
+        valA = a.mapped[sortField] ?? "";
+        valB = b.mapped[sortField] ?? "";
+      }
+
+      if (sortField === "age") {
+        const numA = Number(valA) || 0;
+        const numB = Number(valB) || 0;
+        return sortDirection === "asc" ? numA - numB : numB - numA;
+      }
+
+      if (sortField === "createdAt" || sortField === "date") {
+        const dateA = valA ? new Date(valA).getTime() : 0;
+        const dateB = valB ? new Date(valB).getTime() : 0;
+        return sortDirection === "asc" ? dateA - dateB : dateB - dateA;
+      }
+
+      const strA = String(valA).toLowerCase();
+      const strB = String(valB).toLowerCase();
+      return sortDirection === "asc"
+        ? strA.localeCompare(strB, "ar")
+        : strB.localeCompare(strA, "ar");
+    });
+
+    return items;
+  }, [preview, searchTerm, statusFilter, sortField, sortDirection]);
+
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setSortField(field);
+      setSortDirection("asc");
+    }
+  };
 
   const handleDownloadTemplate = () => {
     window.open(`/api/import/templates/${selectedTarget}`, "_blank");
@@ -391,10 +466,10 @@ export default function ImportSettingsPage() {
             </div>
 
             <div className="rounded-[1.35rem] border border-[var(--border-color)] bg-[var(--surface-2)] p-4">
-              <label className="text-sm font-black text-white">رفع ملف Excel المحتوي على البيانات</label>
+              <label className="text-sm font-black text-white">رفع ملف البيانات (يدعم: Excel, CSV, TXT, Word .docx)</label>
               <input
                 type="file"
-                accept=".xlsx,.xls"
+                accept=".xlsx,.xls,.csv,.txt,.docx"
                 disabled={parsing}
                 onChange={(event) => {
                   const file = event.target.files?.[0];
@@ -404,7 +479,7 @@ export default function ImportSettingsPage() {
                 }}
                 className="field-control mt-3 file:ml-4 file:rounded-xl file:border-0 file:bg-[var(--accent)] file:px-4 file:py-2 file:font-bold file:text-slate-950 file:cursor-pointer"
               />
-              {parsing ? <LoadingBlock label="جارٍ قراءة وفحص ملف Excel..." /> : null}
+              {parsing ? <LoadingBlock label="جارٍ قراءة وفحص وتنسيق ملف البيانات المرفوع..." /> : null}
             </div>
           </StepSection>
         )}
@@ -523,22 +598,69 @@ export default function ImportSettingsPage() {
               </div>
             )}
 
+            {/* dynamic interactive search and filtering controls */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-4 rounded-[1.35rem] border border-[var(--border-color)] bg-[var(--surface-2)]">
+              <div className="flex-1">
+                <label className="block text-xs font-black text-[var(--text-muted)] mb-1">بحث سريع في السجلات المستوردة...</label>
+                <input
+                  type="text"
+                  placeholder="اكتب كلمة البحث (الاسم، الهاتف، المنطقة)..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="field-control w-full"
+                />
+              </div>
+              <div className="w-full md:w-64">
+                <label className="block text-xs font-black text-[var(--text-muted)] mb-1">تصفية حسب حالة السجل</label>
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value as any)}
+                  className="field-control w-full"
+                >
+                  <option value="all">الكل ({preview.rows.length} صف)</option>
+                  <option value="valid">جاهز وصالح للاستيراد ({preview.rows.filter((r: any) => r.status === "valid").length})</option>
+                  <option value="duplicate">تكرار محتمل ({preview.rows.filter((r: any) => r.status === "duplicate").length})</option>
+                  <option value="invalid">أخطاء وغير صالح ({preview.rows.filter((r: any) => r.status === "invalid").length})</option>
+                </select>
+              </div>
+            </div>
+
             {/* Detailed Preview Table */}
             <div className="overflow-x-auto rounded-[1.35rem] border border-[var(--border-color)] bg-[var(--surface-2)] hidden lg:block">
               <table className="min-w-[920px] w-full text-right text-sm">
                 <thead className="bg-[var(--surface-1)] text-[var(--text-muted)]">
                   <tr>
-                    <th className="px-4 py-3">رقم الصف</th>
-                    <th className="px-4 py-3">اسم السجل</th>
-                    <th className="px-4 py-3">حالة الصف</th>
+                    <th className="px-4 py-3 cursor-pointer select-none hover:text-white transition" onClick={() => handleSort("rowNumber")}>
+                      رقم الصف {sortField === "rowNumber" ? (sortDirection === "asc" ? "▲" : "▼") : ""}
+                    </th>
+                    <th className="px-4 py-3 cursor-pointer select-none hover:text-white transition" onClick={() => handleSort("fullName")}>
+                      اسم السجل {sortField === "fullName" ? (sortDirection === "asc" ? "▲" : "▼") : ""}
+                    </th>
+                    <th className="px-4 py-3 cursor-pointer select-none hover:text-white transition" onClick={() => handleSort("age")}>
+                      العمر {sortField === "age" ? (sortDirection === "asc" ? "▲" : "▼") : ""}
+                    </th>
+                    <th className="px-4 py-3 cursor-pointer select-none hover:text-white transition" onClick={() => handleSort("city")}>
+                      المنطقة / المدينة {sortField === "city" ? (sortDirection === "asc" ? "▲" : "▼") : ""}
+                    </th>
+                    <th className="px-4 py-3 cursor-pointer select-none hover:text-white transition" onClick={() => handleSort("createdAt")}>
+                      تاريخ الإنشاء {sortField === "createdAt" ? (sortDirection === "asc" ? "▲" : "▼") : ""}
+                    </th>
+                    <th className="px-4 py-3 cursor-pointer select-none hover:text-white transition" onClick={() => handleSort("status")}>
+                      الحالة {sortField === "status" ? (sortDirection === "asc" ? "▲" : "▼") : ""}
+                    </th>
                     <th className="px-4 py-3">التفاصيل والأخطاء</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {preview.rows.slice(0, 100).map((row: any) => (
+                  {filteredAndSortedRows.slice(0, 100).map((row: any) => (
                     <tr key={row.rowNumber} className="border-t border-[var(--border-color)] align-top hover:bg-white/5">
                       <td className="px-4 py-3 font-black text-white">{row.rowNumber}</td>
                       <td className="px-4 py-3 font-medium">{row.mapped.fullName || row.mapped.name || "-"}</td>
+                      <td className="px-4 py-3">{row.mapped.age ?? "-"}</td>
+                      <td className="px-4 py-3">{row.mapped.city || row.mapped.prisonCity || "-"}</td>
+                      <td className="px-4 py-3 text-xs">
+                        {row.mapped.createdAt ? new Date(row.mapped.createdAt).toLocaleDateString("ar-YE") : "-"}
+                      </td>
                       <td className="px-4 py-3">
                         <StatusPill label={translateStatus(row.status)} tone={row.status} />
                       </td>
@@ -549,18 +671,18 @@ export default function ImportSettingsPage() {
                   ))}
                 </tbody>
               </table>
-              {preview.rows.length > 100 && (
-                <p className="p-3.5 text-center text-xs text-[var(--text-muted)] border-t border-[var(--border-color)]">تتم معاينة أول 100 صف فقط للتصفح السريع.</p>
+              {filteredAndSortedRows.length > 100 && (
+                <p className="p-3.5 text-center text-xs text-[var(--text-muted)] border-t border-[var(--border-color)]">تتم معاينة أول 100 صف مصنف ومفهرس فقط للتصفح السريع.</p>
               )}
             </div>
 
             {/* Mobile View */}
             <div className="grid gap-2 lg:hidden">
-              {preview.rows.slice(0, 30).map((row: any) => (
+              {filteredAndSortedRows.slice(0, 30).map((row: any) => (
                 <MobileListCard
                   key={row.rowNumber}
                   title={row.mapped.fullName || row.mapped.name || `صف ${row.rowNumber}`}
-                  subtitle={`الصف ${row.rowNumber}`}
+                  subtitle={`الصف ${row.rowNumber} • ${row.mapped.city || row.mapped.prisonCity || "-"} • العمر: ${row.mapped.age ?? "-"}`}
                   meta={<StatusPill label={translateStatus(row.status)} tone={row.status} />}
                   details={
                     <div className="space-y-1 text-xs text-[var(--text-muted)]">

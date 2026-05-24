@@ -4,6 +4,7 @@ import { requireApiAccess } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 import { createAuditLog } from "@/lib/audit-server";
 import * as XLSX from "xlsx";
+import JSZip from "jszip";
 
 import { buildPatientImportPreview } from "@/lib/patient-import";
 import { buildMedicineImportPreview } from "@/lib/medicine-import";
@@ -37,7 +38,7 @@ export async function POST(
     return domainAccess instanceof NextResponse ? domainAccess : jsonUtf8({ error: "غير مصرح." }, { status: 403 });
   }
   try {
-    // Action 1: Upload (Parse Excel/CSV file)
+    // Action 1: Upload (Parse Excel/CSV/DOCX file)
     if (action === "upload") {
       let formData: FormData;
       try {
@@ -47,7 +48,7 @@ export async function POST(
         return jsonUtf8({ error: "ملف غير صالح: تعذر قراءة البيانات المرسلة. تأكد من إرسال الملف بصيغة multipart/form-data." }, { status: 400 });
       }
 
-      const file = formData.get("file") as Blob | null;
+      const file = formData.get("file") as File | null;
 
       if (!file) {
         return jsonUtf8({ error: "لم يتم رفع أي ملف. أضف الملف بالاسم 'file' في النموذج." }, { status: 400 });
@@ -62,66 +63,85 @@ export async function POST(
         return jsonUtf8({ error: "الملف المرفوع فارغ." }, { status: 400 });
       }
 
-      let wb: ReturnType<typeof XLSX.read>;
+      let headers: string[] = [];
+      let rows: Record<string, string>[] = [];
+      
       try {
-        // Force buffer-based parsing — never rely on JSON/string parsing for file uploads
         const bytes = await file.arrayBuffer();
-        const uint8 = new Uint8Array(bytes);
-        wb = XLSX.read(uint8, { type: "array", cellDates: true, cellNF: false, cellText: false });
-      } catch (xlsxError) {
-        console.error("[Import Upload] XLSX.read error:", xlsxError);
-        return jsonUtf8({ error: "ملف غير صالح: تعذر قراءة ملف Excel. تأكد من أن الملف بصيغة .xlsx أو .xls سليمة وغير تالفة." }, { status: 400 });
-      }
+        const fileName = file.name || "";
+        const isWord = fileName.endsWith(".docx") || file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
-      const firstSheetName = wb.SheetNames[0];
+        if (isWord) {
+          try {
+            const parsed = await parseDocx(bytes);
+            headers = parsed.headers;
+            rows = parsed.rows;
+          } catch (docxError) {
+            console.error("[Import Upload] Docx parse error:", docxError);
+            return jsonUtf8({ error: docxError instanceof Error ? docxError.message : "ملف Word غير صالح: تعذر قراءة البيانات." }, { status: 400 });
+          }
+        } else {
+          let wb: ReturnType<typeof XLSX.read>;
+          try {
+            const uint8 = new Uint8Array(bytes);
+            wb = XLSX.read(uint8, { type: "array", cellDates: true, cellNF: false, cellText: false });
+          } catch (xlsxError) {
+            console.error("[Import Upload] XLSX.read error:", xlsxError);
+            return jsonUtf8({ error: "ملف غير صالح: تعذر قراءة الملف. تأكد من أن الملف بصيغة Excel أو CSV سليمة." }, { status: 400 });
+          }
 
-      if (!firstSheetName) {
-        return jsonUtf8({ error: "ملف Excel لا يحتوي على أي ورقة عمل." }, { status: 400 });
-      }
+          const firstSheetName = wb.SheetNames[0];
 
-      const ws = wb.Sheets[firstSheetName];
+          if (!firstSheetName) {
+            return jsonUtf8({ error: "ملف Excel لا يحتوي على أي ورقة عمل." }, { status: 400 });
+          }
 
-      let headerMatrix: (string | number | null)[][];
-      let headers: string[];
-      try {
-        headerMatrix = XLSX.utils.sheet_to_json<(string | number | null)[]>(ws, {
-          header: 1,
-          defval: "",
-          blankrows: false
-        });
+          const ws = wb.Sheets[firstSheetName];
 
-        headers = (headerMatrix[0] ?? [])
-          .map((val) => String(val ?? "").trim())
-          .filter(Boolean);
-      } catch (headerError) {
-        console.error("[Import Upload] Header extraction error:", headerError);
-        return jsonUtf8({ error: "ملف غير صالح: تعذر استخراج رؤوس الأعمدة من الصف الأول." }, { status: 400 });
-      }
-
-      if (headers.length === 0) {
-        return jsonUtf8({ error: "تعذر العثور على أعمدة واضحة في الصف الأول. تأكد من وجود صف العناوين في الصف الأول." }, { status: 400 });
-      }
-
-      let rows: Record<string, string>[];
-      try {
-        rows = XLSX.utils
-          .sheet_to_json<Record<string, any>>(ws, {
-            defval: "",
-            raw: false,
-            blankrows: false
-          })
-          .map((row) => {
-            const normalized: Record<string, string> = {};
-            headers.forEach((h) => {
-              const val = row[h];
-              normalized[h] = val === null || val === undefined ? "" : String(val).trim();
+          let headerMatrix: (string | number | null)[][];
+          try {
+            headerMatrix = XLSX.utils.sheet_to_json<(string | number | null)[]>(ws, {
+              header: 1,
+              defval: "",
+              blankrows: false
             });
-            return normalized;
-          })
-          .filter((row) => Object.values(row).some((val) => val.trim().length > 0));
-      } catch (rowError) {
-        console.error("[Import Upload] Row extraction error:", rowError);
-        return jsonUtf8({ error: "ملف غير صالح: تعذر قراءة بيانات الصفوف من ورقة العمل." }, { status: 400 });
+
+            headers = (headerMatrix[0] ?? [])
+              .map((val) => String(val ?? "").trim())
+              .filter(Boolean);
+          } catch (headerError) {
+            console.error("[Import Upload] Header extraction error:", headerError);
+            return jsonUtf8({ error: "ملف غير صالح: تعذر استخراج رؤوس الأعمدة من الصف الأول." }, { status: 400 });
+          }
+
+          if (headers.length === 0) {
+            return jsonUtf8({ error: "تعذر العثور على أعمدة واضحة في الصف الأول. تأكد من وجود صف العناوين في الصف الأول." }, { status: 400 });
+          }
+
+          try {
+            rows = XLSX.utils
+              .sheet_to_json<Record<string, any>>(ws, {
+                defval: "",
+                raw: false,
+                blankrows: false
+              })
+              .map((row) => {
+                const normalized: Record<string, string> = {};
+                headers.forEach((h) => {
+                  const val = row[h];
+                  normalized[h] = val === null || val === undefined ? "" : String(val).trim();
+                });
+                return normalized;
+              })
+              .filter((row) => Object.values(row).some((val) => val.trim().length > 0));
+          } catch (rowError) {
+            console.error("[Import Upload] Row extraction error:", rowError);
+            return jsonUtf8({ error: "ملف غير صالح: تعذر قراءة بيانات الصفوف من ورقة العمل." }, { status: 400 });
+          }
+        }
+      } catch (outerFileErr) {
+        console.error("[Import Upload] Buffer extraction error:", outerFileErr);
+        return jsonUtf8({ error: "تعذر قراءة بيانات الملف من الذاكرة مؤقتاً." }, { status: 400 });
       }
 
       if (rows.length === 0) {
@@ -338,4 +358,95 @@ export async function POST(
     console.error("API Error in POST:", error);
     return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
   }
+}
+
+async function parseDocx(buffer: ArrayBuffer) {
+  const zip = await JSZip.loadAsync(buffer);
+  const documentXml = await zip.file("word/document.xml")?.async("string");
+  if (!documentXml) {
+    throw new Error("ملف Word غير صالح: لا يحتوي على ملف XML الرئيسي الخاص بمحتوى المستند.");
+  }
+
+  const tables: string[][] = [];
+  const tblRegex = /<w:tbl[\s\S]*?>([\s\S]*?)<\/w:tbl>/g;
+  const trRegex = /<w:tr[\s\S]*?>([\s\S]*?)<\/w:tr>/g;
+  const tcRegex = /<w:tc[\s\S]*?>([\s\S]*?)<\/w:tc>/g;
+  const tRegex = /<w:t[\s\S]*?>(.*?)<\/w:t>/g;
+
+  let tblMatch;
+  while ((tblMatch = tblRegex.exec(documentXml)) !== null) {
+    const tblContent = tblMatch[1];
+    let trMatch;
+    // Reset regex index because of state persistence in exec loops
+    trRegex.lastIndex = 0;
+    while ((trMatch = trRegex.exec(tblContent)) !== null) {
+      const trContent = trMatch[1];
+      const rowCells: string[] = [];
+      let tcMatch;
+      tcRegex.lastIndex = 0;
+      while ((tcMatch = tcRegex.exec(trContent)) !== null) {
+        const tcContent = tcMatch[1];
+        let cellText = "";
+        let tMatch;
+        tRegex.lastIndex = 0;
+        while ((tMatch = tRegex.exec(tcContent)) !== null) {
+          cellText += tMatch[1];
+        }
+        rowCells.push(cellText.trim());
+      }
+      if (rowCells.length > 0) {
+        tables.push(rowCells);
+      }
+    }
+  }
+
+  if (tables.length > 0) {
+    const headers = tables[0];
+    const rows = tables.slice(1).map((row) => {
+      const normalized: Record<string, string> = {};
+      headers.forEach((h, idx) => {
+        normalized[h] = row[idx] ?? "";
+      });
+      return normalized;
+    });
+    return { headers, rows };
+  }
+
+  // Fallback to paragraph parsing
+  const paragraphs: string[] = [];
+  const pRegex = /<w:p[\s\S]*?>([\s\S]*?)<\/w:p>/g;
+  let pMatch;
+  while ((pMatch = pRegex.exec(documentXml)) !== null) {
+    const pContent = pMatch[1];
+    let paraText = "";
+    let tMatch;
+    const tRegexLocal = /<w:t[\s\S]*?>(.*?)<\/w:t>/g;
+    while ((tMatch = tRegexLocal.exec(pContent)) !== null) {
+      paraText += tMatch[1];
+    }
+    const trimmed = paraText.trim();
+    if (trimmed) {
+      paragraphs.push(trimmed);
+    }
+  }
+
+  if (paragraphs.length > 0) {
+    const firstLine = paragraphs[0];
+    const separator = firstLine.includes(",") ? "," : firstLine.includes("\t") ? "\t" : "|";
+    const headers = firstLine.split(separator).map((h) => h.trim()).filter(Boolean);
+
+    if (headers.length > 0) {
+      const rows = paragraphs.slice(1).map((line) => {
+        const parts = line.split(separator).map((p) => p.trim());
+        const normalized: Record<string, string> = {};
+        headers.forEach((h, idx) => {
+          normalized[h] = parts[idx] ?? "";
+        });
+        return normalized;
+      });
+      return { headers, rows };
+    }
+  }
+
+  throw new Error("تعذر العثور على أي جداول بيانات أو نصوص منسقة (مفصولة بفواصل) داخل ملف Word.");
 }

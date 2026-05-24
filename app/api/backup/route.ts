@@ -33,6 +33,8 @@ export async function POST(request: NextRequest) {
       message: "تم إنشاء النسخة الاحتياطية بنجاح.",
       fileName: result.fileName,
       metadata: result.metadata,
+      encrypted: result.encrypted,
+      googleDriveUploaded: result.googleDriveUploaded,
     });
   } catch (error: any) {
     console.error("Backup creation error:", error);

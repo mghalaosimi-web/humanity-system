@@ -158,6 +158,13 @@ export const navigationGroups: NavigationGroup[] = [
       },
       {
         section: "settings",
+        label: "استيراد البيانات",
+        href: "/settings/import",
+        icon: "boxes",
+        shortLabel: "الاستيراد",
+      },
+      {
+        section: "settings",
         label: SECTION_LABELS.settings,
         href: SECTION_PATHS.settings,
         icon: sectionIcons.settings,
@@ -206,6 +213,7 @@ export function getPageTitle(pathname: string) {
   if (pathname.startsWith("/users/")) return "تفاصيل المستخدم";
   if (pathname.startsWith("/users")) return "إدارة المستخدمين";
   if (pathname.startsWith("/employees")) return "الموظفون";
+  if (pathname.startsWith("/settings/import")) return "استيراد البيانات";
   if (pathname.startsWith("/settings")) return "الإعدادات";
   if (pathname.startsWith("/hospital-services")) return "الخدمات الطبية";
   if (pathname.startsWith("/services")) return "الخدمات";
