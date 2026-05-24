@@ -39,12 +39,19 @@
 * {
   box-sizing: border-box;
   overflow-x: hidden;
+  direction: rtl;
+}
+
+html, body {
+  overflow-x: hidden;
+  width: 100%;
+  margin: 0;
+  padding: 0;
 }
 
 html {
   background: var(--app-bg);
   font-size: calc(16px * var(--font-scale));
-  overflow-x: hidden;
 }
 
 html[data-font-scale="sm"] {
@@ -87,7 +94,9 @@ html[data-animations="disabled"] *::after {
 
 body {
   margin: 0;
-  font-family: var(--font-cairo), sans-serif;
+  padding: 0;
+  width: 100%;
+  font-family: 'Tajawal', 'Segoe UI', Tahoma, sans-serif;
   direction: rtl;
   overflow-x: hidden;
   color: var(--text-primary);

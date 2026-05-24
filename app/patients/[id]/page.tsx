@@ -2641,13 +2641,16 @@ function QuickAction({
   onClick,
 }: {
   children: ReactNode;
-  onClick: () => void;
+  onClick: (e?: React.MouseEvent) => void;
 }) {
   return (
     <button
       type="button"
-      onClick={onClick}
-      className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-bold text-slate-100 transition hover:bg-cyan-300/10 hover:text-cyan-100"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick(e);
+      }}
+      className="pointer-events-auto relative z-10 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-bold text-slate-100 transition hover:bg-cyan-300/10 hover:text-cyan-100"
     >
       {children}
     </button>
@@ -2680,14 +2683,17 @@ function FilterButton({
   children,
 }: {
   active: boolean;
-  onClick: () => void;
+  onClick: (e?: React.MouseEvent) => void;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
-      onClick={onClick}
-      className={`rounded-2xl px-4 py-3 text-right text-sm font-bold transition ${
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick(e);
+      }}
+      className={`pointer-events-auto relative z-10 rounded-2xl px-4 py-3 text-right text-sm font-bold transition ${
         active ? "bg-cyan-300/10 text-cyan-200" : "border border-white/10 bg-white/5 text-slate-300"
       }`}
     >

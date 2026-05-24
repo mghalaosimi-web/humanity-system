@@ -58,10 +58,21 @@ function normalizeText(value: unknown) {
 
 function normalizeNumber(value: unknown, fallback = 0) {
   const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : fallback;
+  return Number.isFinite(parsed) ? Math.round((parsed + Number.EPSILON) * 100) / 100 : fallback;
 }
 
 async function loadMedicineMap(tx: DbClient, ids: number[]) {
+  if (ids.length === 0) return new Map();
+
+  // Implement Atomic Stock Validation: Lock rows before read/write operations
+  if ('$queryRawUnsafe' in tx) {
+    try {
+      await tx.$queryRawUnsafe(`SELECT id, "stockQuantity" FROM "Medicine" WHERE id IN (${ids.join(',')}) FOR UPDATE`);
+    } catch (e) {
+      // Graceful fallback for SQLite local dev which does not support SELECT FOR UPDATE
+    }
+  }
+
   const medicines = await tx.medicine.findMany({
     where: { id: { in: ids } },
     orderBy: { name: "asc" },
@@ -295,12 +306,16 @@ export async function createPrescriptionWorkflow(input: {
         notes: `صرف دواء ${item.medicineName} للحالة ${caseId}`,
       });
 
-      await tx.medicine.update({
+      const nextMedicine = await tx.medicine.update({
         where: { id: item.medicineId ?? 0 },
         data: {
           stockQuantity: { decrement: item.quantity },
         },
       });
+
+      if (nextMedicine.stockQuantity < 0) {
+        throw new Error(`عذراً، الرصيد الحالي للدواء "${item.medicineName}" لا يكفي. المتوفر: ${nextMedicine.stockQuantity + item.quantity}`);
+      }
 
       await tx.pharmacyStockMovement.create({
         data: {
@@ -396,12 +411,16 @@ export async function createDirectDispenseWorkflow(input: {
         notes: `صرف مباشر للمريض ${input.patientName} - ${item.medicineName}`,
       });
 
-      await tx.medicine.update({
+      const nextMedicine = await tx.medicine.update({
         where: { id: item.medicineId },
         data: {
           stockQuantity: { decrement: item.quantity },
         },
       });
+
+      if (nextMedicine.stockQuantity < 0) {
+        throw new Error(`عذراً، الرصيد الحالي للدواء "${item.medicineName}" لا يكفي. المتوفر: ${nextMedicine.stockQuantity + item.quantity}`);
+      }
 
       await tx.pharmacyStockMovement.create({
         data: {
@@ -463,6 +482,10 @@ export async function adjustMedicineStock(input: {
       nextQuantity = medicine.stockQuantity - quantity;
     } else {
       nextQuantity = quantity;
+    }
+
+    if (nextQuantity < 0) {
+      throw new Error(`لا يمكن أن يصبح مخزون الدواء "${medicine.name}" بالسالب.`);
     }
 
     const updatedMedicine = await tx.medicine.update({

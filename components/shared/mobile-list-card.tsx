@@ -105,8 +105,8 @@ export default function MobileListCard({
 
   const controls = actions ?? (
     <>
-      {primaryAction ? <div onClick={stopToggle} className="shrink-0">{primaryAction}</div> : null}
-      {moreActions ? <div onClick={stopToggle} className="shrink-0">{moreActions}</div> : null}
+      {primaryAction ? <div onClick={stopToggle} className="shrink-0 pointer-events-auto relative z-10">{primaryAction}</div> : null}
+      {moreActions ? <div onClick={stopToggle} className="shrink-0 pointer-events-auto relative z-10">{moreActions}</div> : null}
     </>
   );
 

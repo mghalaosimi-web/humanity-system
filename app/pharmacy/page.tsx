@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
@@ -1851,14 +1851,17 @@ function ActionButton({
   children,
 }: {
   active: boolean;
-  onClick: () => void;
+  onClick: (e?: React.MouseEvent) => void;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
-      onClick={onClick}
-      className={`rounded-2xl px-4 py-3 text-sm font-black transition ${
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick(e);
+      }}
+      className={`pointer-events-auto relative z-10 rounded-2xl px-4 py-3 text-sm font-black transition ${
         active
           ? "bg-[var(--accent)] text-slate-950"
           : "border border-[var(--border-color)] bg-[var(--surface-2)]"
@@ -1875,14 +1878,17 @@ function FilterChip({
   children,
 }: {
   active: boolean;
-  onClick: () => void;
+  onClick: (e?: React.MouseEvent) => void;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
-      onClick={onClick}
-      className={`rounded-full px-4 py-2 text-sm font-bold transition ${
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick(e);
+      }}
+      className={`pointer-events-auto relative z-10 rounded-full px-4 py-2 text-sm font-bold transition ${
         active
           ? "bg-[var(--accent)] text-slate-950"
           : "border border-[var(--border-color)] bg-[var(--surface-2)]"
