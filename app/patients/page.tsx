@@ -3,6 +3,8 @@
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import ContextMenu from "@/components/shared/context-menu";
 import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
 import ProtectedPage from "@/components/layout/protected-page";
@@ -35,6 +37,7 @@ type PatientsListPayload =
     };
 
 export default function PatientsPage() {
+  const router = useRouter();
   const { user } = useCurrentUser();
   const [patients, setPatients] = useState<PatientRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -328,15 +331,40 @@ export default function PatientsPage() {
                               {normalizeArabicEncoding(latestService?.service?.category || currentCase?.caseType || "-")}
                             </p>
                           </td>
-                          <td className="px-4 py-3">
-                            <div className="flex flex-wrap gap-2">
-                              <Link
-                                href={`/patients/${patient.id}`}
-                                className="rounded-[0.85rem] bg-[var(--accent)] px-3 py-1.5 text-[11px] font-black text-slate-950"
-                              >
-                                فتح
-                              </Link>
-                            </div>
+                          <td className="px-4 py-3 align-middle">
+                            <ContextMenu
+                              align="left"
+                              items={[
+                                {
+                                  label: "فتح الملف",
+                                  onClick: () => router.push(`/patients/${patient.id}`),
+                                  icon: (
+                                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                                      <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                      <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                    </svg>
+                                  ),
+                                },
+                                ...(currentCase && canAddServices ? [{
+                                  label: "إضافة خدمة",
+                                  onClick: () => router.push(`/patients/${patient.id}?tab=services`),
+                                  icon: (
+                                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                                    </svg>
+                                  ),
+                                }] : []),
+                                ...(currentCase && canViewInvoice ? [{
+                                  label: "فاتورة مالية",
+                                  onClick: () => router.push(`/patients/${patient.id}?tab=report&invoice=1`),
+                                  icon: (
+                                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                    </svg>
+                                  ),
+                                }] : []),
+                              ]}
+                            />
                           </td>
                         </tr>
                       );

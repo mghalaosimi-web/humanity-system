@@ -113,6 +113,7 @@ export default function NewPatientPage() {
   const [photoPreview, setPhotoPreview] = useState<string>("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [activeStep, setActiveStep] = useState<number>(1);
 
   const canCreateCases = !!user && canUserPerform(user, "cases", "create");
   const canCreateApproval =
@@ -182,16 +183,53 @@ export default function NewPatientPage() {
     return option;
   };
 
+  const validateStep = (step: number): boolean => {
+    setError("");
+    if (step === 1) {
+      if (!patientForm.fullName.trim()) {
+        setError("اسم المريض مطلوب في الخطوة الأولى.");
+        return false;
+      }
+    }
+    if (step === 2) {
+      if (openInitialApproval && !openCareFile) {
+        setError("لا يمكن إضافة اعتماد أولي بدون فتح ملف علاجي أولًا.");
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const handleNext = () => {
+    if (validateStep(activeStep)) {
+      setActiveStep((prev) => prev + 1);
+    }
+  };
+
+  const handlePrev = () => {
+    setError("");
+    setActiveStep((prev) => prev - 1);
+  };
+
+  const handleStepClick = (targetStep: number) => {
+    if (targetStep === activeStep) return;
+
+    // Validate preceding steps before jumping forward
+    if (targetStep > activeStep) {
+      for (let s = activeStep; s < targetStep; s++) {
+        if (!validateStep(s)) return;
+      }
+    }
+
+    setError("");
+    setActiveStep(targetStep);
+  };
+
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!patientForm.fullName.trim()) {
-      setError("اسم المريض مطلوب.");
-      return;
-    }
-
-    if (openInitialApproval && !openCareFile) {
-      setError("لا يمكن إضافة اعتماد أولي بدون فتح ملف علاجي أولًا.");
+    // Validate all steps
+    if (!validateStep(1) || !validateStep(2)) {
       return;
     }
 
@@ -262,6 +300,7 @@ export default function NewPatientPage() {
   return (
     <ProtectedPage section="patients">
       <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+        {/* Header Block */}
         <div className="mb-6 flex flex-col gap-4 rounded-[2rem] border border-white/10 bg-slate-950/60 p-6 shadow-[0_24px_80px_rgba(2,8,23,0.35)] lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="text-sm font-bold tracking-[0.22em] text-cyan-300/80">PATIENT INTAKE</p>
@@ -279,6 +318,93 @@ export default function NewPatientPage() {
           </Link>
         </div>
 
+        {/* Step Indicator Progress Bar */}
+        <div className="mb-8 rounded-[2rem] border border-white/10 bg-[#07111f]/90 p-5 backdrop-blur-md shadow-[0_12px_40px_rgba(15,23,42,0.2)]">
+          <div className="relative flex items-center justify-between">
+            {/* Background Line */}
+            <div className="absolute top-[20px] left-0 right-0 h-1 -translate-y-1/2 bg-slate-800" />
+            {/* Active Progress Line (RTL-aware right growth) */}
+            <div
+              className="absolute top-[20px] right-0 h-1 -translate-y-1/2 bg-cyan-400 transition-all duration-300"
+              style={{
+                width: activeStep === 1 ? "0%" : activeStep === 2 ? "50%" : "100%",
+              }}
+            />
+
+            {/* Step 1 */}
+            <button
+              type="button"
+              onClick={() => handleStepClick(1)}
+              className="relative z-10 flex flex-col items-center gap-2 focus:outline-none"
+            >
+              <div
+                className={`flex h-10 w-10 items-center justify-center rounded-full border-2 text-sm font-black transition-all duration-300 ${
+                  activeStep >= 1
+                    ? "border-cyan-400 bg-cyan-950 text-cyan-300 shadow-[0_0_15px_rgba(34,211,238,0.3)]"
+                    : "border-slate-700 bg-slate-900 text-slate-500"
+                }`}
+              >
+                ١
+              </div>
+              <span
+                className={`text-xs font-bold transition-colors ${
+                  activeStep >= 1 ? "text-cyan-300 font-black" : "text-slate-500"
+                }`}
+              >
+                البيانات الشخصية والصورة
+              </span>
+            </button>
+
+            {/* Step 2 */}
+            <button
+              type="button"
+              onClick={() => handleStepClick(2)}
+              className="relative z-10 flex flex-col items-center gap-2 focus:outline-none"
+            >
+              <div
+                className={`flex h-10 w-10 items-center justify-center rounded-full border-2 text-sm font-black transition-all duration-300 ${
+                  activeStep >= 2
+                    ? "border-cyan-400 bg-cyan-950 text-cyan-300 shadow-[0_0_15px_rgba(34,211,238,0.3)]"
+                    : "border-slate-700 bg-slate-900 text-slate-500"
+                }`}
+              >
+                ٢
+              </div>
+              <span
+                className={`text-xs font-bold transition-colors ${
+                  activeStep >= 2 ? "text-cyan-300 font-black" : "text-slate-500"
+                }`}
+              >
+                الملف العلاجي
+              </span>
+            </button>
+
+            {/* Step 3 */}
+            <button
+              type="button"
+              onClick={() => handleStepClick(3)}
+              className="relative z-10 flex flex-col items-center gap-2 focus:outline-none"
+            >
+              <div
+                className={`flex h-10 w-10 items-center justify-center rounded-full border-2 text-sm font-black transition-all duration-300 ${
+                  activeStep >= 3
+                    ? "border-cyan-400 bg-cyan-950 text-cyan-300 shadow-[0_0_15px_rgba(34,211,238,0.3)]"
+                    : "border-slate-700 bg-slate-900 text-slate-500"
+                }`}
+              >
+                ٣
+              </div>
+              <span
+                className={`text-xs font-bold transition-colors ${
+                  activeStep >= 3 ? "text-cyan-300 font-black" : "text-slate-500"
+                }`}
+              >
+                الاعتماد المالي الأولي
+              </span>
+            </button>
+          </div>
+        </div>
+
         {error ? (
           <div className="mb-5 rounded-2xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
             {error}
@@ -286,383 +412,423 @@ export default function NewPatientPage() {
         ) : null}
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          <FormSection
-            title="صورة المريض"
-            description="ارفع صورة المريض الآن لتظهر مباشرة في بطاقة الملف وقائمة المرضى."
-          >
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <PatientAvatarPreview name={patientForm.fullName || "مريض جديد"} photoPreview={photoPreview} />
-              <div className="space-y-3">
-                <label className="inline-flex cursor-pointer items-center justify-center rounded-2xl border border-white/10 bg-white/5 px-5 py-3 text-sm font-bold text-slate-200 transition hover:bg-white/10">
-                  اختيار صورة
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handlePhotoSelection({
-                      setFile: setPhotoFile,
-                      setPreview: setPhotoPreview,
-                      setError,
-                      maxSizeBytes: MAX_PATIENT_PHOTO_SIZE_BYTES,
-                      currentPreview: photoPreview,
-                    })}
-                    className="hidden"
-                  />
-                </label>
-                {photoFile ? (
-                  <p className="text-sm text-slate-400">{photoFile.name}</p>
-                ) : (
-                  <p className="text-sm text-slate-400">يمكنك إنشاء المريض بدون صورة إذا لزم الأمر.</p>
-                )}
-              </div>
-            </div>
-          </FormSection>
-
-          <FormSection
-            title="بطاقة بيانات المريض"
-            description="البيانات الأساسية التي سيعتمد عليها ملف المريض داخل النظام."
-          >
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              <Field label="الاسم الكامل *">
-                <input
-                  required
-                  value={patientForm.fullName}
-                  onChange={(event) => updateState(setPatientForm, "fullName", event.target.value)}
-                  className={inputClassName}
-                />
-              </Field>
-              <Field label="الهاتف">
-                <input
-                  value={patientForm.phone}
-                  onChange={(event) => updateState(setPatientForm, "phone", event.target.value)}
-                  className={inputClassName}
-                />
-              </Field>
-              <Field label="العمر">
-                <input
-                  type="number"
-                  value={patientForm.age}
-                  onChange={(event) => updateState(setPatientForm, "age", event.target.value)}
-                  className={inputClassName}
-                />
-              </Field>
-              <Field label="الجنس">
-                <select
-                  value={patientForm.gender}
-                  onChange={(event) => updateState(setPatientForm, "gender", event.target.value)}
-                  className={inputClassName}
-                >
-                  <option value="ذكر">ذكر</option>
-                  <option value="أنثى">أنثى</option>
-                </select>
-              </Field>
-              <Field label="المدينة">
-                <input
-                  value={patientForm.city}
-                  onChange={(event) => updateState(setPatientForm, "city", event.target.value)}
-                  className={inputClassName}
-                />
-              </Field>
-              <Field label="اسم المرافق">
-                <input
-                  value={patientForm.companionName}
-                  onChange={(event) =>
-                    updateState(setPatientForm, "companionName", event.target.value)
-                  }
-                  className={inputClassName}
-                />
-              </Field>
-              <Field label="هاتف المرافق">
-                <input
-                  value={patientForm.companionPhone}
-                  onChange={(event) =>
-                    updateState(setPatientForm, "companionPhone", event.target.value)
-                  }
-                  className={inputClassName}
-                />
-              </Field>
-            </div>
-            <Field label="ملاحظات">
-              <textarea
-                rows={4}
-                value={patientForm.notes}
-                onChange={(event) => updateState(setPatientForm, "notes", event.target.value)}
-                className={inputClassName}
-              />
-            </Field>
-          </FormSection>
-
-          <FormSection
-            title="فتح ملف علاجي مباشرة"
-            description="اختياري. فعّل هذا القسم إذا كنت تريد إنشاء الحالة العلاجية بعد حفظ بيانات المريض."
-            aside={
-              <Toggle
-                checked={openCareFile}
-                onChange={() => setOpenCareFile((current) => !current)}
-                disabled={!canCreateCases}
-                label={canCreateCases ? "فتح الملف العلاجي" : "ليس لديك صلاحية فتح ملف علاجي"}
-              />
-            }
-          >
-            {openCareFile ? (
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                <SmartSelectWithCreate
-                  label="التشخيص / المرض"
-                  value={caseForm.diseaseId}
-                  options={references.disease}
-                  loading={referencesLoading}
-                  error={referencesError}
-                  canCreate={canManageReferences}
-                  createLabel="إضافة تشخيص جديد"
-                  createFields={[
-                    { id: "name", label: "اسم المرض", required: true },
-                    { id: "category", label: "التصنيف" },
-                    { id: "defaultCost", label: "التكلفة الافتراضية", type: "number" },
-                    { id: "notes", label: "ملاحظات", type: "textarea" },
-                  ]}
-                  onSelect={(nextValue, option) =>
-                    setCaseForm((current) => ({
-                      ...current,
-                      diseaseId: nextValue,
-                      disease: option?.label || "",
-                      estimatedCost:
-                        current.estimatedCost ||
-                        String(option?.metadata?.defaultCost ?? ""),
-                    }))
-                  }
-                  onCreate={async (values) =>
-                    createReference("disease", values.name, {
-                      category: values.category,
-                      defaultCost: values.defaultCost,
-                      notes: values.notes,
-                    })
-                  }
-                />
-
-                <SmartSelectWithCreate
-                  label="المستشفى"
-                  value={caseForm.hospital}
-                  options={references.hospital}
-                  loading={referencesLoading}
-                  error={referencesError}
-                  canCreate={canManageReferences}
-                  createLabel="إضافة مستشفى جديد"
-                  createFields={[
-                    { id: "name", label: "اسم المستشفى", required: true },
-                    { id: "city", label: "المدينة" },
-                    { id: "hospitalType", label: "نوع المستشفى" },
-                    { id: "discountRate", label: "نسبة الخصم", type: "number" },
-                    { id: "notes", label: "ملاحظات", type: "textarea" },
-                  ]}
-                  onSelect={(nextValue, option) =>
-                    setCaseForm((current) => ({
-                      ...current,
-                      hospital: option?.label || nextValue,
-                    }))
-                  }
-                  onCreate={async (values) =>
-                    createReference("hospital", values.name, {
-                      city: values.city,
-                      hospitalType: values.hospitalType,
-                      discountRate: values.discountRate,
-                      notes: values.notes,
-                    })
-                  }
-                />
-
-                <SmartSelectWithCreate
-                  label="الطبيب"
-                  value={caseForm.doctor}
-                  options={references.doctor}
-                  loading={referencesLoading}
-                  error={referencesError}
-                  canCreate={canManageReferences}
-                  createLabel="إضافة طبيب جديد"
-                  createFields={[
-                    { id: "name", label: "اسم الطبيب", required: true },
-                    { id: "specialty", label: "التخصص" },
-                    { id: "phone", label: "الهاتف" },
-                    { id: "hospital", label: "المستشفى المرتبط" },
-                  ]}
-                  onSelect={(nextValue, option) =>
-                    setCaseForm((current) => ({
-                      ...current,
-                      doctor: option?.label || nextValue,
-                    }))
-                  }
-                  onCreate={async (values) =>
-                    createReference("doctor", values.name, {
-                      specialty: values.specialty,
-                      phone: values.phone,
-                      hospital: values.hospital,
-                    })
-                  }
-                />
-
-                <SmartSelectWithCreate
-                  label="نوع الحالة"
-                  value={caseForm.caseType}
-                  options={references.caseType}
-                  loading={referencesLoading}
-                  error={referencesError}
-                  canCreate={canManageReferences}
-                  createLabel="إضافة نوع حالة"
-                  createFields={[{ id: "name", label: "اسم نوع الحالة", required: true }]}
-                  onSelect={(nextValue, option) =>
-                    setCaseForm((current) => ({
-                      ...current,
-                      caseType: option?.label || nextValue,
-                    }))
-                  }
-                  onCreate={async (values) => createReference("caseType", values.name, {})}
-                />
-
-                <Field label="التكلفة التقديرية">
-                  <input
-                    type="number"
-                    value={caseForm.estimatedCost}
-                    onChange={(event) =>
-                      updateState(setCaseForm, "estimatedCost", event.target.value)
-                    }
-                    className={inputClassName}
-                  />
-                </Field>
-
-                <SmartSelectWithCreate
-                  label="الداعم / الممول"
-                  value={caseForm.sponsor}
-                  options={references.sponsor}
-                  loading={referencesLoading}
-                  error={referencesError}
-                  canCreate={canManageReferences}
-                  createLabel="إضافة داعم جديد"
-                  createFields={[
-                    { id: "name", label: "اسم الداعم", required: true },
-                    { id: "phone", label: "الهاتف" },
-                    { id: "supportType", label: "نوع الدعم" },
-                    { id: "notes", label: "ملاحظات", type: "textarea" },
-                  ]}
-                  onSelect={(nextValue, option) =>
-                    setCaseForm((current) => ({
-                      ...current,
-                      sponsor: option?.label || nextValue,
-                    }))
-                  }
-                  onCreate={async (values) =>
-                    createReference("sponsor", values.name, {
-                      phone: values.phone,
-                      supportType: values.supportType,
-                      notes: values.notes,
-                    })
-                  }
-                />
-
-                <div className="md:col-span-2 xl:col-span-3">
-                  <Field label="ملاحظات الحالة">
-                    <textarea
-                      rows={4}
-                      value={caseForm.notes}
-                      onChange={(event) => updateState(setCaseForm, "notes", event.target.value)}
-                      className={inputClassName}
-                    />
-                  </Field>
+          {/* STEP 1: Personal Data & Picture */}
+          {activeStep === 1 && (
+            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-3 duration-250">
+              <FormSection
+                title="صورة المريض"
+                description="ارفع صورة المريض الآن لتظهر مباشرة في بطاقة الملف وقائمة المرضى."
+              >
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                  <PatientAvatarPreview name={patientForm.fullName || "مريض جديد"} photoPreview={photoPreview} />
+                  <div className="space-y-3">
+                    <label className="inline-flex cursor-pointer items-center justify-center rounded-2xl border border-white/10 bg-white/5 px-5 py-3 text-sm font-bold text-slate-200 transition hover:bg-white/10">
+                      اختيار صورة
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handlePhotoSelection({
+                          setFile: setPhotoFile,
+                          setPreview: setPhotoPreview,
+                          setError,
+                          maxSizeBytes: MAX_PATIENT_PHOTO_SIZE_BYTES,
+                          currentPreview: photoPreview,
+                        })}
+                        className="hidden"
+                      />
+                    </label>
+                    {photoFile ? (
+                      <p className="text-sm text-slate-400">{photoFile.name}</p>
+                    ) : (
+                      <p className="text-sm text-slate-400">يمكنك إنشاء المريض بدون صورة إذا لزم الأمر.</p>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <SectionHint text="يمكنك حفظ المريض أولًا ثم فتح الملف العلاجي لاحقًا من صفحة ملف المريض." />
-            )}
-          </FormSection>
+              </FormSection>
 
-          <FormSection
-            title="إضافة اعتماد أولي"
-            description="اختياري. إذا أضفت اعتمادًا هنا فسيتم ربطه تلقائيًا بالحالة التي ستنشأ في نفس العملية."
-            aside={
-              <Toggle
-                checked={openInitialApproval}
-                onChange={() => setOpenInitialApproval((current) => !current)}
-                disabled={!canCreateApproval || !openCareFile}
-                label={
-                  !openCareFile
-                    ? "يتطلب فتح ملف علاجي"
-                    : canCreateApproval
-                      ? "إضافة اعتماد أولي"
-                      : "ليس لديك صلاحية إضافة اعتماد"
-                }
-              />
-            }
-          >
-            {openInitialApproval ? (
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                <Field label="نوع الاعتماد">
-                  <select
-                    value={approvalForm.type}
-                    onChange={(event) => updateState(setApprovalForm, "type", event.target.value)}
-                    className={inputClassName}
-                  >
-                    {approvalTypes.map((type) => (
-                      <option key={type} value={type}>
-                        {type}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <Field label="المبلغ">
-                  <input
-                    type="number"
-                    value={approvalForm.amount}
-                    onChange={(event) => updateState(setApprovalForm, "amount", event.target.value)}
-                    className={inputClassName}
-                  />
-                </Field>
-                <Field label="عدد الأيام إن وجد">
-                  <input
-                    type="number"
-                    value={approvalForm.dayLimit}
-                    onChange={(event) =>
-                      updateState(setApprovalForm, "dayLimit", event.target.value)
-                    }
-                    className={inputClassName}
-                  />
-                </Field>
-                <div className="md:col-span-2 xl:col-span-3">
-                  <Field label="البنود المشمولة">
+              <FormSection
+                title="بطاقة بيانات المريض"
+                description="البيانات الأساسية التي سيعتمد عليها ملف المريض داخل النظام."
+              >
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  <Field label="الاسم الكامل *">
                     <input
-                      value={approvalForm.includedServices}
+                      required
+                      value={patientForm.fullName}
+                      onChange={(event) => updateState(setPatientForm, "fullName", event.target.value)}
+                      className={inputClassName}
+                    />
+                  </Field>
+                  <Field label="الهاتف">
+                    <input
+                      value={patientForm.phone}
+                      onChange={(event) => updateState(setPatientForm, "phone", event.target.value)}
+                      className={inputClassName}
+                    />
+                  </Field>
+                  <Field label="العمر">
+                    <input
+                      type="number"
+                      value={patientForm.age}
+                      onChange={(event) => updateState(setPatientForm, "age", event.target.value)}
+                      className={inputClassName}
+                    />
+                  </Field>
+                  <Field label="الجنس">
+                    <select
+                      value={patientForm.gender}
+                      onChange={(event) => updateState(setPatientForm, "gender", event.target.value)}
+                      className={inputClassName}
+                    >
+                      <option value="ذكر">ذكر</option>
+                      <option value="أنثى">أنثى</option>
+                    </select>
+                  </Field>
+                  <Field label="المدينة">
+                    <input
+                      value={patientForm.city}
+                      onChange={(event) => updateState(setPatientForm, "city", event.target.value)}
+                      className={inputClassName}
+                    />
+                  </Field>
+                  <Field label="اسم المرافق">
+                    <input
+                      value={patientForm.companionName}
                       onChange={(event) =>
-                        updateState(setApprovalForm, "includedServices", event.target.value)
+                        updateState(setPatientForm, "companionName", event.target.value)
                       }
-                      placeholder="مثال: فحوصات، أشعة، أدوية"
+                      className={inputClassName}
+                    />
+                  </Field>
+                  <Field label="هاتف المرافق">
+                    <input
+                      value={patientForm.companionPhone}
+                      onChange={(event) =>
+                        updateState(setPatientForm, "companionPhone", event.target.value)
+                      }
                       className={inputClassName}
                     />
                   </Field>
                 </div>
-                <div className="md:col-span-2 xl:col-span-3">
-                  <Field label="ملاحظات">
-                    <textarea
-                      rows={4}
-                      value={approvalForm.notes}
-                      onChange={(event) => updateState(setApprovalForm, "notes", event.target.value)}
-                      className={inputClassName}
-                    />
-                  </Field>
-                </div>
-              </div>
-            ) : (
-              <SectionHint text="يمكن إضافة الاعتماد لاحقًا من نفس ملف المريض إذا لم يكن جاهزًا الآن." />
-            )}
-          </FormSection>
-
-          <div className="flex flex-col gap-3 rounded-[1.75rem] border border-white/10 bg-slate-950/50 p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="text-sm text-slate-400">
-              بعد الحفظ سيتم فتح ملف المريض مباشرة، مع إنشاء الحالة والاعتماد تلقائيًا إذا تم
-              تعبئة بياناتهما.
+                <Field label="ملاحظات">
+                  <textarea
+                    rows={4}
+                    value={patientForm.notes}
+                    onChange={(event) => updateState(setPatientForm, "notes", event.target.value)}
+                    className={inputClassName}
+                  />
+                </Field>
+              </FormSection>
             </div>
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex items-center justify-center rounded-2xl bg-cyan-400 px-6 py-3 text-sm font-black text-slate-950 transition hover:bg-cyan-300 disabled:opacity-60"
-            >
-              {saving ? "جارٍ إنشاء الملف الطبي..." : "حفظ الملف الطبي"}
-            </button>
+          )}
+
+          {/* STEP 2: Medical Case File */}
+          {activeStep === 2 && (
+            <div className="animate-in fade-in slide-in-from-bottom-3 duration-250">
+              <FormSection
+                title="فتح ملف علاجي مباشرة"
+                description="اختياري. فعّل هذا القسم إذا كنت تريد إنشاء الحالة العلاجية بعد حفظ بيانات المريض."
+                aside={
+                  <Toggle
+                    checked={openCareFile}
+                    onChange={() => setOpenCareFile((current) => !current)}
+                    disabled={!canCreateCases}
+                    label={canCreateCases ? "فتح الملف العلاجي" : "ليس لديك صلاحية فتح ملف علاجي"}
+                  />
+                }
+              >
+                {openCareFile ? (
+                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    <SmartSelectWithCreate
+                      label="التشخيص / المرض"
+                      value={caseForm.diseaseId}
+                      options={references.disease}
+                      loading={referencesLoading}
+                      error={referencesError}
+                      canCreate={canManageReferences}
+                      createLabel="إضافة تشخيص جديد"
+                      createFields={[
+                        { id: "name", label: "اسم المرض", required: true },
+                        { id: "category", label: "التصنيف" },
+                        { id: "defaultCost", label: "التكلفة الافتراضية", type: "number" },
+                        { id: "notes", label: "ملاحظات", type: "textarea" },
+                      ]}
+                      onSelect={(nextValue, option) =>
+                        setCaseForm((current) => ({
+                          ...current,
+                          diseaseId: nextValue,
+                          disease: option?.label || "",
+                          estimatedCost:
+                            current.estimatedCost ||
+                            String(option?.metadata?.defaultCost ?? ""),
+                        }))
+                      }
+                      onCreate={async (values) =>
+                        createReference("disease", values.name, {
+                          category: values.category,
+                          defaultCost: values.defaultCost,
+                          notes: values.notes,
+                        })
+                      }
+                    />
+
+                    <SmartSelectWithCreate
+                      label="المستشفى"
+                      value={caseForm.hospital}
+                      options={references.hospital}
+                      loading={referencesLoading}
+                      error={referencesError}
+                      canCreate={canManageReferences}
+                      createLabel="إضافة مستشفى جديد"
+                      createFields={[
+                        { id: "name", label: "اسم المستشفى", required: true },
+                        { id: "city", label: "المدينة" },
+                        { id: "hospitalType", label: "نوع المستشفى" },
+                        { id: "discountRate", label: "نسبة الخصم", type: "number" },
+                        { id: "notes", label: "ملاحظات", type: "textarea" },
+                      ]}
+                      onSelect={(nextValue, option) =>
+                        setCaseForm((current) => ({
+                          ...current,
+                          hospital: option?.label || nextValue,
+                        }))
+                      }
+                      onCreate={async (values) =>
+                        createReference("hospital", values.name, {
+                          city: values.city,
+                          hospitalType: values.hospitalType,
+                          discountRate: values.discountRate,
+                          notes: values.notes,
+                        })
+                      }
+                    />
+
+                    <SmartSelectWithCreate
+                      label="الطبيب"
+                      value={caseForm.doctor}
+                      options={references.doctor}
+                      loading={referencesLoading}
+                      error={referencesError}
+                      canCreate={canManageReferences}
+                      createLabel="إضافة طبيب جديد"
+                      createFields={[
+                        { id: "name", label: "اسم الطبيب", required: true },
+                        { id: "specialty", label: "التخصص" },
+                        { id: "phone", label: "الهاتف" },
+                        { id: "hospital", label: "المستشفى المرتبط" },
+                      ]}
+                      onSelect={(nextValue, option) =>
+                        setCaseForm((current) => ({
+                          ...current,
+                          doctor: option?.label || nextValue,
+                        }))
+                      }
+                      onCreate={async (values) =>
+                        createReference("doctor", values.name, {
+                          specialty: values.specialty,
+                          phone: values.phone,
+                          hospital: values.hospital,
+                        })
+                      }
+                    />
+
+                    <SmartSelectWithCreate
+                      label="نوع الحالة"
+                      value={caseForm.caseType}
+                      options={references.caseType}
+                      loading={referencesLoading}
+                      error={referencesError}
+                      canCreate={canManageReferences}
+                      createLabel="إضافة نوع حالة"
+                      createFields={[{ id: "name", label: "اسم نوع الحالة", required: true }]}
+                      onSelect={(nextValue, option) =>
+                        setCaseForm((current) => ({
+                          ...current,
+                          caseType: option?.label || nextValue,
+                        }))
+                      }
+                      onCreate={async (values) => createReference("caseType", values.name, {})}
+                    />
+
+                    <Field label="التكلفة التقديرية">
+                      <input
+                        type="number"
+                        value={caseForm.estimatedCost}
+                        onChange={(event) =>
+                          updateState(setCaseForm, "estimatedCost", event.target.value)
+                        }
+                        className={inputClassName}
+                      />
+                    </Field>
+
+                    <SmartSelectWithCreate
+                      label="الداعم / الممول"
+                      value={caseForm.sponsor}
+                      options={references.sponsor}
+                      loading={referencesLoading}
+                      error={referencesError}
+                      canCreate={canManageReferences}
+                      createLabel="إضافة داعم جديد"
+                      createFields={[
+                        { id: "name", label: "اسم الداعم", required: true },
+                        { id: "phone", label: "الهاتف" },
+                        { id: "supportType", label: "نوع الدعم" },
+                        { id: "notes", label: "ملاحظات", type: "textarea" },
+                      ]}
+                      onSelect={(nextValue, option) =>
+                        setCaseForm((current) => ({
+                          ...current,
+                          sponsor: option?.label || nextValue,
+                        }))
+                      }
+                      onCreate={async (values) =>
+                        createReference("sponsor", values.name, {
+                          phone: values.phone,
+                          supportType: values.supportType,
+                          notes: values.notes,
+                        })
+                      }
+                    />
+
+                    <div className="md:col-span-2 xl:col-span-3">
+                      <Field label="ملاحظات الحالة">
+                        <textarea
+                          rows={4}
+                          value={caseForm.notes}
+                          onChange={(event) => updateState(setCaseForm, "notes", event.target.value)}
+                          className={inputClassName}
+                        />
+                      </Field>
+                    </div>
+                  </div>
+                ) : (
+                  <SectionHint text="يمكنك حفظ المريض أولًا ثم فتح الملف العلاجي لاحقًا من صفحة ملف المريض." />
+                )}
+              </FormSection>
+            </div>
+          )}
+
+          {/* STEP 3: Initial Approval */}
+          {activeStep === 3 && (
+            <div className="animate-in fade-in slide-in-from-bottom-3 duration-250">
+              <FormSection
+                title="إضافة اعتماد أولي"
+                description="اختياري. إذا أضفت اعتمادًا هنا فسيتم ربطه تلقائيًا بالحالة التي ستنشأ في نفس العملية."
+                aside={
+                  <Toggle
+                    checked={openInitialApproval}
+                    onChange={() => setOpenInitialApproval((current) => !current)}
+                    disabled={!canCreateApproval || !openCareFile}
+                    label={
+                      !openCareFile
+                        ? "يتطلب فتح ملف علاجي"
+                        : canCreateApproval
+                          ? "إضافة اعتماد أولي"
+                          : "ليس لديك صلاحية إضافة اعتماد"
+                    }
+                  />
+                }
+              >
+                {openInitialApproval ? (
+                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    <Field label="نوع الاعتماد">
+                      <select
+                        value={approvalForm.type}
+                        onChange={(event) => updateState(setApprovalForm, "type", event.target.value)}
+                        className={inputClassName}
+                      >
+                        {approvalTypes.map((type) => (
+                          <option key={type} value={type}>
+                            {type}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label="المبلغ">
+                      <input
+                        type="number"
+                        value={approvalForm.amount}
+                        onChange={(event) => updateState(setApprovalForm, "amount", event.target.value)}
+                        className={inputClassName}
+                      />
+                    </Field>
+                    <Field label="عدد الأيام إن وجد">
+                      <input
+                        type="number"
+                        value={approvalForm.dayLimit}
+                        onChange={(event) =>
+                          updateState(setApprovalForm, "dayLimit", event.target.value)
+                        }
+                        className={inputClassName}
+                      />
+                    </Field>
+                    <div className="md:col-span-2 xl:col-span-3">
+                      <Field label="البنود المشمولة">
+                        <input
+                          value={approvalForm.includedServices}
+                          onChange={(event) =>
+                            updateState(setApprovalForm, "includedServices", event.target.value)
+                          }
+                          placeholder="مثال: فحوصات، أشعة، أدوية"
+                          className={inputClassName}
+                        />
+                      </Field>
+                    </div>
+                    <div className="md:col-span-2 xl:col-span-3">
+                      <Field label="ملاحظات">
+                        <textarea
+                          rows={4}
+                          value={approvalForm.notes}
+                          onChange={(event) => updateState(setApprovalForm, "notes", event.target.value)}
+                          className={inputClassName}
+                        />
+                      </Field>
+                    </div>
+                  </div>
+                ) : (
+                  <SectionHint text="يمكن إضافة الاعتماد لاحقًا من نفس ملف المريض إذا لم يكن جاهزًا الآن." />
+                )}
+              </FormSection>
+            </div>
+          )}
+
+          {/* Navigation Controls */}
+          <div className="flex flex-col gap-4 rounded-[1.75rem] border border-white/10 bg-slate-950/50 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="text-xs text-slate-400 sm:max-w-md">
+              {activeStep === 3
+                ? "بعد الحفظ سيتم إنشاء ملف المريض مباشرة مع الحالات والاعتمادات المفعلة."
+                : "يرجى تعبئة الحقول المطلوبة والانتقال بين الخطوات لإكمال الملف."}
+            </div>
+
+            <div className="flex items-center gap-3 justify-end">
+              {activeStep > 1 && (
+                <button
+                  type="button"
+                  onClick={handlePrev}
+                  className="inline-flex items-center justify-center rounded-2xl border border-white/10 bg-white/5 px-6 py-3 text-sm font-bold text-slate-200 transition hover:bg-white/10 active:scale-98"
+                >
+                  السابق
+                </button>
+              )}
+
+              {activeStep < 3 ? (
+                <button
+                  type="button"
+                  onClick={handleNext}
+                  className="inline-flex items-center justify-center rounded-2xl bg-cyan-400 px-6 py-3 text-sm font-black text-slate-950 transition hover:bg-cyan-300 active:scale-98 shadow-[0_0_20px_rgba(34,211,238,0.25)]"
+                >
+                  التالي
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center justify-center rounded-2xl bg-cyan-400 px-6 py-3 text-sm font-black text-slate-950 transition hover:bg-cyan-300 disabled:opacity-60 active:scale-98 shadow-[0_0_25px_rgba(34,211,238,0.3)]"
+                >
+                  {saving ? "جارٍ إنشاء الملف الطبي..." : "حفظ الملف الطبي"}
+                </button>
+              )}
+            </div>
           </div>
         </form>
       </div>
