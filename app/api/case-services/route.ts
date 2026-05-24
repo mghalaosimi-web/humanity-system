@@ -6,6 +6,7 @@ import {
 } from "@/lib/patient-case-finance";
 import { requireApiAccess } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
+import { ApiError, handleApiError } from "@/lib/api-response";
 
 export const runtime = "nodejs";
 
@@ -51,9 +52,9 @@ function normalizeCategory(category: string) {
 
 export async function POST(request: NextRequest) {
   try {
-  const actor = await requireCaseServiceCreate(request);
-  if (actor instanceof NextResponse) return actor;
-  try {
+    const actor = await requireCaseServiceCreate(request);
+    if (actor instanceof NextResponse) return actor;
+
     const body = (await request.json()) as Record<string, unknown>;
     const caseId = Number(body.caseId ?? 0);
     const serviceDate = parseServiceDate(body.serviceDate);
@@ -73,10 +74,7 @@ export async function POST(request: NextRequest) {
         : [];
 
     if (!caseId || rawServices.length === 0) {
-      return NextResponse.json(
-        { error: "Case ID and at least one service are required" },
-        { status: 400 },
-      );
+      throw new ApiError("Case ID and at least one service are required", 400);
     }
 
     const patientCase = await prisma.patientCase.findUnique({
@@ -85,7 +83,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (!patientCase) {
-      return NextResponse.json({ error: "Case not found" }, { status: 404 });
+      throw new ApiError("Case not found", 404);
     }
 
     const serviceIds = rawServices.map((item) => Number(item.serviceId)).filter(Boolean);
@@ -101,7 +99,7 @@ export async function POST(request: NextRequest) {
       for (const requested of rawServices) {
         const catalog = catalogMap.get(Number(requested.serviceId));
         if (!catalog) {
-          throw new Error(`Service ${requested.serviceId} not found`);
+          throw new ApiError(`Service ${requested.serviceId} not found`, 404);
         }
 
         const quantity = Number(requested.quantity ?? 1);
@@ -182,19 +180,7 @@ export async function POST(request: NextRequest) {
       },
       { status: 201 },
     );
-  } catch (error: any) {
-    console.error("Error adding case services:", error);
-    return NextResponse.json(
-      { error: error.message || "Failed to add case services" },
-      { status: 500 },
-    );
-  }
   } catch (error) {
-    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
-    if (isPrismaError) {
-      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
-    }
-    console.error("API Error in POST:", error);
-    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+    return handleApiError(error, "تعذر إضافة الخدمات اليومية");
   }
 }

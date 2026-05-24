@@ -5,6 +5,7 @@ import type { Dispatch, ReactNode, SetStateAction } from "react";
 import Link from "next/link";
 import EmptyState from "@/components/feedback/empty-state";
 import LoadingBlock from "@/components/feedback/loading-block";
+import { TableSkeleton, DashboardSkeleton } from "@/components/shared/skeleton";
 import { useToast } from "@/components/feedback/toast-provider";
 import ProtectedPage from "@/components/layout/protected-page";
 import PaginationControls from "@/components/shared/pagination-controls";
@@ -1042,7 +1043,10 @@ export default function PharmacyPage() {
         {error ? <ErrorBanner message={error} /> : null}
 
         {loading ? (
-          <LoadingBlock label={PH_TEXT.loading} />
+          <div className="space-y-4 animate-in fade-in duration-200">
+            <DashboardSkeleton />
+            <TableSkeleton rows={6} cols={5} />
+          </div>
         ) : (
           <>
             <section className="grid grid-cols-2 gap-2 sm:grid-cols-2 xl:grid-cols-6">

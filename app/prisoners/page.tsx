@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import AttachmentsManager from "@/components/attachments/attachments-manager";
 import ConfirmDialog from "@/components/feedback/confirm-dialog";
 import EmptyState from "@/components/feedback/empty-state";
@@ -78,15 +78,15 @@ export default function PrisonersPage() {
   const [stats, setStats] = useState({ totalPrisoners: 0, referredToSanaaCount: 0, nearingEndCount: 0, endedCount: 0 });
   const debouncedSearch = useDebouncedValue(search, 260);
 
-  const updateSearch = (value: string) => {
+  const updateSearch = useCallback((value: string) => {
     setSearch(value);
     setPage(1);
-  };
+  }, []);
 
-  const updateFilter = (value: string) => {
+  const updateFilter = useCallback((value: string) => {
     setFilter(value);
     setPage(1);
-  };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -174,7 +174,7 @@ export default function PrisonersPage() {
     .filter(Boolean)
     .join(" - ");
 
-  const handleExportExcel = async () => {
+  const handleExportExcel = useCallback(async () => {
     await downloadExcelWorkbook("prisoners-report.xlsx", [
       {
         name: "السجناء",
@@ -190,9 +190,9 @@ export default function PrisonersPage() {
       },
     ]);
     toast.success("تم التصدير بنجاح");
-  };
+  }, [exportRows, toast]);
 
-  const handleExportPdf = () => {
+  const handleExportPdf = useCallback(() => {
     openPdfReport({
       title: "تقرير السجناء الخارجين للعلاج",
       fileName: "prisoners-report",
@@ -215,7 +215,7 @@ export default function PrisonersPage() {
       note: "تقرير السجناء يستخدم للمتابعة.",
     });
     toast.success("تم تجهيز PDF");
-  };
+  }, [exportRows, filterLabels, pagination.total, stats.referredToSanaaCount, prisoners, toast]);
 
   const handleChange = (field: keyof PrisonerFormValues, value: string | boolean) => {
     setForm((prev) => {

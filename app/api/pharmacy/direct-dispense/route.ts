@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { jsonUtf8 } from "@/lib/api-response";
+import { jsonUtf8, ApiError, handleApiError } from "@/lib/api-response";
 import { requireApiAccess } from "@/lib/guards";
-import { createDirectDispenseWorkflow, pharmacyError } from "@/lib/pharmacy-server";
+import { createDirectDispenseWorkflow } from "@/lib/pharmacy-server";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -13,11 +13,11 @@ function toPositiveInt(value: string | null, fallback: number) {
 
 export async function GET(request: NextRequest) {
   try {
-  const actor = await requireApiAccess(request, "pharmacy", "read");
-  if (actor instanceof NextResponse) {
-    return actor;
-  }
-  try {
+    const actor = await requireApiAccess(request, "pharmacy", "read");
+    if (actor instanceof NextResponse) {
+      return actor;
+    }
+
     const { searchParams } = new URL(request.url);
     const page = toPositiveInt(searchParams.get("page"), 1);
     const take = Math.min(toPositiveInt(searchParams.get("take"), 12), 100);
@@ -68,27 +68,28 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error("Failed to fetch direct dispenses:", error);
-    return pharmacyError("تعذر جلب سجل الصرف المباشر.", 500);
-  }
-  } catch (error) {
-    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
-    if (isPrismaError) {
-      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
-    }
-    console.error("API Error in GET:", error);
-    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+    return handleApiError(error, "تعذر جلب سجل الصرف المباشر.");
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
-  const actor = await requireApiAccess(request, "pharmacy", "create");
-  if (actor instanceof NextResponse) {
-    return actor;
-  }
-  try {
+    const actor = await requireApiAccess(request, "pharmacy", "create");
+    if (actor instanceof NextResponse) {
+      return actor;
+    }
+
     const body = (await request.json()) as Record<string, unknown>;
+
+    const patientName = String(body.patientName ?? "").trim();
+    if (!patientName) {
+      throw new ApiError("اسم المريض مطلوب للصرف المباشر.", 400);
+    }
+
+    const items = Array.isArray(body.items) ? body.items : [];
+    if (items.length === 0) {
+      throw new ApiError("يجب إضافة دواء واحد على الأقل للصرف.", 400);
+    }
 
     const result = await createDirectDispenseWorkflow({
       actor: {
@@ -96,20 +97,18 @@ export async function POST(request: NextRequest) {
         name: actor.name,
         role: actor.role,
       },
-      patientName: String(body.patientName ?? "").trim(),
+      patientName,
       patientPhone: String(body.patientPhone ?? "").trim() || null,
       age: String(body.age ?? "").trim() || null,
       diagnosis: String(body.diagnosis ?? "").trim() || null,
       notes: String(body.notes ?? "").trim() || null,
-      items: Array.isArray(body.items)
-        ? body.items.map((item) => ({
-            medicineId: Number((item as Record<string, unknown>).medicineId ?? 0),
-            medicineName: String((item as Record<string, unknown>).medicineName ?? "").trim(),
-            quantity: Number((item as Record<string, unknown>).quantity ?? 0),
-            unitPrice: Number((item as Record<string, unknown>).unitPrice ?? 0),
-            total: Number((item as Record<string, unknown>).total ?? 0),
-          }))
-        : [],
+      items: items.map((item) => ({
+        medicineId: Number((item as Record<string, unknown>).medicineId ?? 0),
+        medicineName: String((item as Record<string, unknown>).medicineName ?? "").trim(),
+        quantity: Number((item as Record<string, unknown>).quantity ?? 0),
+        unitPrice: Number((item as Record<string, unknown>).unitPrice ?? 0),
+        total: Number((item as Record<string, unknown>).total ?? 0),
+      })),
     });
 
     return jsonUtf8(
@@ -120,18 +119,6 @@ export async function POST(request: NextRequest) {
       { status: 201 },
     );
   } catch (error) {
-    console.error("Failed to create direct dispense:", error);
-    return pharmacyError(
-      error instanceof Error ? error.message : "تعذر تسجيل الصرف المباشر.",
-      400,
-    );
-  }
-  } catch (error) {
-    const isPrismaError = (error && typeof error === 'object' && ('code' in error) && error.code === 'P1001') || (error instanceof Error && error.message.includes('P1001')) || (error instanceof Error && error.message.includes("Can't reach database server")) || (error instanceof Error && error.message.includes("ECONNREFUSED"));
-    if (isPrismaError) {
-      return NextResponse.json({ success: false, error: "تعذر الاتصال بقاعدة البيانات." }, { status: 503 });
-    }
-    console.error("API Error in POST:", error);
-    return NextResponse.json({ success: false, error: "حدث خطأ داخلي في الخادم." }, { status: 500 });
+    return handleApiError(error, "تعذر تسجيل الصرف المباشر.");
   }
 }

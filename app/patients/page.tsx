@@ -14,6 +14,7 @@ import DataTable from "@/components/shared/data-table";
 import MobileListCard from "@/components/shared/mobile-list-card";
 import { fetchPatientsList } from "@/lib/api-client";
 import { normalizeArabicEncoding } from "@/lib/encoding";
+import { TableSkeleton, DashboardSkeleton } from "@/components/shared/skeleton";
 import { canUserPerform } from "@/lib/permissions";
 import { useCurrentUser } from "@/providers/current-user-provider";
 import type {
@@ -177,6 +178,17 @@ export default function PatientsPage() {
     return { totalPatients: pagination.total, totalCases, activeFiles, totalRemaining };
   }, [pagination.total, patients]);
 
+  const tableColumns = useMemo(
+    () => [
+      { key: "patient", label: "المريض", align: "right" as const },
+      { key: "diagnosis", label: "التشخيص", align: "right" as const },
+      { key: "financials", label: "المالية", align: "right" as const },
+      { key: "service", label: "آخر خدمة", align: "right" as const },
+      { key: "actions", label: "الإجراءات", align: "right" as const },
+    ],
+    []
+  );
+
   return (
     <ProtectedPage section="patients">
       <div className="page-shell space-y-3 overflow-x-hidden">
@@ -268,7 +280,12 @@ export default function PatientsPage() {
           </div>
         </div>
 
-        {loading ? <LoadingBlock label="جارٍ التحميل..." /> : null}
+        {loading ? (
+          <div className="space-y-4 animate-in fade-in duration-200">
+            <DashboardSkeleton />
+            <TableSkeleton rows={6} cols={5} />
+          </div>
+        ) : null}
 
         {error ? (
           <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-3 text-xs font-bold text-rose-300">{error}</div>
@@ -281,15 +298,7 @@ export default function PatientsPage() {
             ) : (
               <>
                 <div className="hidden overflow-hidden rounded-[1.5rem] border border-[var(--border-color)] bg-[var(--surface-1)] lg:block">
-                  <DataTable
-                    columns={[
-                      { key: "patient", label: "المريض", align: "right" },
-                      { key: "diagnosis", label: "التشخيص", align: "right" },
-                      { key: "financials", label: "المالية", align: "right" },
-                      { key: "service", label: "آخر خدمة", align: "right" },
-                      { key: "actions", label: "الإجراءات", align: "right" },
-                    ]}
-                  >
+                  <DataTable columns={tableColumns}>
                     {patients.map((patient) => {
                       const currentCase = getCurrentCase(patient);
                       const financial = getFinancialSummary(currentCase);

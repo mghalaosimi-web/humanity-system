@@ -6,6 +6,7 @@ import AppShell from "@/components/layout/app-shell";
 import PwaRegister from "@/components/pwa/pwa-register";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { CurrentUserProvider } from "@/providers/current-user-provider";
+import ErrorBoundary from "@/components/shared/error-boundary";
 
 const cairo = Cairo({
   variable: "--font-cairo",
@@ -47,7 +48,9 @@ export default function RootLayout({
           <CurrentUserProvider>
             <ToastProvider>
               <PwaRegister />
-              <AppShell>{children}</AppShell>
+              <ErrorBoundary>
+                <AppShell>{children}</AppShell>
+              </ErrorBoundary>
             </ToastProvider>
           </CurrentUserProvider>
         </ThemeProvider>
