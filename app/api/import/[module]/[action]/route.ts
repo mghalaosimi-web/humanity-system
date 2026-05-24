@@ -39,15 +39,40 @@ export async function POST(
   try {
     // Action 1: Upload (Parse Excel/CSV file)
     if (action === "upload") {
-      const formData = await request.formData();
+      let formData: FormData;
+      try {
+        formData = await request.formData();
+      } catch (formError) {
+        console.error("[Import Upload] FormData parse error:", formError);
+        return jsonUtf8({ error: "ملف غير صالح: تعذر قراءة البيانات المرسلة. تأكد من إرسال الملف بصيغة multipart/form-data." }, { status: 400 });
+      }
+
       const file = formData.get("file") as Blob | null;
 
       if (!file) {
-        return jsonUtf8({ error: "لم يتم رفع أي ملف." }, { status: 400 });
+        return jsonUtf8({ error: "لم يتم رفع أي ملف. أضف الملف بالاسم 'file' في النموذج." }, { status: 400 });
       }
 
-      const bytes = await file.arrayBuffer();
-      const wb = XLSX.read(bytes, { type: "array" });
+      // Validate file size (max 20MB)
+      if (file.size > 20 * 1024 * 1024) {
+        return jsonUtf8({ error: "حجم الملف يتجاوز الحد المسموح (20 ميجابايت)." }, { status: 400 });
+      }
+
+      if (file.size === 0) {
+        return jsonUtf8({ error: "الملف المرفوع فارغ." }, { status: 400 });
+      }
+
+      let wb: ReturnType<typeof XLSX.read>;
+      try {
+        // Force buffer-based parsing — never rely on JSON/string parsing for file uploads
+        const bytes = await file.arrayBuffer();
+        const uint8 = new Uint8Array(bytes);
+        wb = XLSX.read(uint8, { type: "array", cellDates: true, cellNF: false, cellText: false });
+      } catch (xlsxError) {
+        console.error("[Import Upload] XLSX.read error:", xlsxError);
+        return jsonUtf8({ error: "ملف غير صالح: تعذر قراءة ملف Excel. تأكد من أن الملف بصيغة .xlsx أو .xls سليمة وغير تالفة." }, { status: 400 });
+      }
+
       const firstSheetName = wb.SheetNames[0];
 
       if (!firstSheetName) {
@@ -55,35 +80,53 @@ export async function POST(
       }
 
       const ws = wb.Sheets[firstSheetName];
-      const headerMatrix = XLSX.utils.sheet_to_json<(string | number | null)[]>(ws, {
-        header: 1,
-        defval: "",
-        blankrows: false
-      });
 
-      const headers = (headerMatrix[0] ?? [])
-        .map((val) => String(val ?? "").trim())
-        .filter(Boolean);
+      let headerMatrix: (string | number | null)[][];
+      let headers: string[];
+      try {
+        headerMatrix = XLSX.utils.sheet_to_json<(string | number | null)[]>(ws, {
+          header: 1,
+          defval: "",
+          blankrows: false
+        });
 
-      if (headers.length === 0) {
-        return jsonUtf8({ error: "تعذر العثور على أعمدة واضحة في الصف الأول." }, { status: 400 });
+        headers = (headerMatrix[0] ?? [])
+          .map((val) => String(val ?? "").trim())
+          .filter(Boolean);
+      } catch (headerError) {
+        console.error("[Import Upload] Header extraction error:", headerError);
+        return jsonUtf8({ error: "ملف غير صالح: تعذر استخراج رؤوس الأعمدة من الصف الأول." }, { status: 400 });
       }
 
-      const rows = XLSX.utils
-        .sheet_to_json<Record<string, any>>(ws, {
-          defval: "",
-          raw: false,
-          blankrows: false
-        })
-        .map((row) => {
-          const normalized: Record<string, string> = {};
-          headers.forEach((h) => {
-            const val = row[h];
-            normalized[h] = val === null || val === undefined ? "" : String(val).trim();
-          });
-          return normalized;
-        })
-        .filter((row) => Object.values(row).some((val) => val.trim().length > 0));
+      if (headers.length === 0) {
+        return jsonUtf8({ error: "تعذر العثور على أعمدة واضحة في الصف الأول. تأكد من وجود صف العناوين في الصف الأول." }, { status: 400 });
+      }
+
+      let rows: Record<string, string>[];
+      try {
+        rows = XLSX.utils
+          .sheet_to_json<Record<string, any>>(ws, {
+            defval: "",
+            raw: false,
+            blankrows: false
+          })
+          .map((row) => {
+            const normalized: Record<string, string> = {};
+            headers.forEach((h) => {
+              const val = row[h];
+              normalized[h] = val === null || val === undefined ? "" : String(val).trim();
+            });
+            return normalized;
+          })
+          .filter((row) => Object.values(row).some((val) => val.trim().length > 0));
+      } catch (rowError) {
+        console.error("[Import Upload] Row extraction error:", rowError);
+        return jsonUtf8({ error: "ملف غير صالح: تعذر قراءة بيانات الصفوف من ورقة العمل." }, { status: 400 });
+      }
+
+      if (rows.length === 0) {
+        return jsonUtf8({ error: "لا توجد صفوف بيانات قابلة للمعالجة داخل الملف." }, { status: 400 });
+      }
 
       return jsonUtf8({ headers, rows });
     }
@@ -281,8 +324,9 @@ export async function POST(
 
     return jsonUtf8({ error: "الإجراء غير صالح." }, { status: 400 });
   } catch (error) {
+    console.error("[Import API] Unhandled error in action handler:", error);
     return jsonUtf8(
-      { error: error instanceof Error ? error.message : "حدث خطأ في الخادم." },
+      { error: error instanceof Error ? error.message : "حدث خطأ في الخادم أثناء معالجة الطلب." },
       { status: 500 }
     );
   }

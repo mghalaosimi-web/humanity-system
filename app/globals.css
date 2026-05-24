@@ -38,7 +38,7 @@
 
 * {
   box-sizing: border-box;
-  overflow-x: hidden;
+  /* Removed overflow-x: hidden from * — it blocks pointer events in stacked layouts */
   direction: rtl;
 }
 
@@ -150,6 +150,9 @@ summary,
 [role="button"],
 a {
   transition: transform 160ms ease, box-shadow 180ms ease, border-color 180ms ease, background 180ms ease, color 180ms ease;
+  /* Pointer fix: ensure interactive elements always receive events and sit above pseudo-element overlays */
+  position: relative;
+  pointer-events: auto;
 }
 
 button:active,

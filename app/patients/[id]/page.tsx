@@ -9,6 +9,7 @@ import TreatmentInvoice from "@/components/invoices/treatment-invoice";
 import LoadingBlock from "@/components/feedback/loading-block";
 import { useToast } from "@/components/feedback/toast-provider";
 import ProtectedPage from "@/components/layout/protected-page";
+import CaseStatusActions from "@/components/shared/CaseStatusActions";
 import SmartSelectWithCreate, {
   type SmartSelectOption,
 } from "@/components/ui/smart-select-with-create";
@@ -1315,6 +1316,7 @@ export default function PatientDetailsPage({
                     {canChangePhoto ? (
                       <QuickAction onClick={() => setActiveComposer("photo")}>تغيير الصورة</QuickAction>
                     ) : null}
+                    <CaseStatusActions caseId={selectedCase.id} currentStatus={selectedCase.status} />
                   </div>
                 </div>
               </section>
