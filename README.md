@@ -1,16 +1,43 @@
+<div align="center">
+  <img src="assets/humanity-cover.svg" alt="Humanity System — institutional management platform" width="100%" />
+</div>
+
 # Humanity System | نظام المؤسسة الإنسانية
 
-**Arabic-first institutional management system built with Next.js, TypeScript, Prisma, and PostgreSQL.**
+<div align="center">
 
-نظام إداري مؤسسي بواجهة عربية واتجاه RTL، يضم مجالات تشغيلية متعددة. يجب التعامل مع تفاصيل الوحدات وحالة كل ميزة وفق الشيفرة الفعلية، لا وفق الخطط وحدها.
+**An Arabic-first humanitarian institution management platform for coordinated internal operations.**
+
+**منصة عربية لإدارة أعمال المؤسسة الإنسانية وتنسيق عملياتها الداخلية.**
+
+[![Next.js](https://img.shields.io/badge/Next.js-16.2.4-111111?logo=nextdotjs)](https://nextjs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript)](https://www.typescriptlang.org/)
+[![Prisma](https://img.shields.io/badge/Prisma-6.19-2D3748?logo=prisma)](https://www.prisma.io/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1?logo=postgresql)](https://www.postgresql.org/)
+
+</div>
+
+> **Operational status:** Humanity System is an active system used internally by the institution. This public repository documents the software; it does not provide public access to institutional accounts or records.
+>
+> **حالة التشغيل:** نظام المؤسسة الإنسانية نظام عامل وتستخدمه المؤسسة حاليًا في أعمالها الداخلية. إتاحة المستودع للعامة بغرض توثيق البرمجيات لا تعني إتاحة حسابات المؤسسة أو سجلاتها أو بياناتها التشغيلية للعامة.
 
 ## English
 
 ### Overview
 
-Humanity System is a web application repository for managing institutional workflows. The Prisma data model includes domain areas such as users and sessions, beneficiary cases, prisoner records, patient cases, pharmacy and dispensing, financial transactions, approvals, audit logs, notifications, conversations, and import batches.
+Humanity System is an operational web platform used internally by a humanitarian institution to organize day-to-day administrative and service workflows. Its Arabic-first interface brings key institutional work areas into one application, including beneficiary and case records, prisoner and patient records, pharmacy and dispensing, medical supplies, finance, staff administration, approvals, audit trails, notifications, conversations, and reporting.
 
-The presence of a model or relation in the schema does not, by itself, prove that every related workflow is complete or production-ready.
+The application is designed around controlled institutional access. The public source repository is for project documentation and technical transparency; real institutional accounts, beneficiary records, patient information, prisoner records, and financial data remain private.
+
+The feature list describes areas represented in the application and its data model. The existence of a data model alone should not be interpreted as proof that every possible workflow is enabled for every role.
+
+### Visual overview
+
+The following illustrations describe the platform's institutional context and a simplified workflow. They are explanatory visuals, not screenshots or representations of real beneficiary records.
+
+<div align="center">
+  <img src="assets/humanity-workflow-animated.svg" alt="Animated illustration of case intake, review, service delivery and reporting" width="100%" />
+</div>
 
 ### Technology
 
@@ -115,9 +142,19 @@ This README update verifies repository metadata, package scripts, the Prisma dat
 
 ### نبذة عن النظام
 
-**نظام المؤسسة الإنسانية** تطبيق ويب لإدارة سير العمل المؤسسي، بواجهة عربية واتجاه RTL. ويظهر مخطط Prisma مجالات بيانات تشمل المستخدمين والجلسات، والحالات، وسجلات السجناء، وحالات المرضى، والصيدلية والصرف، والمعاملات المالية، والموافقات، وسجلات التدقيق، والإشعارات، والمحادثات، وعمليات الاستيراد.
+**نظام المؤسسة الإنسانية** منصة ويب إدارية عاملة تستخدمها المؤسسة حاليًا في إدارة أعمالها الداخلية. تجمع المنصة مجالات العمل المؤسسي في واجهة عربية واتجاه RTL، وتشمل إدارة الحالات والمستفيدين، وسجلات السجناء والمرضى، والصيدلية والصرف، والمستلزمات الطبية، والمالية، والموظفين، والموافقات، وسجلات التدقيق، والإشعارات، والمحادثات، والتقارير.
 
-وجود جدول أو علاقة في قاعدة البيانات لا يعني بالضرورة اكتمال جميع الشاشات أو الإجراءات المرتبطة به، ولا يثبت الجاهزية الإنتاجية.
+يعتمد النظام على صلاحيات وصول مؤسسية؛ ونشر المستودع للعامة يهدف إلى توثيق المشروع تقنيًا، ولا يعني إتاحة حسابات المؤسسة أو بيانات المستفيدين والمرضى والسجناء والموظفين أو السجلات المالية للعامة.
+
+توضح المجالات المذكورة نطاقات النظام وملفات المشروع، ولا يعني وجود نموذج بيانات وحده أن جميع الإجراءات متاحة لكل دور وظيفي.
+
+### نظرة بصرية على سير العمل
+
+يوضح الرسم التالي تسلسلًا توضيحيًا مبسطًا لاستقبال الحالة ومراجعتها وتنفيذ الخدمة وتوثيقها. وهو رسم تفسيري وليس لقطة شاشة من بيانات المؤسسة الفعلية.
+
+<div align="center">
+  <img src="assets/humanity-workflow-animated.svg" alt="رسم متحرك توضيحي لسير العمل المؤسسي" width="100%" />
+</div>
 
 ### التقنيات المثبتة في ملفات المشروع
 
