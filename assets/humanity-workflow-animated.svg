@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+<title id="title">Humanity System coordinated workflow</title>
+<desc id="desc">Animated illustration showing an institutional request moving through case review, approval, service delivery and reporting.</desc>
+<defs>
+ <linearGradient id="panel" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0b1c31"/><stop offset="1" stop-color="#183b5d"/></linearGradient>
+ <linearGradient id="line" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#d8b66c"/><stop offset="1" stop-color="#8db9d6"/></linearGradient>
+</defs>
+<rect width="1200" height="360" rx="24" fill="url(#panel)"/>
+<text x="600" y="48" fill="#f5e5bf" font-family="Arial,sans-serif" font-size="23" font-weight="700" text-anchor="middle">A CONNECTED INSTITUTIONAL WORKFLOW</text>
+<text x="600" y="76" fill="#c7d6e5" font-family="Arial,sans-serif" font-size="15" text-anchor="middle">Illustrative process — actual steps depend on institutional permissions and procedures</text>
+<path d="M180 184 H1020" stroke="#496b88" stroke-width="8" stroke-linecap="round"/>
+<path d="M180 184 H1020" stroke="url(#line)" stroke-width="3" stroke-linecap="round" stroke-dasharray="12 16">
+ <animate attributeName="stroke-dashoffset" values="0;-112" dur="5s" repeatCount="indefinite"/>
+</path>
+<g font-family="Arial,sans-serif" text-anchor="middle">
+ <g transform="translate(180 184)">
+  <circle r="56" fill="#173e61" stroke="#e3c27b" stroke-width="3"/>
+  <circle r="43" fill="none" stroke="#e3c27b" stroke-opacity=".3" stroke-width="2"><animate attributeName="r" values="39;49;39" dur="3s" repeatCount="indefinite"/></circle>
+  <path d="M-17 -19 H17 V20 H-17Z M-10 -8 H10 M-10 1 H10 M-10 10 H4" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+  <text y="91" fill="#fff" font-size="17" font-weight="700">CASE INTAKE</text><text y="113" fill="#bfd0df" font-size="13">استقبال الحالة</text>
+ </g>
+ <g transform="translate(460 184)">
+  <circle r="56" fill="#173e61" stroke="#8db9d6" stroke-width="3"/>
+  <path d="M-24 0 L-8 17 L26 -20" fill="none" stroke="#e3c27b" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <text y="91" fill="#fff" font-size="17" font-weight="700">REVIEW &amp; APPROVAL</text><text y="113" fill="#bfd0df" font-size="13">المراجعة والاعتماد</text>
+ </g>
+ <g transform="translate(740 184)">
+  <circle r="56" fill="#173e61" stroke="#8db9d6" stroke-width="3"/>
+  <path d="M-25 0 H25 M0 -25 V25 M-17 -17 L17 17 M17 -17 L-17 17" stroke="#e3c27b" stroke-width="5" stroke-linecap="round"/>
+  <text y="91" fill="#fff" font-size="17" font-weight="700">SERVICE DELIVERY</text><text y="113" fill="#bfd0df" font-size="13">تنفيذ الخدمة</text>
+ </g>
+ <g transform="translate(1020 184)">
+  <circle r="56" fill="#173e61" stroke="#e3c27b" stroke-width="3"/>
+  <rect x="-25" y="-25" width="50" height="50" rx="5" fill="none" stroke="#fff" stroke-width="3"/>
+  <path d="M-15 12 V0 M-3 12 V-12 M9 12 V-5 M-16 -15 H16" stroke="#e3c27b" stroke-width="4" stroke-linecap="round"/>
+  <text y="91" fill="#fff" font-size="17" font-weight="700">RECORDS &amp; REPORTS</text><text y="113" fill="#bfd0df" font-size="13">السجلات والتقارير</text>
+ </g>
+</g>
+<circle r="9" fill="#f7d98a" filter="url(#none)">
+ <animateMotion dur="7s" repeatCount="indefinite" path="M180 184 H1020"/>
+</circle>
+<circle r="4" fill="#fff"><animateMotion dur="7s" begin="3.5s" repeatCount="indefinite" path="M180 184 H1020"/></circle>
+</svg>
