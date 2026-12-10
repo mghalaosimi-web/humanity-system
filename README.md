@@ -253,6 +253,35 @@ datasource db {
 
 ---
 
+## Project & Professional Links | روابط المشروع والمسيرة المهنية
+
+### Project Links | روابط المشروع
+
+- **Repository**: [Humanity System on GitHub](https://github.com/mghalaosimi-web/humanity-system)
+- **Web Application**: [humanity-system.vercel.app](https://humanity-system.vercel.app) — institutional access may be required.
+- **M.GH.AL Official Portfolio**: [mghalaosimi-web.vercel.app](https://mghalaosimi-web.vercel.app)
+
+### Developer & Career Profile | الملف المهني للمطور
+
+- **Professional Profile**: [LinkedIn](https://www.linkedin.com/in/mohammed-alaosimi-038155443/)
+- **Developer Profile & Open-Source Work**: [GitHub](https://github.com/mghalaosimi-web)
+- **Researcher Identity**: [ORCID](https://orcid.org/0009-0000-6007-3170)
+- **Verified Credentials**: [Credly](https://www.credly.com/users/mohammed-ghaleb-al-aosimi)
+
+### Contact & Social Links | روابط التواصل
+
+- **LinkedIn**: [linkedin.com/in/mohammed-alaosimi-038155443](https://www.linkedin.com/in/mohammed-alaosimi-038155443/)
+- **Instagram**: [@q_v94](https://www.instagram.com/q_v94/)
+- **TikTok**: [@m.gh.al.2006](https://www.tiktok.com/@m.gh.al.2006)
+- **GitHub**: [github.com/mghalaosimi-web](https://github.com/mghalaosimi-web)
+
+> These links lead to the project's public repository and the developer's public professional profiles. They do not grant access to private institutional data or accounts.
+>
+> هذه الروابط تقود إلى المستودع العام والملفات المهنية وحسابات التواصل العامة للمطور، ولا تمنح صلاحية الوصول إلى بيانات المؤسسة أو حساباتها الخاصة.
+
+
+---
+
 ## License
 
 Review the repository's license file and obtain the rights holder's decision before reusing, modifying, or distributing this project.
