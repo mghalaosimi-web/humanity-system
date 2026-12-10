@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="390" viewBox="0 0 1200 390" role="img" aria-labelledby="title desc">
+<title id="title">Humanity System — Institutional Care Platform</title>
+<desc id="desc">A calm institutional illustration representing coordinated humanitarian case management, healthcare, pharmacy, finance and administration.</desc>
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#071426"/><stop offset="1" stop-color="#15365a"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f7d98a"/><stop offset="1" stop-color="#c99a43"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1200" height="390" rx="28" fill="url(#bg)"/>
+<circle cx="1000" cy="75" r="170" fill="#2d5c86" opacity=".18"/>
+<circle cx="1080" cy="310" r="220" fill="#d7aa55" opacity=".08"/>
+<path d="M0 320 C220 270 330 390 560 330 S930 260 1200 325 V390 H0Z" fill="#06101e" opacity=".42"/>
+<g transform="translate(75 75)">
+ <rect x="0" y="0" width="82" height="82" rx="24" fill="#fff" opacity=".10" stroke="#d9b66c" stroke-opacity=".8"/>
+ <path d="M41 15 L63 24 V42 C63 58 53 68 41 74 C29 68 19 58 19 42 V24Z" fill="none" stroke="url(#gold)" stroke-width="4"/>
+ <path d="M29 43 L38 52 L55 33" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+ <text x="0" y="130" fill="#fff" font-family="Arial,sans-serif" font-size="42" font-weight="700">HUMANITY SYSTEM</text>
+ <text x="2" y="169" fill="#e9c77e" font-family="Arial,sans-serif" font-size="20" letter-spacing="3">INSTITUTIONAL MANAGEMENT</text>
+ <text x="2" y="218" fill="#d8e3ef" font-family="Arial,sans-serif" font-size="20">نظام المؤسسة الإنسانية</text>
+ <rect x="0" y="246" width="230" height="36" rx="18" fill="#e6c47c" opacity=".16" stroke="#e6c47c" stroke-opacity=".6"/>
+ <circle cx="18" cy="264" r="5" fill="#77d7a5"/>
+ <text x="34" y="270" fill="#f4e7c8" font-family="Arial,sans-serif" font-size="14">ACTIVE INTERNAL USE</text>
+</g>
+<g transform="translate(675 55)">
+ <g fill="#fff" fill-opacity=".08" stroke="#9db8d1" stroke-opacity=".45">
+  <rect x="0" y="0" width="180" height="112" rx="18"/><rect x="205" y="0" width="180" height="112" rx="18"/>
+  <rect x="0" y="138" width="180" height="112" rx="18"/><rect x="205" y="138" width="180" height="112" rx="18"/>
+ </g>
+ <g stroke="#e6c47c" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="90" cy="35" r="13"/><path d="M62 75 Q90 45 118 75 M75 76 V88 H105 V76"/>
+  <path d="M270 24 V62 M251 43 H289 M252 80 H288 M258 92 H282"/>
+  <rect x="61" y="165" width="58" height="48" rx="8"/><path d="M73 180 H107 M73 193 H99"/>
+  <path d="M238 220 V174 H352 V220 M253 207 L275 190 L296 200 L328 176"/>
+ </g>
+ <g fill="#f3f6fb" font-family="Arial,sans-serif" font-size="14" text-anchor="middle">
+  <text x="90" y="101">CASE CARE</text><text x="295" y="101">HEALTH &amp; PHARMACY</text>
+  <text x="90" y="239">RECORDS</text><text x="295" y="239">FINANCE &amp; REPORTS</text>
+ </g>
+ <path d="M180 56 H205 M90 112 V138 M295 112 V138 M180 194 H205" stroke="#e6c47c" stroke-width="2" stroke-dasharray="5 7" opacity=".7"/>
+ <circle cx="192" cy="56" r="5" fill="#e6c47c"><animate attributeName="opacity" values=".35;1;.35" dur="2s" repeatCount="indefinite"/></circle>
+ <circle cx="192" cy="194" r="5" fill="#e6c47c"><animate attributeName="opacity" values="1;.35;1" dur="2.4s" repeatCount="indefinite"/></circle>
+</g>
+</svg>
