@@ -17,6 +17,7 @@
  <text x="0" y="130" fill="#fff" font-family="Arial,sans-serif" font-size="42" font-weight="700">HUMANITY SYSTEM</text>
  <text x="2" y="169" fill="#e9c77e" font-family="Arial,sans-serif" font-size="20" letter-spacing="3">INSTITUTIONAL MANAGEMENT</text>
  <text x="2" y="218" fill="#d8e3ef" font-family="Arial,sans-serif" font-size="20">نظام المؤسسة الإنسانية</text>
+ <text x="2" y="306" fill="#f4e7c8" font-family="Arial,sans-serif" font-size="16" letter-spacing="1.2">PART OF THE M.GH.AL TECHNOLOGY ECOSYSTEM</text>
  <rect x="0" y="246" width="230" height="36" rx="18" fill="#e6c47c" opacity=".16" stroke="#e6c47c" stroke-opacity=".6"/>
  <circle cx="18" cy="264" r="5" fill="#77d7a5"/>
  <text x="34" y="270" fill="#f4e7c8" font-family="Arial,sans-serif" font-size="14">ACTIVE INTERNAL USE</text>
