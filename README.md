@@ -253,6 +253,17 @@ datasource db {
 
 ---
 
+## M.GH.AL Technology Ecosystem | منظومة M.GH.AL التقنية
+
+**Humanity System** is an independent institutional software product within the **M.GH.AL Technology Ecosystem**. It retains its own product identity and institutional purpose while its engineering authorship is attributed to **Mohammed Ghaleb Alaosimi (M.GH.AL)**.
+
+**Part of the M.GH.AL Technology Ecosystem**  
+Developed and maintained by **Mohammed Ghaleb Alaosimi**.
+
+The ecosystem identity does not imply ownership of the institution's operational data, institutional endorsement beyond the stated use, or public access to private records.
+
+---
+
 ## Project & Professional Links | روابط المشروع والمسيرة المهنية
 
 ### Project Links | روابط المشروع
